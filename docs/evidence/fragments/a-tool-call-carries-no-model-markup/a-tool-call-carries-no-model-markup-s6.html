@@ -1,0 +1,25 @@
+<section data-reckon="fragment" data-node="a-tool-call-carries-no-model-markup-s6">
+  <p><strong>Result: neither candidate signature is a usable guard.</strong> Over the baseline window (2026-10-20T00:00Z to 2026-10-22T19:00Z) the closing reasoning tag <code>&lt;/think&gt;</code> fires on <strong>5 of 91,311 tool calls, in 5 runs, all <code>Bash</code></strong>; a <code>Bash</code> command that <code>bash -n</code> rejects fires on <strong>395 of 62,775 Bash calls that carry a command, in 303 runs</strong>. Signature A's five firings lie entirely inside the twenty structural DSML leaks, so A adds nothing the structural token already catches, and any legitimate work that quotes the tag writes the same bytes into an input. Signature B's population is truncated or mangled command text (258 unbalanced-at-EOF, 121 stray-token, 10 unexpected end-of-file, 4 unterminated backtick, 2 here-document), which is a different defect, and prose that a shell can parse passes B by construction: the self-test's <code>Now the results are in and they agree.</code> and <code>The answer &gt; the question</code> both parse cleanly, and that is the prose that executes. The report is <code>~/.config/reckon/crew/reports/imas-ambix/a-tool-call-carries-no-model-markup/reasoning-leak.md</code>.</p>
+
+  <p><strong>Positive control, reproduced 2026-11-23.</strong> The known prose call of <code>r-20261023T000714944866-dsml-markup-leak-origin</code> (its <code>resume-1.jsonl</code>, line 321) was re-graded from a 7,005-character copy of its command recovered from this plan's earlier investigation node, whose surviving stream printed the full command at <code>LEN: 7005</code>. Signature A fires on it, and <code>bash -n</code> exits 2 with <code>syntax error near unexpected token `newline'</code>, the stderr line the earlier log recorded. Both signatures flag it; neither misses it.</p>
+
+  <p><strong>The baseline corpus no longer exists.</strong> On 2026-11-23 the same census walk over the same window reads <strong>55 clive runs, 2,805 tool calls and 0 token-carrying calls</strong>, and none of the twenty leaked run directories listed in <code>census-baseline.log</code> is on disk and neither is the known-prose run's directory. The counts above are the earlier measurement over the corpus as it stood; they cannot be recomputed from raw streams now. This node therefore re-verified the instrument rather than the population, and the absence above is reported only with the coverage control that follows.</p>
+
+  <p><strong>Re-verification:</strong></p>
+  <table>
+    <thead><tr><th>control</th><th>result</th></tr></thead>
+    <tbody>
+      <tr><td>census over a synthetic corpus built from the twenty leaked fixtures</td><td>counts exactly those twenty (run, tool) pairs</td></tr>
+      <tr><td>census over the three clean fixtures</td><td>counts none</td></tr>
+      <tr><td>signature A over the twenty preserved delivered arguments</td><td>fires on the same five, all inside the leak set</td></tr>
+      <tr><td>signature B over the six Bash fixtures whose command text parses</td><td>fires on five, the five the record counts as token-carrying</td></tr>
+      <tr><td>instrument self-test (A fires/clears; B rejects/accepts)</td><td>all clear; B accepts parseable prose by design</td></tr>
+      <tr><td>recovered known prose call, both signatures</td><td>A fires; <code>bash -n</code> exit 2, recorded stderr</td></tr>
+      <tr><td>controls passed</td><td>16 of 16</td></tr>
+    </tbody>
+  </table>
+
+  <p><strong>Reconciliation of the report's appendix.</strong> Its 395 entries span 303 runs; 12 firings fall on a leaked (run, tool) pair and 383 outside, and 7 distinct leaked pairs are hit. Firings that lie inside the twenty leaked runs, on any tool, number 17 across 11 of the runs. The report's parenthetical "7 of those runs" names distinct (run, tool) pairs, not runs.</p>
+
+  <p>Logs and records: <code>~/.config/reckon/crew/runs/r-20261123T152446674443-a-tool-call-carries-no-model-markup-s6/verify.log</code> (this node's 16 controls, header carrying the revision and the literal command, ending <code>EXIT=0</code>), <code>.../census-now.log</code>, the earlier measurement's log at <code>~/.config/reckon/crew/runs/r-20261023T042002857905-reasoning-text-in-tool-arguments/reasoning-leak.log</code>, and the preserved parser fixtures under <code>~/.config/reckon/crew/reports/imas-ambix/a-tool-call-carries-no-model-markup/fixtures/</code>.</p>
+</section>
