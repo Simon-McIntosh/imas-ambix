@@ -1,0 +1,75 @@
+{
+  "absent_items": [],
+  "completed_at": "2026-11-23T05:05:04.949Z",
+  "dispatched_at": "2026-11-23T04:44:54Z",
+  "findings": [
+    {
+      "anchor": "docs/plans/watch-index-lifecycle.html:22",
+      "id": "wiring-1",
+      "reason": "the author declared exactly this edge for `s6` and `s11` on the same reasoning, and without a write scope the dispatch fence for \u00a79 is invented rather than read from the plan, so a coordinator cannot check the node's diff against a declared scope.",
+      "text": "`s9`'s only declared dependency is `s8`, and the section states no write scope, while its condition \"whose hours an hourly rollup already carries) then reads the table \u00a75 introduced and its change must be written in `imas_ambix/agent/telemetry_index.py`, which \u00a75, \u00a710 and \u00a711 each wrote",
+      "type": "wiring",
+      "would_change": true
+    },
+    {
+      "anchor": "docs/plans/watch-index-lifecycle.html:333",
+      "id": "done_when-1",
+      "reason": "the manifest's negative-control admission reads a failing test id, and a collection error is not one, so the node can be refused at promotion for a control the plan wrote; every other section of this plan uses a mutation control (altered rollup row, altered reader) that works on the new code.",
+      "text": "the control predicts a specific failure (\"raw rows older than 35 days still present\") that the base revision cannot produce, because the pass that would leave them exists only in the head revision, so the base arm fails at collection on the absent pruning entry point rather than failing the case",
+      "type": "done_when",
+      "would_change": true
+    },
+    {
+      "anchor": "docs/plans/watch-index-lifecycle.html:330",
+      "id": "reasoning-1",
+      "reason": "at 1.5 GB a day the 35-day horizon retains about 52 GB, which cannot hold the fleet node's /tmp above the dispatch floor and would force a different horizon or a different endpoint, while at the measured rate the steady state is about 3.8 GB and the horizon is adequate.",
+      "text": "\"growing about 1.5 GB a day\" is contradicted by the plan's own landed record: \u00a75 and \u00a710 record the rebuilt live index at 3,810,488,320 bytes (3.81 GB, 474,798 samples) on 2026-10-23, so reaching 7.16 GB on 2026-11-23 is about 108 MB a day, fourteen times less, and 77 days at 1.5 GB a day would be about 115 GB held in a 7.16 GB file",
+      "type": "reasoning",
+      "would_change": true
+    },
+    {
+      "anchor": "docs/plans/watch-index-lifecycle.html:330",
+      "id": "reasoning-2",
+      "reason": "the rows \u00a79 removes are still the sample rows and their cascaded measurement rows, so the action and gate stand; only the expected recovery figure is misstated.",
+      "text": "\"\u00a78 measured that the measurement rows hold about 80 % of the file\" is \u00a78's measurement of the 8.670 GB index taken before \u00a75's rebuild, whose measurement rows carried repeated name strings; \u00a75 replaced those with integer keys and the rebuilt file is 3.81 GB, so the percentage describes an index that \u00a79 is not pruning",
+      "type": "reasoning",
+      "would_change": false
+    }
+  ],
+  "plan_commit": "fee23bca603c113aadf0de4258794a49c8252aee",
+  "plan_fingerprint": "df792f78001a9488331b39d7931325c34f980afddea12c8fe5651ab28768ca6b",
+  "plan_slug": "watch-index-lifecycle",
+  "plan_version": 38,
+  "project": "imas-ambix",
+  "responses": {},
+  "review_run_id": "r-20261123T044418898371-plan-review-of-watch-index-lifecycle",
+  "reviewed_blob_sha": "1e21759db4c413f89e8c0acde140213267091c39",
+  "rubric": "content",
+  "rubric_items": {
+    "anchors_resolve": "pass \u2014 \u00a78 resolves in this plan and `docs/research/watch-index-size-and-retention.html` resolves and carries the cited 80.54 % composition and 74.2 measurements per sample; the section cites no href needing an `.html` resolution.",
+    "done_when": "a finding \u2014 the declared negative control (\"At the base revision, the first case fails, with raw rows older than 35 days still present\") cannot run at the base revision, because no retention pass exists there to leave rows present.",
+    "evidence_paths": "pass \u2014 each arm's log sits under the run directory, the live size is recorded beside 7.16 GB with a day's growth, and no session scratchpad or node-local temporary path is named.",
+    "naming": "pass \u2014 no plan label, stage name, ticket number or version tag reaches the section, and it names mechanisms and dates only.",
+    "reasoning": "a finding \u2014 the stated growth rate of the live index contradicts the plan's own landed measurements, and the file-composition percentage \u00a79 borrows from \u00a78 describes an index that no longer exists.",
+    "single_goal": "pass \u2014 \u00a79 delivers one thing, raw-sample retention once rollups carry the hour, and all three test cases measure that one endpoint.",
+    "wiring": "a finding \u2014 `s9` declares `plan-section-depends-on` `[s8]` only and states no write scope, although its prune condition reads \u00a75's `hourly_rollup` and its code must be written in `imas_ambix/agent/telemetry_index.py`, which \u00a75, \u00a710 and \u00a711 all wrote."
+  },
+  "section_digests": {
+    "_document": "90579b12cdf47a99456e47c36d4792af4b29e0c3ca12a13733834b00de740062",
+    "s1": "3d0d4a4b2f4087609ba3ffca49ccea0ed64b9473687ecd3c5d6d6135d6ba4340",
+    "s10": "77280074af71988f813c07c968531d496bbaaf5103e75e28f87813569c15eaa2",
+    "s11": "3675940937da9cfaab7088d452b27ce8ae9592accf8db2a537ee49e1158703df",
+    "s2": "32189637430822acde78e34d53cbed7c3f0ae26c9fe044e99dc013e4e1d0db9d",
+    "s3": "404fc86a0b4c4e77af4febf31149dba78e8566091b87bc977876eabdf52a44f5",
+    "s4": "214ae5abf0b93b92e7479cda3f691edea3bc60b7b7ec1485dcced5899519843e",
+    "s5": "07220ee6b71f94c5bd9e6352dc2c18ff164dd9bba3eb996685e8bb2b38ef8c10",
+    "s6": "dda4b45beb908619af51ad68c93a9ab8d50d2d37e8a5e652821fa1494d2b34df",
+    "s7": "36856e4c38398072d521cb951fd28492f3357e9b319f4265621c68931da13552",
+    "s8": "83ac32d54d4394cd1d9f11da1f46b1eb6420b70f2911084121a031e6f7aff225",
+    "s9": "76c896cc05d4a7e3bbd805786732a0d2de96d3ea9fb1a6f29e183f8b6516823e"
+  },
+  "status": "ready",
+  "times_source": "run-record",
+  "timestamp": "2026-11-23T05:05:06.917727+00:00",
+  "total": null
+}
