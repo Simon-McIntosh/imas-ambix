@@ -292,7 +292,7 @@ def test_sglang_scrape_resolves_through_the_shared_reader() -> None:
     """The recorded SGLang scrape yields canonical names, not a vLLM namespace."""
     metrics = engine_metrics.read_metrics(_SGLANG_FIXTURE.read_text(encoding="utf-8"))
 
-    assert metrics.family == engine_metrics.FAMILY_SGLANG
+    assert metrics.family == "sglang"
     assert metrics.model_id == "deepseek-v4.1-flash"
     # Only rank zero counts, so this is the one shared pool rather than 4x it.
     assert metrics.gauges["kv_pool_occupancy"] == 0.0
@@ -505,7 +505,7 @@ def test_vllm_scrape_resolves_through_the_same_reader() -> None:
     """The vLLM fixture carries the same canonical quantities, same reader."""
     metrics = engine_metrics.read_metrics(_vllm_metrics())
 
-    assert metrics.family == engine_metrics.FAMILY_VLLM
+    assert metrics.family == "vllm"
     assert metrics.model_id == "vllm-model"
     assert metrics.gauges["requests_running"] == 3.0
     assert metrics.gauges["requests_queued"] == 2.0

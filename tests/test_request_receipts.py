@@ -1163,7 +1163,7 @@ def test_an_unreadable_vocabulary_says_so_rather_than_reading_as_empty() -> None
         (json.dumps({"tokens_consumed": {"in": 40, "out": 9}}),),
     )
 
-    assert accounting.dialect == request_receipts.DIALECT_UNKNOWN
+    assert accounting.dialect == "unknown"
     assert accounting.prompt_tokens is None
     assert accounting.completion_tokens is None
 
