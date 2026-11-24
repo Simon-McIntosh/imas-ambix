@@ -1,0 +1,59 @@
+{
+  "absent": [],
+  "absent_items": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_site_count": 0,
+  "call_sites": [],
+  "completed_at": "2026-11-24T08:29:00.377Z",
+  "dispatched_at": "2026-11-24T07:58:15Z",
+  "findings": [
+    {
+      "file": "docs/evidence/fragments/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s6.html",
+      "line": "23",
+      "severity": "non-blocking",
+      "text": "non-blocking: the reconciliation presents the report's \"7 of those runs\" as naming pairs rather than runs, but the 12 firings on 7 distinct leaked (run, tool) pairs fall in 7 distinct leaked runs, since census-baseline.log lists each leaked call in its own run, so the report's wording is accurate and the alleged correction is itself wrong."
+    },
+    {
+      "file": "docs/evidence/fragments/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s6.html",
+      "line": "2",
+      "severity": "non-blocking",
+      "text": "non-blocking: the headline quotes 5 of 91,311 tool calls without the run population; census-baseline.log records 1,383 runs and 93,565 calls while the report's walk measured 1,372 runs and 91,311 calls, so the fragment's figure cannot be reconciled with the baseline log it cites unless the reader opens the report to find the 1,372."
+    }
+  ],
+  "item_aggregate": 6,
+  "item_verdicts": {
+    "call_sites": "no production call sites found",
+    "diff": "read both commits against base 0ba727617d1074e6575f753d1001c693283ebd65 \u2014 7e936786 adds the 25-line fragment and b52b90660e5d33b29f85581ff91caca9c5e938b4 restates the control result and names the revision \u2014 both inside the declared fragment path.",
+    "done_when": "the done_when names ~/.config/reckon/crew/reports/imas-ambix/a-tool-call-carries-no-model-markup/reasoning-leak.md; I read it and it gives per-run-and-tool firing counts (a 395-entry B appendix, a 5-entry A appendix), three quoted examples per signature, the overlap with the twenty leaks and a stated verdict per signature \u2014 measured over 1,372 of the 1,383 baseline runs because eleven had already been pruned, which the report states \u2014 and the manifest records the gate's 16 passed, 0 failed, EXIT=0.",
+    "goal": "\u00a76's goal is to measure how often reasoning text reaches an executed tool argument and say whether either candidate signature can be a guard; docs/evidence/fragments/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s6.html:2 states both counts (5 of 91,311 and 395 of 62,775), the overlap with the twenty structural leaks and the verdict that neither signature is usable.",
+    "manifest": "read; it records status complete, the verify-reasoning-leak.py gate over 16 controls, its log path, the two scaffolding retries with attributions, and the report path it was fenced out of writing.",
+    "write_paths": "the declared paths are the fragment at docs/evidence/fragments/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s6.html and the figure directory docs/figures/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s6; the diff touches only the fragment and the manifest records figures: none."
+  },
+  "justifications": {
+    "durability": "no repository test covers a prose fragment; the only guard is reckon's fragment_reconcile audit, which I ran and it passed, while verify-reasoning-leak.py and known-call-command.txt exist only in the run directory and can be removed by a retention sweep.",
+    "evidence": "verify.log records 16 passed, 0 failed and EXIT=0 from a gate that reproduces the known-prose positive control and shows the census walk counting 20 leaks over fixtures and 0 over clean inputs, and fragment_reconcile passes on the fragment against the logs it cites.",
+    "fit": "a-tool-call-carries-no-model-markup-s6.html:1 uses the data-reckon=\"fragment\" data-node form of sibling fragments such as docs/evidence/fragments/serving-record-warehouse/srw-watch-prints-market-cost.html and nests cleanly.",
+    "goal_fidelity": "a-tool-call-carries-no-model-markup-s6.html:2 gives both populations, the overlap and the not-a-guard verdict the goal asks for, matching the report it cites; the headline omits the 1,372-run population behind 91,311.",
+    "reuse": "no definition is added, and a search of imas_ambix, scripts and docs for a reasoning-leak census found only this plan, so no owner exists to extend or fork and the verify script reuses census.py through importlib.",
+    "scope_discipline": "the only path in the diff is a-tool-call-carries-no-model-markup-s6.html, inside the declared write paths."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: \u00a76's goal is to measure how often reasoning text reaches an executed tool argument and say whether either candidate signature can be a guard; docs/evidence/fragments/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s6.html:2 states both counts (5 of 91,311 and 395 of 62,775), the overlap with the twenty structural leaks and the verdict that neither signature is usable.\nVERDICT done_when: the done_when names ~/.config/reckon/crew/reports/imas-ambix/a-tool-call-carries-no-model-markup/reasoning-leak.md; I read it and it gives per-run-and-tool firing counts (a 395-entry B appendix, a 5-entry A appendix), three quoted examples per signature, the overlap with the twenty leaks and a stated verdict per signature \u2014 measured over 1,372 of the 1,383 baseline runs because eleven had already been pruned, which the report states \u2014 and the manifest records the gate's 16 passed, 0 failed, EXIT=0.\nVERDICT write_paths: the declared paths are the fragment at docs/evidence/fragments/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s6.html and the figure directory docs/figures/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s6; the diff touches only the fragment and the manifest records figures: none.\nVERDICT manifest: read; it records status complete, the verify-reasoning-leak.py gate over 16 controls, its log path, the two scaffolding retries with attributions, and the report path it was fenced out of writing.\nVERDICT diff: read both commits against base 0ba727617d1074e6575f753d1001c693283ebd65 \u2014 7e936786 adds the 25-line fragment and b52b90660e5d33b29f85581ff91caca9c5e938b4 restates the control result and names the revision \u2014 both inside the declared fragment path.\nCALL_SITES: none\nSCORE goal_fidelity: 17\nJUSTIFICATION goal_fidelity: a-tool-call-carries-no-model-markup-s6.html:2 gives both populations, the overlap and the not-a-guard verdict the goal asks for, matching the report it cites; the headline omits the 1,372-run population behind 91,311.\nSCORE evidence: 17\nJUSTIFICATION evidence: verify.log records 16 passed, 0 failed and EXIT=0 from a gate that reproduces the known-prose positive control and shows the census walk counting 20 leaks over fixtures and 0 over clean inputs, and fragment_reconcile passes on the fragment against the logs it cites.\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: the only path in the diff is a-tool-call-carries-no-model-markup-s6.html, inside the declared write paths.\nSCORE durability: 12\nJUSTIFICATION durability: no repository test covers a prose fragment; the only guard is reckon's fragment_reconcile audit, which I ran and it passed, while verify-reasoning-leak.py and known-call-command.txt exist only in the run directory and can be removed by a retention sweep.\nSCORE fit: 17\nJUSTIFICATION fit: a-tool-call-carries-no-model-markup-s6.html:1 uses the data-reckon=\"fragment\" data-node form of sibling fragments such as docs/evidence/fragments/serving-record-warehouse/srw-watch-prints-market-cost.html and nests cleanly.\nSCORE reuse: 20\nJUSTIFICATION reuse: no definition is added, and a search of imas_ambix, scripts and docs for a reasoning-leak census found only this plan, so no owner exists to extend or fork and the verify script reuses census.py through importlib.\nFINDING docs/evidence/fragments/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s6.html:23 non-blocking: the reconciliation presents the report's \"7 of those runs\" as naming pairs rather than runs, but the 12 firings on 7 distinct leaked (run, tool) pairs fall in 7 distinct leaked runs, since census-baseline.log lists each leaked call in its own run, so the report's wording is accurate and the alleged correction is itself wrong.\nFINDING docs/evidence/fragments/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s6.html:2 non-blocking: the headline quotes 5 of 91,311 tool calls without the run population; census-baseline.log records 1,383 runs and 93,565 calls while the report's walk measured 1,372 runs and 91,311 calls, so the fragment's figure cannot be reconciled with the baseline log it cites unless the reader opens the report to find the 1,372.",
+  "review_run_id": "r-20261123T175833934538-review-of-a-tool-call-carries-no-model-markup-s6-b52b90660e5d",
+  "reviewed_base_sha": "0ba727617d1074e6575f753d1001c693283ebd65",
+  "reviewed_head_sha": "b52b90660e5d33b29f85581ff91caca9c5e938b4",
+  "reviewed_run_id": "r-20261123T152446674443-a-tool-call-carries-no-model-markup-s6",
+  "scores": {
+    "durability": 12,
+    "evidence": 17,
+    "fit": 17,
+    "goal_fidelity": 17,
+    "reuse": 20,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-11-24T08:30:15.507106+00:00",
+  "total": 103
+}
