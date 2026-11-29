@@ -49,8 +49,13 @@ def _isolated_state_home(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
 
 @pytest.fixture(autouse=True)
 def _isolated_index_snapshots(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
-    """Give every test its own snapshot directory, including ingest commands."""
+    """Give every test its own snapshot directory, including ingest commands.
+
+    The snapshot scratch roots are emptied too, so a copy or a sweep stays
+    beside the test's own index rather than reaching the host's /var/tmp.
+    """
     monkeypatch.setattr(index_placement, "SNAPSHOT_DIR", tmp_path / "index-snapshots")
+    monkeypatch.setenv(index_placement.SCRATCH_ROOTS_ENV, "")
 
 
 @pytest.fixture(autouse=True)

@@ -30,14 +30,87 @@ SNAPSHOT_DIR = Path.home() / ".local" / "state" / "ambix" / "index-snapshots"
 SNAPSHOT_PREFIX = "watch-index-"
 SNAPSHOT_SUFFIX = ".sqlite3.zst"
 SCRATCH_PREFIX = "watch-index-scratch-"
+#: Environment override naming the directories, separated by ``os.pathsep``, a
+#: snapshot may hold its uncompressed copy in before the index's own directory.
+SCRATCH_ROOTS_ENV = "AMBIX_INDEX_SCRATCH"
+#: Node-local directories tried before the index's own directory. The index
+#: sits in the fleet's small runtime disk, which a second full copy fills; the
+#: node's /var is local and far larger.
+SCRATCH_ROOTS = (Path("/var/tmp"),)
+#: Share of a filesystem that must stay free once a copy has been placed on it.
+SCRATCH_RESERVE_FRACTION = 0.10
+#: Bound on how much larger a snapshot is once decompressed, used to size the
+#: scratch a verification needs when the snapshot carries no digest receipt.
+SNAPSHOT_EXPANSION_BOUND = 8
 _VERIFIED_SIGNATURES: dict[Path, tuple[int, int, int, int, int]] = {}
 
 
 def _scratch(parent: Path) -> tempfile.TemporaryDirectory[str]:
-    """A scratch directory beside the index, named for the process that owns it."""
+    """A scratch directory under *parent*, named for the process that owns it."""
     return tempfile.TemporaryDirectory(
         dir=parent, prefix=f"{SCRATCH_PREFIX}{os.getpid()}-"
     )
+
+
+def _scratch_roots(beside: Path) -> list[Path]:
+    """The directories a copy may go in, in the order they are tried."""
+    configured = os.environ.get(SCRATCH_ROOTS_ENV)
+    if configured is not None:
+        roots = [
+            Path(text).expanduser() for text in configured.split(os.pathsep) if text
+        ]
+    else:
+        roots = list(SCRATCH_ROOTS)
+    ordered: list[Path] = []
+    for root in [*roots, beside]:
+        if root not in ordered:
+            ordered.append(root)
+    return ordered
+
+
+def scratch_parent(beside: str | Path, needed_bytes: int) -> Path:
+    """The first local directory with room for a copy of *needed_bytes*.
+
+    A copy is placed only where the filesystem keeps its reserve free after
+    it, so a snapshot never fills the disk the index and its neighbours run
+    on. When no directory has room the copy is refused with every reason, and
+    the caller reports it rather than writing.
+    """
+    reasons = []
+    for root in _scratch_roots(Path(beside).expanduser()):
+        try:
+            if not root.is_dir() or not os.access(root, os.W_OK | os.X_OK):
+                reasons.append(f"{root}: not a writable directory")
+                continue
+            if filesystem_type(root) in NETWORK_FILESYSTEM_TYPES:
+                reasons.append(f"{root}: network filesystem")
+                continue
+            usage = shutil.disk_usage(root)
+        except OSError as error:
+            reasons.append(f"{root}: {error}")
+            continue
+        reserve = int(usage.total * SCRATCH_RESERVE_FRACTION)
+        if usage.free - needed_bytes >= reserve:
+            return root
+        reasons.append(
+            f"{root}: {usage.free} bytes free, {needed_bytes} needed "
+            f"and {reserve} kept free"
+        )
+    raise OSError(
+        f"no local disk has room for a {needed_bytes}-byte index copy: "
+        + "; ".join(reasons)
+    )
+
+
+def _index_bytes(index_path: Path) -> int:
+    """The bytes an online backup of the index can occupy: the file and its WAL."""
+    total = 0
+    for path in (index_path, index_path.with_name(index_path.name + "-wal")):
+        try:
+            total += path.stat().st_size
+        except FileNotFoundError:
+            continue
+    return total
 
 
 def _process_is_alive(pid: int) -> bool:
@@ -51,23 +124,33 @@ def _process_is_alive(pid: int) -> bool:
 
 
 def sweep_scratch(index_path: str | Path) -> list[Path]:
-    """Remove scratch directories beside the index whose process has gone.
+    """Remove scratch directories whose process has gone.
 
     A snapshot or a restore holds a second copy of the index in scratch while
     it works, and a process that is killed mid-pass never removes it. The index
     lives on a node's local disk, which is small, so a few such copies fill it.
-    Each scratch directory carries the pid that made it, and the directory is
-    node-local, so a pid that no longer runs here owns nothing that is in use.
+    Each scratch directory carries the pid that made it, and every scratch root
+    is node-local, so a pid that no longer runs here owns nothing that is in
+    use. A shared root such as /var/tmp may hold other users' directories, so
+    only directories this user owns are considered.
     """
-    parent = Path(index_path).expanduser().parent
+    beside = Path(index_path).expanduser().parent
     removed = []
-    try:
-        entries = sorted(parent.glob(f"{SCRATCH_PREFIX}*"))
-    except OSError:
-        return removed
+    entries = []
+    for root in _scratch_roots(beside):
+        try:
+            entries.extend(sorted(root.glob(f"{SCRATCH_PREFIX}*")))
+        except OSError:
+            continue
+    uid = os.getuid()
     for entry in entries:
         owner = entry.name[len(SCRATCH_PREFIX) :].split("-", 1)[0]
         if not owner.isdigit() or _process_is_alive(int(owner)):
+            continue
+        try:
+            if entry.stat().st_uid != uid:
+                continue
+        except OSError:
             continue
         shutil.rmtree(entry, ignore_errors=True)
         if not entry.exists():
@@ -199,7 +282,8 @@ def _snapshot_is_verified(source: Path, local_dir: Path) -> bool:
             if _signature(receipt) != receipt_signature:
                 raise ValueError("snapshot digest receipt changed while it was checked")
         else:
-            with _scratch(local_dir) as scratch:
+            needed = source.stat().st_size * SNAPSHOT_EXPANSION_BOUND
+            with _scratch(scratch_parent(local_dir, needed)) as scratch:
                 _decompress_and_check(source, Path(scratch) / "check.sqlite3")
         if _signature(source) != signature:
             raise ValueError("snapshot changed while it was checked")
@@ -241,7 +325,8 @@ def snapshot_index(
     directory.mkdir(parents=True, exist_ok=True)
     stamp = (now or datetime.now(UTC)).astimezone(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     final = directory / f"{SNAPSHOT_PREFIX}{stamp}{SNAPSHOT_SUFFIX}"
-    with _scratch(index_path.parent) as scratch:
+    parent = scratch_parent(index_path.parent, _index_bytes(index_path))
+    with _scratch(parent) as scratch:
         plain = Path(scratch) / "backup.sqlite3"
         with (
             closing(
