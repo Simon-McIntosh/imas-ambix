@@ -551,18 +551,11 @@ def test_a_full_gate_and_a_queue_as_deep_as_the_gate_are_both_green() -> None:
     assert "31" in colour(gate(2, 0), "2/12")
 
 
-def _row_and_groups(text: str, figure: str) -> tuple[list[str], list[str]]:
-    """The serve band's figure row and the reading each column is labelled by.
-
-    The band's group row sits directly above its label row, so the column a
-    figure stands in and the reading it is labelled with are recoverable from
-    the text alone -- which is what a reader sees, and what a test can hold to.
-    The label row itself is not split into columns here: a label such as
-    ``median s`` is two words, so word positions are not column positions.
-    """
+def _figure_row(text: str, figure: str) -> list[str]:
+    """The serve band's figure row, found by a figure it carries."""
     lines = text.splitlines()
     index = next(i for i, line in enumerate(lines) if figure in line)
-    return _cells(lines[index]), _cells(lines[index - 2])
+    return _cells(lines[index])
 
 
 def test_the_lane_row_shows_the_window_beside_the_instant() -> None:
@@ -571,7 +564,7 @@ def test_the_lane_row_shows_the_window_beside_the_instant() -> None:
     The document fed here is the one the done-when names: seven requests in
     service now against a width of twelve, a window mean of 11.1, a median
     gate wait of 2.5 s and nothing waiting now. All four values appear on the
-    row, and each column is labelled as the instant or the window figure.
+    row, with no row of instant or window labels above the column names.
     """
     document = one_engine_fixture()
     document["lane"]["router_generation_gate"].update(
@@ -581,12 +574,14 @@ def test_the_lane_row_shows_the_window_beside_the_instant() -> None:
         {"mean_in_service": 11.1, "median_gate_wait_seconds": 2.5}
     )
 
-    values, groups = _row_and_groups(render(document), "7/12")
+    text = render(document)
+    values = _figure_row(text, "7/12")
 
     assert values[:6] == ["7/12", "11.1", "0", "2.5", "558", "80"]
-    assert groups[:6] == [
-        "instant", "window", "instant", "window", "instant", "window",
-    ]
+    assert not any(
+        line.split() and set(line.split()) <= {"instant", "window"}
+        for line in text.splitlines()
+    )
 
 
 def test_a_lane_without_a_window_draws_dashes_and_says_so() -> None:
@@ -601,13 +596,10 @@ def test_a_lane_without_a_window_draws_dashes_and_says_so() -> None:
     del document["lane"]["admission"]["utilisation"]
 
     text = render(document)
-    values, groups = _row_and_groups(text, "12/12")
+    values = _figure_row(text, "12/12")
 
     assert "window unavailable" in text
     assert values[:6] == ["12/12", DASH, "23", DASH, "558", DASH]
-    assert groups[:6] == [
-        "instant", "window", "instant", "window", "instant", "window",
-    ]
 
 
 def test_a_published_lane_document_fills_the_memory_band() -> None:
@@ -814,9 +806,8 @@ def test_a_full_ledger_period_is_drawn_as_healthy() -> None:
 def test_the_lane_leads_with_requests_in_use_and_its_rates() -> None:
     """Each instant figure is drawn beside the window figure it is read with.
 
-    The group row above the labels says which of the two a column is, so an
-    instant below the width is not read as an idle lane when the window was
-    full.
+    The live band opens on its column names, with no row of instant or window
+    labels above them: the names alone say what each figure is.
     """
     lines = render(one_engine_fixture()).splitlines()
     at = next(i for i, line in enumerate(lines) if line.startswith("live"))
@@ -824,10 +815,7 @@ def test_the_lane_leads_with_requests_in_use_and_its_rates() -> None:
         "in", "use", "mean", "waiting", "median", "s", "tok/s",
         "deliv", "%", "held", "/stream", "prefill/s", "ttft", "s",
     ]
-    assert lines[at - 1].split() == [
-        "instant", "window", "instant", "window", "instant", "window",
-        "instant", "instant", "instant", "instant",
-    ]
+    assert "instant" not in lines[at - 1].split()
 
 
 def test_in_use_is_requests_generating_and_never_the_queue() -> None:

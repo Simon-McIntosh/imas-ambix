@@ -341,25 +341,15 @@ def head_line(document: dict[str, Any]) -> str:
 # ── the lane's bands ──────────────────────────────────────────────────
 
 
-def _band(
-    name: str, labels: list[str], values: list[str],
-    groups: list[str] | None = None,
-) -> Table:
+def _band(name: str, labels: list[str], values: list[str]) -> Table:
     """One named band: a row of labels over a row of figures.
 
     The name stands in a short column at the left, which keeps the first
     figure clear of the margin. A band's figure columns are its own: the live
     row carries one figure more than the memory row, and each is spread over
     the page's whole width.
-
-    ``groups`` labels each column's figure as one of a band's readings: a serve
-    band draws an instant figure beside the window beside it, and the reader
-    has to know which of the two a column is without the label row repeating
-    the word on every column.
     """
     table = flex_table((BAND_NAME_WIDTH,), len(labels))
-    if groups is not None:
-        table.add_row("", *[f"[dim]{group}[/]" for group in groups])
     table.add_row(f"[bold]{name}[/]", *[f"[dim]{label}[/]" for label in labels])
     table.add_row("", *values)
     return table
@@ -460,49 +450,49 @@ def serving_band(
     ttft = _number(live, "median_time_to_first_token_s")
     columns = [
         (
-            "in use", "instant",
+            "in use",
             f"[bold {ramp(share, 80.0, 40.0)}]{in_use}[/]" if share is not None
             else f"[bold]{in_use}[/]",
         ),
         (
-            "mean", "window",
+            "mean",
             f"[bold {ramp(mean_share, 80.0, 40.0)}]{mean:.1f}[/]"
             if mean is not None else DASH,
         ),
         (
-            "waiting", "instant",
+            "waiting",
             backlog_count(_number(gate, "waiting"), slots),
         ),
         (
-            "median s", "window",
+            "median s",
             f"{median_wait:.1f}" if median_wait is not None else DASH,
         ),
         (
-            "tok/s", "instant",
+            "tok/s",
             f"[bold]{fmt_rate(aggregate)}[/]" if measured and aggregate else DASH,
         ),
         (
-            "deliv %", "window",
+            "deliv %",
             f"[{ramp(of_plateau, 85.0, 60.0)}]{of_plateau:.0f}[/]"
             if of_plateau is not None else DASH,
         ),
         (
-            "held", "instant",
+            "held",
             alarm_count(_number(live, "engine_queue")),
         ),
         (
-            "/stream", "instant",
+            "/stream",
             f"[bold {ramp(100.0 * per_stream / PER_WORKER_REF, 60.0, 30.0)}]"
             f"{per_stream:.1f}[/]"
             if measured and per_stream else DASH,
         ),
         (
-            "prefill/s", "instant",
+            "prefill/s",
             f"[bold]{fmt_rate(prefill)}[/]"
             if measured and prefill is not None else DASH,
         ),
         (
-            "ttft s", "instant",
+            "ttft s",
             f"{ttft:.1f}" if measured and ttft is not None else DASH,
         ),
     ]
@@ -510,9 +500,8 @@ def serving_band(
         columns = columns[:6]
     return _band(
         "live",
-        [label for label, _, _ in columns],
-        [value for _, _, value in columns],
-        groups=[group for _, group, _ in columns],
+        [label for label, _ in columns],
+        [value for _, value in columns],
     )
 
 
