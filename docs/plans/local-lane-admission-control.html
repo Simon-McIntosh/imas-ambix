@@ -23,10 +23,9 @@
   <title>Local Lane Admission Control | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-impl" content="0.96">
-<meta name="plan-version" content="188">
-<meta name="plan-modified" content="2026-10-23">
-<meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s14&quot;:&quot;implementable&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;implementable&quot;,&quot;s18&quot;:&quot;implementable&quot;,&quot;s19&quot;:&quot;implementable&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;implementable&quot;,&quot;s22&quot;:&quot;implementable&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;implementable&quot;,&quot;s26&quot;:&quot;implementable&quot;,&quot;s27&quot;:&quot;implementable&quot;,&quot;s29&quot;:&quot;implementable&quot;}">
+<meta name="plan-version" content="189">
+<meta name="plan-modified" content="2026-11-30">
+<meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s14&quot;:&quot;implementable&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;implementable&quot;,&quot;s18&quot;:&quot;implementable&quot;,&quot;s19&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;implementable&quot;,&quot;s22&quot;:&quot;implementable&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;implementable&quot;,&quot;s26&quot;:&quot;implementable&quot;,&quot;s27&quot;:&quot;implementable&quot;,&quot;s29&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;,&quot;s30&quot;:&quot;implementable&quot;}">
 <meta name="plan-artifacts" content="docs/evidence/archive/local-lane-admission-control-landed.html">
 <meta name="plan-commits" content="4bb11e8917c6dc9662d6214da6ec7eb595713984,da60421b4267fc7fc6fafb2a7e5dbb242da1cfba,569b91efd9e1e2e0e00c6d86cd589810391752c5,7ecfec3ba6ed3d68d68e03a104bd33e70ba75037,decc190bc301c74e02f2491bc6a557a163f9c744">
 <meta name="plan-section-depends-on" content="{&quot;s27&quot;:[&quot;reckon:a-queue-holds-the-whole-plan#s4&quot;]}">
@@ -960,6 +959,30 @@
 <section data-reckon="section" data-id="s27" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="standard" data-capability-verification="strict" data-capability-risk="moderate" data-status="implementable" data-links="reckon:a-queue-holds-the-whole-plan#s4"></section>
 <p>§22 split worker slots between working sessions at the router, because at the time the router was the only place that saw every session's load. The split depends on how many sessions happen to be open, and the lead cannot weight it. The queue in reckon now ranks every request across projects by weighted fair use (<code>reckon:a-queue-holds-the-whole-plan#s4</code>), and it reads one lane-wide figure, <code>admission.worker_slots</code>. Two fairness rules on one lane would disagree, and the router's rule would win whenever its per-session figure reached zero first.</p><p>Once reckon's §4 has landed and its dispatcher no longer reads <code>admission.sessions</code>, the router stops computing the per-session figures. It drops <code>active_sessions</code>, <code>fair_share</code>, <code>borrow_reserve</code>, <code>new_session_worker_slots</code> and <code>sessions</code> from the admission object in <code>imas_ambix/agent/router.py</code> and from the live panel in <code>imas_ambix/agent/live_panel.py</code>. The lane-wide <code>worker_slots</code>, its basis and the gate's own request queue are unchanged. Request receipts keep their session identity (§16), because reckon's fair-use accounting and the warehouse read it. The router's request-level queue order (decision <code>queue-order</code>) concerns HTTP requests at the gate, not workers, and this section leaves it open.</p><p><strong>Done when</strong> the admission object and the live panel carry no per-session field, the global worker-slot tests still pass, and a test asserts that two working sessions see the same <code>worker_slots</code> figure. A grep of reckon at its head finds no reader of <code>admission.sessions</code> or <code>new_session_worker_slots</code> outside tests that assert their absence. The serving-interpreter guard and the whole-tree lint pass.</p>
 
+    <h2 id="s30">§30 — The gate shares its slots between callers, and unkeyed traffic takes a bounded share</h2>
+<section data-reckon="section" data-id="s30" data-effort-hours="3.0" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="implementable" data-links=""></section>
+<p><strong>The problem.</strong> The gate admits in one arrival-order queue, whoever the caller is. A single caller that opens many connections therefore holds the gate in proportion to its connection count, and every other caller waits behind its backlog. §22 divides <code>worker_slots</code> between sessions, but that figure only advises a dispatcher; nothing at the gate enforces a share, and a caller that sends no run id is outside §22 altogether.</p>
+<p><strong>Measured 2026-11-30, 16:00Z to 21:30Z, gate width 12.</strong> One caller with no run id or session (<code>caller_hint</code> <code>10.154.100.15|Python-urllib/3.9</code>, OpenAI dialect, about 45 connections, 1,800 to 2,100 requests an hour, median prompt about 16k tokens) held 96% to 99% of gate busy time (<code>admission.unkeyed_share</code> 0.98 at 20:30Z, 0.99 at 21:28Z). The median gate wait was 54 s for every caller, so a 5 s crew turn waited about a minute, and crew requests fell from 2,000 to 2,600 an hour to about 300. The 90th-percentile wait of 89 s was over the 30 s bound, so admission closed with <code>worker_slots_reason: gate_wait</code> and published 0 slots to every session. Reckon launched nothing, while the engine sat at 7% KV occupancy.</p>
+<p><strong>The requirement, from the lead on 2026-11-30.</strong> Enforce a fair share at the gate, so callers without a key cannot take the whole resource, and compute <code>worker_slots</code> from what keyed work can get.</p>
+<p><strong>Definitions</strong></p>
+<ul><li><strong>Tenant.</strong> The unit the gate shares between. A request carrying a session is the tenant of that session. A request carrying a run id but no session belongs to the one tenant <code>unattributed</code>, as in §22. A request carrying neither belongs to the one tenant <code>unkeyed</code>: every unkeyed caller together is one tenant, so opening more connections or calling from more hosts earns no larger share.</li><li><strong>Keyed.</strong> Any tenant other than <code>unkeyed</code>.</li><li><strong>In flight, per tenant.</strong> The tenant's requests between gate admission and release, on this gate.</li><li><strong>Unkeyed cap.</strong> <code>untagged_width</code>, a new optional gate-file setting: a whole number of slots from 1 to the gate width, default 2. It is read with the other gate settings, at most once a second, so the operator changes it without a restart.</li></ul>
+<p><strong>The rule</strong></p>
+<p>Each tenant keeps its own queue in arrival order. When the gate is not paused and a slot is free, the gate admits the head of one tenant's queue, chosen as follows.</p>
+<ul><li><strong>Eligible tenants.</strong> Every keyed tenant with a request waiting is eligible. <code>unkeyed</code> is eligible when it has a request waiting and either no keyed request is waiting, or its in-flight count is below the unkeyed cap.</li><li><strong>Choice.</strong> Among eligible tenants, the one with the fewest requests in flight is admitted next. A tie goes to the tenant whose head request arrived first.</li></ul>
+<p>What follows from the rule:</p>
+<ul><li><strong>The lane stays full.</strong> While no keyed request waits, unkeyed traffic takes every free slot, as it does now. Nothing is preempted and no slot is held empty.</li><li><strong>A keyed request waits for one release, not for the backlog.</strong> When a keyed request arrives at a gate full of unkeyed work, it is admitted on the next release. At the measured service time that is under a second, where it was 54 s.</li><li><strong>Unkeyed traffic is bounded while keyed work waits.</strong> It is admitted only below its cap, so its in-flight count falls to the cap as its requests finish. Below the cap it competes on in-flight count like any tenant, so it is slowed, never starved.</li><li><strong>Keyed sessions share equally at the gate.</strong> A session with fewer requests in flight is served before one with more, so a late session reaches an equal share within a few releases. This is the enforcement §22's advisory figures lacked.</li><li><strong>The backlog pushes back on its owner.</strong> A request that waits past <code>wait_seconds</code> is refused with a retry-after, as now. Under the rule that falls on the tenant over its share.</li></ul>
+<p>Order inside one tenant stays arrival order. The open <code>queue-order</code> decision still governs that order; this section fixes only the order between tenants. A request holding the head of its tenant's queue under the <code>ready</code> predicate, with no engine yet, holds only its own tenant: the gate offers the slot to the next eligible tenant.</p>
+<p>The rule applies to each engine's gate separately, with that gate's own width.</p>
+<p><strong>Two steps.</strong> The first step is the cap alone: the gate keeps one arrival-order queue, admits an unkeyed request only while fewer than <code>untagged_width</code> are in flight, and lets a keyed request pass an unkeyed request held at the head. It relieves the measured starvation and is being landed urgently on 2026-11-30. The second step is the rest of the rule: unkeyed traffic borrows idle slots when no keyed request waits, so a quiet lane is not held at the cap, and keyed sessions share by in-flight count. The slot figures below belong with the first step, because without them a capped lane still publishes 0 slots.</p>
+<p><strong>Worker slots are computed from what keyed work can get</strong></p>
+<ul><li><strong>The wait bound reads keyed waits only.</strong> The 90th-percentile gate wait that closes admission is taken over keyed requests. Unkeyed requests waiting behind their own cap are the rule working, and their waits lengthen under it; counted in the percentile, they would keep the lane closed to reckon. <code>gate_wait_p90_seconds</code> becomes the keyed figure, and <code>unkeyed_gate_wait_p90_seconds</code> is published beside it. With no keyed request admitted in the window, the keyed figure is null and the closure is off, as an empty window is now.</li><li><strong>Capacity is the width keyed work can use.</strong> The width used for <code>capacity</code> and <code>worker_slots</code> is <code>effective_width</code> less the unkeyed in-service mean over the window, rounded up and limited to the unkeyed cap. With no unkeyed traffic it is the whole width.</li><li><strong>Published.</strong> <code>admission</code> gains <code>untagged_width</code>, <code>unkeyed_in_flight</code>, <code>keyed_waiting</code> and <code>unkeyed_waiting</code>. <code>unkeyed_share</code> keeps its present meaning, the measured share of busy time. The live panel copies the new fields.</li></ul>
+<p><strong>Activation</strong></p>
+<p>The rule lives in the router process, so each step takes effect at a router restart. That restart needs the lead's authorisation and runs under a pause, by the router procedure in <code>ops/lane-cycle/AGENTS.md</code>. It is not part of a node. After the restart, confirm on the lane document that <code>untagged_width</code> is published and that the keyed gate wait is under the bound while unkeyed traffic is present.</p>
+<p><strong>Done when (the router node)</strong></p>
+<p>Tests drive the gate directly at width 12 with <code>untagged_width</code> 2:</p>
+<ul><li>With 12 unkeyed requests in flight and 20 unkeyed requests waiting, a keyed request that arrives last is admitted on the next release, ahead of every unkeyed waiter.</li><li>While one keyed session always has a request waiting, no unkeyed request is admitted while 2 or more unkeyed requests are in flight, and one is admitted when 1 is in flight and the keyed session has more than 1.</li><li>With no keyed request waiting, unkeyed requests fill all 12 slots.</li><li>Session A has 9 in flight and requests waiting. Session B arrives with none in flight. The next free slots go to B until the two in-flight counts are equal.</li><li>Requests with a run id and no session share one <code>unattributed</code> tenant, and requests with neither share one <code>unkeyed</code> tenant whatever their calling host.</li><li>A paused gate admits no tenant. Shutdown, timeout, disconnect and the disabled-width bypass answer as they do now, and a tenant head held by <code>ready</code> does not hold another tenant's slot.</li><li>A gate file whose <code>untagged_width</code> is not a whole number from 1 to the width is refused like any other invalid setting, and a file without the field uses 2.</li><li>An admission ledger whose unkeyed waits are 60 s and keyed waits are 1 s publishes no closure and a non-zero <code>worker_slots</code>. The same ledger with keyed waits of 40 s publishes <code>gate_wait</code>.</li><li>A ledger with a mean of 5 unkeyed requests in service sizes capacity from width 10, and one with none sizes it from width 12.</li><li>Negative control: with the tenant choice replaced by plain arrival order, the first test fails.</li></ul>
+<p>The live panel copies the new fields. The serving-interpreter guard and the whole-tree lint gate pass, and the router test files (<code>tests/test_agent_router_gate.py</code>, <code>tests/test_agent_router_admission.py</code>, <code>tests/test_agent_router_worker_slots.py</code>, <code>tests/test_agent_router_absent_upstream.py</code>, <code>tests/test_agent_router_cut.py</code>) pass with no added failure against the base.</p>
+
     <section data-reckon="decisions" id="decisions" class="r-decisions">
 <h2><span class="sec">§</span> Decisions</h2>
 <div class="r-dec" data-key="binding-point" data-choice="both" data-by="reckon-ship (lead-approved deploy)" data-when="2026-09-23T11:15:12+00:00">
@@ -971,15 +994,6 @@
       </p>
     <p class="r-dec-rat">The router gate carries the live, runtime-editable width and binds every caller through the single origin; the engine keeps max_running_requests=36 as the hard ceiling and gains lpm ordering and a bounded max_queued_requests at the next relaunch. The engine&#x27;s own cap cannot move without a relaunch (§4), which is why the live bound sits at the router.</p>
     </div>
-<div class="r-dec" data-key="queue-order" data-choice="" data-by="" data-when="">
-    <p class="r-dec-q">In what order are queued requests admitted?</p>
-    <p class="r-dec-opts">
-      <button class="r-opt" data-value="fifo">first come, first served</button>
-      <button class="r-opt" data-value="prefix-aware">prefix-aware (longest cached prefix first)</button>
-      <button class="r-opt" data-value="interactive-priority">interactive consumers ahead of batch workers</button>
-      </p>
-    <p class="r-dec-rat"></p>
-    </div>
 <div class="r-dec" data-key="cycle-method" data-choice="router-pause-cycle" data-by="Simon McIntosh (lead)" data-when="2026-09-25T11:40:00Z">
     <p class="r-dec-q">How are depth cells and the production relaunch run?</p>
     <p class="r-dec-ctx">Only 2 of 8 H200s were free on 2026-09-25 and production needs 4, so a second serve cannot reproduce the production curve.</p>
@@ -989,6 +1003,15 @@
       <button class="r-opt" data-value="quiet-window">a scheduled quiet window</button>
       </p>
     <p class="r-dec-rat">The router holds the queue while the engine drains in-flight requests and relaunches, so orchestrators are not affected; each pause is bounded inside the ~56 min client ride-out. The relaunch follows the controller landing; §15 deploys during a dispatch pause with the live sessions messaged first.</p>
+    </div>
+<div class="r-dec" data-key="queue-order" data-choice="" data-by="" data-when="">
+    <p class="r-dec-q">In what order are queued requests admitted?</p>
+    <p class="r-dec-opts">
+      <button class="r-opt" data-value="fifo">first come, first served</button>
+      <button class="r-opt" data-value="prefix-aware">prefix-aware (longest cached prefix first)</button>
+      <button class="r-opt" data-value="interactive-priority">interactive consumers ahead of batch workers</button>
+      </p>
+    <p class="r-dec-rat"></p>
     </div>
 </section>
 
@@ -1020,113 +1043,20 @@
     </article>
 </section>
   <section data-reckon="comments" id="comments" class="r-comments">
-<div class="r-comment" data-section="s19" data-id="c-run-r-20260925T120318053991-s19-clive-compact-window" data-who="s19-clive-compact-window" data-when="2026-09-25T12:40:00Z">
-    <div class="r-comment-body"><p>the generator exports CLAUDE_CODE_AUTO_COMPACT_WINDOW = min(USABLE_INPUT_BUDGET, 300000) as the named constant AUTO_COMPACT_WINDOW_CEILING and unsets it in the no-context branch</p></div>
+<div class="r-comment" data-section="_top" data-id="c-s21-router-deploy-2026-10-01" data-who="reckon-build" data-when="2026-10-01T04:15:00Z">
+    <div class="r-comment-body"><p><strong>Deployed 2026-10-01 under a pause, lead-approved.</strong> The seven local sessions were told first. The pause took effect at 03:51:46Z, and the engine drained to a measured zero at 03:53:17Z. Router job 1278078 was cancelled by id, and job 1279437 was submitted from the main checkout on port 18802 with the same gate file. The pause survived the swap, and the lane resumed at 03:56:41Z, for a total pause of 4 min 55 s. Peak held was 10. Those 10 reappeared as held on the new router and drained on resume, and its log shows 0 5xx against 20 successful requests.</p><p><strong>Effect.</strong> <code>concurrent_requests</code> rose from 10 to 21 at the 0.90 occupancy target. With the window full, at 04:12:33Z the admission block reads <code>requests_per_run</code> 0.643 over 17 live runs, giving <code>worker_slots</code> 7 against <code>headroom</code> 4. The gate therefore carries about 24 workers at width 16. The global orchestrator rule now sizes waves by <code>worker_slots</code> (dotfiles <code>b3c87d2</code>).</p><p><strong>Defect found by the deploy.</strong> The ledger divides busy time by its full 900 s window from the first admission, so before the window fills it understates the ratio and overstates slots. At 04:02:00Z, with 320 s of history, it published 0.224 and 57 against a true figure of about 0.63 and 11. Live sessions were warned to size by headroom until the window filled. The fix, dividing by the observed span and publishing it, is in flight as <code>llac-worker-slots-average-over-observed-span</code> and rides the next router start.</p></div>
 </div>
-<div class="r-comment" data-section="s19" data-id="c-20260925-s19-compact-window-landing" data-who="s19-clive-compact-window" data-when="2026-09-25T12:40:00Z">
-    <div class="r-comment-body">Source landed: the generated clive launcher now exports CLAUDE_CODE_AUTO_COMPACT_WINDOW as min(usable input budget, 300000), the ceiling a named module constant carrying its reason, and unsets it in the no-context branch. dsv4.1-flash (usable 492288) exports 300000, a 65536-token release (usable 49152) exports 49152, absence exports nothing. Gate <code>uv run --no-sync pytest -p no:cacheprovider tests/test_agent_clive_picker.py</code> exits 0 at 13 passed, whole-tree <code>uv run --no-sync ruff check imas_ambix tests</code> exits 0. Negative control: removing the export (scratch no-op edit, restored) fails the dsv4.1-flash assertion with KeyError on CLAUDE_CODE_AUTO_COMPACT_WINDOW. Not deployed: the launcher at /work/projects/imas_gpu/agents/clive is untouched, and the run past 250k context belongs to the deploy node. Evidence: /imas-ambix/evidence/archive/local-lane-admission-control-landed#compact-window</div>
+<div class="r-comment" data-section="_top" data-id="c-s21-addendum-released-2026-10-01" data-who="reckon-build" data-when="2026-10-01T05:56:00Z">
+    <div class="r-comment-body"><p><strong>Addendum released after four read-backs.</strong> Each read-back restated the addendum's four rules as intended, and the third recomputed the worked example exactly (2822.4 ÷ 320 ÷ 14 = 0.63, then floor(16 ÷ 0.63) − 14 = 11). Each pass surfaced finer edge cases than the last. The fourth flagged only cases the merged code already settles one way: <code>observed_seconds</code> is 0.0 before the first admission, a member published as null is copied as null, <code>window_seconds</code> is not copied, and the span starts at admission. Rather than a fifth prose pass, the addendum now names the router and live-panel tests as the reference for those cases. The code the addendum describes landed as <code>0195ff96</code> (observed span), <code>50cd925d</code> (live panel carries it) and <code>5c8cce9c</code> (unpublished fields stay absent). It reaches the live lane at the next router start.</p></div>
 </div>
-<div class="r-comment" data-section="s19" data-id="c-run-r-20260925T123259577068-review-of-s19-clive-compact-window" data-who="reckon-build" data-when="2026-09-25T13:16:37.252Z">
-    <div class="r-comment-body"><p>clive compact-window review 93/100; gate log bound to base sha, rebound by verify-gate at 44b3ed11</p></div>
+<div class="r-comment" data-section="_top" data-id="c-s22-deployed-2026-10-01" data-who="reckon-build" data-when="2026-10-01T22:31:00Z">
+    <div class="r-comment-body"><p><strong>Deployed 2026-10-01 under a pause.</strong> The nine local sessions were warned at 22:15Z, with a lead time before the pause. The pause took effect at 22:21:10Z and the engine reached a measured zero at 22:23:36Z, with 18 requests held at peak. Router job 1279437 was cancelled by id, and job 1279810 was started from main on port 18802. The pause survived the restart, and admission resumed at 22:24:42Z after 3 min 32 s. The new router returned 0 5xx against 20 200s. This start also deployed <code>observed_seconds</code>, which publishes how many seconds of the window the router has actually observed.</p><p><strong>First reading, 22:29:58Z.</strong> 314.7 s observed, <code>requests_per_run</code> 0.723 over 21 live runs, so capacity was floor(16 ÷ 0.723) = 22, with <code>worker_slots</code> 1. There were 5 working sessions and a fair share of 4.</p><ul><li>Over their share, holding 0: one session with 8 runs, one with 6.</li><li>Under their share, offered the 1 free slot: three sessions with 3, 1 and 1 runs.</li></ul><p>The new-session figure was 1. That matches the rule: the sessions over their share hold, and those under it take the free slot until the over-share runs finish. Merged as <code>9ccea307</code>, review 98. Reckon's dispatcher reads these fields in its own worker-slots section.</p></div>
 </div>
-<div class="r-comment" data-section="s8" data-id="c-run-r-20260923T063235271112-kv-capacity-levers" data-who="reckon-ship" data-when="2026-09-23T06:58:55Z">
-    <div class="r-comment-body"><p>DP attention projects 4M-&gt;16M pool tokens (40-&gt;162 contexts at 98,750) but requires disabling decoder bounded replay; 8M pinned pool projects 81 contexts; graph reclaim 62-63; host/storage tier and KV dtype give 0 resident gain</p></div>
+<div class="r-comment" data-section="_top" data-id="c-s22-reckon-reads-shares-2026-10-02" data-who="reckon-build" data-when="2026-10-02T07:30:00Z">
+    <div class="r-comment-body"><p><strong>Every reckon-dispatched project now spends its own share.</strong> Reckon's <code>the-local-lane-is-the-default</code> §11 merged as <code>7abfcae62</code>. <code>crew dispatch</code> takes its allowance in this order:</p><ol><li><code>admission.sessions[&lt;coordinator session&gt;].worker_slots</code></li><li><code>new_session_worker_slots</code></li><li><code>worker_slots</code></li><li>headroom, read as a worker count</li></ol><p>It holds at 0 and names the router's verdict. Reckon's coordinator confirmed it live at 07:18Z: its next dispatch was held at its session's 0 slots, against a fair share of 8, on a congested lane. The global orchestrator rule states the same order (dotfiles <code>7b654ef</code>). One deviation is queued in reckon's own §12: reckon ignores slot figures until <code>observed_seconds</code> reaches 900, so it under-fills the lane for 15 minutes after each router start. §12 relaxes that to trusting any published figure.</p></div>
 </div>
-<div class="r-comment" data-section="s8" data-id="c-20260923-kvcap-landing" data-who="reckon-ship" data-when="2026-09-23T07:02:00Z">
-    <div class="r-comment-body">gate report-content-and-arithmetic passed (exit 0); investigation node 1 of 10 executable nodes landed; section open, the relaunch that applies a lever remains. Ranked: DP attention 16M/162 contexts (needs bounded replay off), 8M pool 81, graph reclaim 62-63, host/storage and dtype +0 resident. Evidence: /imas-ambix/evidence/archive/local-lane-admission-control-landed#s8</div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T062821975138-router-global-gate" data-who="reckon-ship" data-when="2026-09-23T07:29:08Z">
-    <div class="r-comment-body"><p>one global FIFO generation gate at the router; defaults width 22 wait 300 s; 529 with Retry-After 5; 45 router tests green; review 90/100; not deployed</p></div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T073526872561-review-of-router-global-gate" data-who="reckon-ship" data-when="2026-09-23T07:51:41Z">
-    <div class="r-comment-body"><p>review of router-global-gate: 90/100; two record-accuracy findings (FIFO begins after catalog resolution; no health route exists)</p></div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-20260923-gate-landing" data-who="reckon-ship" data-when="2026-09-23T07:55:00Z">
-    <div class="r-comment-body">gate 'router gate tests' passed at the worker base (45 passed, declared mutation fails 5 vs 2); independent review 90/100 with two record-accuracy findings (FIFO begins after catalog resolution; no health route exists) plus a coordinator finding (config logged at INFO on every 1 s refresh), all three owed by the deploy node; merged 49c50dcf, promoted 00e07573. verify-gate at the integrated head reports FAILED (exit 1) although no file the gate command covers differs from the worker head; node gate-integrated-failure is capturing the failure. Not deployed: the router restart is authorised separately and is held until the integrated gate is green. Node 2 of 10 landed; section open.</div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T082128184588-client-first-byte-window" data-who="reckon-ship" data-when="2026-09-23T08:42:23Z">
-    <div class="r-comment-body"><p>clive route: first-byte watchdog not armed (custom ANTHROPIC_BASE_URL), pre-header bound is API_TIMEOUT_MS 600 s, so the 300 s gate wait is safe; first-party routes use 180 s; stream idle 300 s, reset by the first 30 consecutive pings</p></div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-20260923-firstbyte-landing" data-who="reckon-ship" data-when="2026-09-23T08:45:00Z">
-    <div class="r-comment-body">first-byte question settled (node client-first-byte-window, gate passed): on the clive route Claude Code 2.1.280 never arms its first-byte watchdog, because ANTHROPIC_BASE_URL is not first-party, so a request the gate holds before headers is bounded by API_TIMEOUT_MS at 600 s. The 300 s wait bound stands and the SSE-ping design is not needed. A first-party route would be bounded at 180 s. Hardening merged d1e31ab9: disconnect test now observes the router's own close and slot release (0/20 failures before and after the gate commit, 20/20 at head, fails under close removal), FIFO documented post-catalog, no health route claimed, config logged only on change. Every deploy prerequisite is met; the router restart awaits the lead.</div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T080951146090-router-gate-hardening" data-who="reckon-ship" data-when="2026-09-23T08:41:08Z">
-    <div class="r-comment-body"><p>disconnect test observes router close and slot release (0/20 before and after gate commit, 20/20 at head, fails under close removal); FIFO documented post-catalog; no health route; config logged on change; review 98/100</p></div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T092921258302-review-of-router-gate-hardening" data-who="reckon-ship" data-when="2026-09-23T09:46:34Z">
-    <div class="r-comment-body"><p>review of router-gate-hardening 98/100; one plan-text contradiction, fixed in 012841d7</p></div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T075201250934-gate-integrated-failure" data-who="reckon-ship" data-when="2026-09-23T08:07:48Z">
-    <div class="r-comment-body"><p>integrated gate failure is an intermittent pre-existing test race (1 of 5 runs) in the older disconnect test; the 8 gate tests pass 5/5</p></div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T080758254537-review-of-gate-integrated-failure" data-who="reckon-ship" data-when="2026-09-23T09:57:13Z">
-    <div class="r-comment-body"><p>review of gate-integrated-failure</p></div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-20260923-deploy-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
-    <div class="r-comment-body">router gate DEPLOYED and verified on router job 1276590 (98dci4-gpu-0003:18802): /v1/models 200, a real /v1/messages completion 200, lane.json router_generation_gate enabled width 20 wait 300; at 11:10Z 12 in flight, 0 waiting; engine 1276246 untouched. Outage 12:00-12:12 local: replacement 1276585 was stranded behind pending job 1276514 (cpu=4, mem=1500G) because slurm.py submits routers with time_limit 0 (UNLIMITED) and an unlimited job cannot backfill; nova-08 cancelled 1276514 by id. The fallback job 1276590 imported the main checkout rather than 5ca04952 (cwd precedes PYTHONPATH), so it runs the gate. Pre-header bound observed by stub: custom-base request survived a 60 s header hold with no first-byte watchdog; first-party control fired at 21 s and retried to success.</div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T095950380555-review-of-client-preheader-observed" data-who="reckon-ship" data-when="2026-09-23T10:12:04Z">
-    <div class="r-comment-body"><p>review of client-preheader-observed: 90/100</p></div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T111048087536-review-of-router-gate-deploy" data-who="reckon-ship" data-when="2026-09-23T11:26:28Z">
-    <div class="r-comment-body"><p>review of router-gate-deploy: 82/100</p></div>
-</div>
-<div class="r-comment" data-section="s5" data-id="c-run-r-20260923T062113460838-client-overload-behaviour" data-who="reckon-ship" data-when="2026-09-23T08:10:29.569Z">
-    <div class="r-comment-body"><p>Claude Code 2.1.280 retries 408/409/429/5xx 10x, honours Retry-After exactly with no cap, request timeout 600 s (API_TIMEOUT_MS); first-byte stream timeout default unestablished; router relays engine status and headers verbatim and holds without deadline</p></div>
-</div>
-<div class="r-comment" data-section="s5" data-id="c-20260923-client-landing" data-who="reckon-ship" data-when="2026-09-23T08:26:00Z">
-    <div class="r-comment-body">gate report-content passed; node 3 of 10 landed and §5's question is answered except the stream first-byte default, which node client-first-byte-window owns under §7. Claude Code 2.1.280 retries 408/409/429/5xx ten times, follows Retry-After exactly and uncapped, and times out at 600 s (API_TIMEOUT_MS); the router relays engine status and headers verbatim and holds without a deadline. Evidence: /imas-ambix/evidence/archive/local-lane-admission-control-landed#s5</div>
-</div>
-<div class="r-comment" data-section="s9" data-id="c-run-r-20260923T063724251715-engine-bypass-trace" data-who="reckon-ship" data-when="2026-09-23T08:56:14.981Z">
-    <div class="r-comment-body"><p>engine binds 0.0.0.0:18810; deployed clive is legacy mode and always dials the router; document-mode clive falls back to the engine port when routing_origins is empty or unreachable (measured); the agent lane reader dials endpoints[0] directly; one writer, registry.write_endpoint_document</p></div>
-</div>
-<div class="r-comment" data-section="s9" data-id="c-run-r-20260923T092758863417-review-of-engine-bypass-trace" data-who="reckon-ship" data-when="2026-09-23T09:57:23Z">
-    <div class="r-comment-body"><p>review of engine-bypass-trace</p></div>
-</div>
-<div class="r-comment" data-section="s9" data-id="c-20260923-bypass-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
-    <div class="r-comment-body">engine-bypass-trace landed: engine binds 0.0.0.0:18810; the deployed clive launcher is legacy mode with the router origin compiled in and never dials the engine; document-mode clive falls back to the engine port when routing_origins is empty or unreachable (measured with doctored fixtures against a live control); the agent lane reader dials endpoints[0] directly, so a loopback bind needs that reader on the GPU node; the single writer is registry.write_endpoint_document.</div>
-</div>
-<div class="r-comment" data-section="s3" data-id="c-20260923-knee-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
-    <div class="r-comment-body">knee-remeasure landed (merge 7bd803e4): per-step engine decode throughput is flat or rising to the cap of 36 on both jobs (five-day job 1273253: 436.7 tok/s at 36, 379.1 at 29-31; live 1276246: 426.7 at 35); planted-peak control recovers widths 12 and 25. The ~22 knee is not a decode property; the binding variable is KV occupancy. Evidence: /imas-ambix/evidence/archive/local-lane-admission-control-landed#s3</div>
-</div>
-<div class="r-comment" data-section="s3" data-id="c-run-r-20260923T062351884099-knee-remeasure" data-who="reckon-ship" data-when="2026-09-23T08:32:56.446Z">
-    <div class="r-comment-body"><p>engine decode throughput flat or rising to cap 36 on both jobs; no width knee; planted-peak control recovers 12 and 25</p></div>
-</div>
-<div class="r-comment" data-section="s3" data-id="c-run-r-20260923T083311059216-review-of-knee-remeasure" data-who="reckon-ship" data-when="2026-09-23T09:58:45Z">
-    <div class="r-comment-body"><p>review of knee-remeasure: 83/100</p></div>
-</div>
-<div class="r-comment" data-section="s4" data-id="c-20260923-scheduler-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
-    <div class="r-comment-body">engine-scheduler-levers answered 7 of 7 against SGLang da64c5cbb in the serve container: waiting requests hold no KV and no prefix-cache lock; lpm and dfs-weight reorder the waiting queue by cached prefix (lpm falls back to fcfs above 128 waiting); priority cannot reach the engine through /v1/messages; max_queued_requests and SGLANG_REQ_WAITING_TIMEOUT both refuse with 503, surfacing as an SSE error event on streams; the Anthropic path sends 200 headers before admission; max_running_requests changes only at relaunch. Report: ~/.config/reckon/crew/reports/imas-ambix/llac-20260923/engine-scheduler-levers.md</div>
-</div>
-<div class="r-comment" data-section="s4" data-id="c-run-r-20260923T061919862986-engine-scheduler-levers" data-who="reckon-ship" data-when="2026-09-23T10:01:19Z">
-    <div class="r-comment-body"><p>7/7 answered for SGLang da64c5cbb: waiting requests hold no KV or prefix lock; lpm reorders waiting by cached prefix; no priority via /v1/messages; queue depth/time bounds refuse with 503; Anthropic path sends headers before admission; max_running_requests is launch-time only</p></div>
-</div>
-<div class="r-comment" data-section="s4" data-id="c-run-r-20260923T120856579837-review-of-engine-scheduler-levers" data-who="reckon-ship" data-when="2026-09-23T12:37:05.271Z">
-    <div class="r-comment-body"><p>review of engine-scheduler-levers</p></div>
-</div>
-<div class="r-comment" data-section="s6" data-id="c-20260923-occupancy-and-width" data-who="reckon-ship" data-when="2026-09-23T12:05:00Z">
-    <div class="r-comment-body">occupancy-throughput-cliff landed (merge 082f5f28): median aggregate and prefix hit rate hold through KV 0.85-0.90 on both jobs (1273253: 417.3 tok/s, CI 402.5-438.9, hit 0.9938, n=40; 1276246: 407.9, CI 397.7-420.1, hit 0.9942, n=126); no bin above 0.90 reaches 20 intervals, so the rule names 0.90, which at a 100k context is the engine cap of 36. The expected cliff near 0.8 is NOT reproduced: the collapse is a minority tail (14 of 397 intervals at occupancy 0.80 or above fall below 200 tok/s on 1276246). With the lead's choice, the gate width is raised live from 20 to 30 at 11:57Z (router-gate.json); lane.json confirms width 30 with 18 in flight and 0 waiting. router-script-finite-time merged ccab6c1b: router and lane-refresher scripts submit with a 7-day limit, the engine serve script stays unlimited, pinned by test. Open: explain the tail episodes, since they, not the median, carry the collapse.</div>
-</div>
-<div class="r-comment" data-section="s6" data-id="c-run-r-20260923T111630071168-occupancy-throughput-cliff" data-who="reckon-ship" data-when="2026-09-23T11:53:26.251Z">
-    <div class="r-comment-body"><p>median aggregate and hit rate hold through KV 0.85-0.90 on both jobs (417/408 tok/s, hit 0.994); rule names 0.90 = engine cap 36 at 100k context; collapse is a minority tail (14/397 intervals); gate raised to width 30</p></div>
-</div>
-<div class="r-comment" data-section="s6" data-id="c-20260923-occupancy-review-corrections" data-who="reckon-ship" data-when="2026-09-23T13:25:00Z">
-    <div class="r-comment-body">occupancy-throughput-cliff promoted; independent review 85/100. Corrections to the record: (1) the collapse exemplar cited as 08:30:10 at occupancy 0.84 is the 08:30:36 decode line at occupancy 0.90, width 36, 151.5 tok/s; the 08:30:10 line is an HTTP /metrics request. (2) 'collapsed intervals are a small fraction of every bin' holds only for bins at or above 0.80; the 0.00-0.05 bins read 95.0% (five-day) and 85.5% (live) below 200 tok/s because small running widths fall under that threshold, so the 200 tok/s criterion is meaningful only at high occupancy. The headline stands: median aggregate and prefix hit rate hold through KV 0.85-0.90 on both jobs. collapse-tail-compare restricts itself to occupancy 0.80 and above, so it is unaffected. Also recorded: the scheduler investigation attempted curl to the engine's /model_info (failed at DNS, nothing reached the engine), contrary to the read-only fence; its manifest disclosed it.</div>
-</div>
-<div class="r-comment" data-section="s6" data-id="c-20260923-tail-cause" data-who="reckon-ship" data-when="2026-09-23T14:05:00Z">
-    <div class="r-comment-body">collapse-tail-compare measured the tail's cause (outputs in its worktree, being committed): at occupancy 0.80 and above, collapsed intervals are separated from matched healthy ones by the prefix hit rate in their window. On live job 1276246, 14 collapsed against 234 healthy, Cliff's delta -0.749, permutation p = 5e-5. On five-day job 1273253, 2 against 64, delta -0.825, p = 0.04. A synthetic control with a planted feature was recovered. Neither log carries HiCache load or backup lines, or retraction lines. So the collapse is cold prompts, recomputed prefill displacing decode, not occupancy as such. That moves the remaining fix to the engine: lpm, so cached-prefix requests go first; more KV via DP attention, so fewer prefixes are evicted; and, to evaluate at the relaunch, SGLang's enable_prefill_delayer as a direct brake on prefill storms. gate-auto-width merged c451c6c5 (auto width = floor(pool x 0.90 / a 600 s EMA of context), clamped [16, 36]); activating it needs a router restart, because the running router predates it and would reject 'auto' and fall back to width 22.</div>
-</div>
-<div class="r-comment" data-section="s6" data-id="c-run-r-20260923T135345960231-review-of-router-script-finite-time" data-who="reckon-ship" data-when="2026-09-23T14:52:08.045Z">
-    <div class="r-comment-body"><p>review of router-script-finite-time</p></div>
-</div>
-<div class="r-comment" data-section="s6" data-id="c-run-r-20260923T111604174547-router-script-finite-time" data-who="reckon-ship" data-when="2026-09-23T11:42:19Z">
-    <div class="r-comment-body"><p>router and lane-refresher scripts submit with a 7-day limit; engine serve script still unlimited, pinned by test; review 97/100; merged ccab6c1b</p></div>
-</div>
-<div class="r-comment" data-section="s6" data-id="c-run-r-20260923T135525348343-review-of-router-script-negative-control" data-who="reckon-ship" data-when="2026-09-23T14:42:41.877Z">
-    <div class="r-comment-body"><p>review of router-script-negative-control</p></div>
-</div>
-<div class="r-comment" data-section="s6" data-id="c-run-r-20260923T125610955585-gate-auto-width" data-who="reckon-ship" data-when="2026-09-23T13:27:59.045Z">
-    <div class="r-comment-body"><p>gate auto width: floor(pool x 0.90 / 600 s EMA of context) clamped [16, 36], holds last width on idle or missing readings; 52 router tests green; clamp removal fails 180 vs 36; merged c451c6c5; activation needs a router restart</p></div>
+<div class="r-comment" data-section="_top" data-id="c-20261008T0507-width-12" data-who="reckon-build" data-when="2026-10-08T05:07:00Z">
+    <div class="r-comment-body"><p><strong>Operator width 16 → 12, 2026-10-08T05:06:36Z</strong>, on the lead's request to re-measure the knees. Measured by run <code>r-20261008T035715370797-local-lane-occupancy-measure</code> over serve jobs 1273253, 1276246, 1278105 and 1280470, the telemetry index and 341k router receipts (artifacts in <code>docs/figures/local-lane-occupancy/</code>, independent review pending). Aggregate decode throughput plateaus from about 10 running: 405 tok/s at 10, 406 at 12 and 411 at 15 by decode steps, and 444, 438 and 456 by receipts. The aggregate knee is 10, with a 95% interval of 10–16. Per-request decode rate is 33.9 tok/s at 12 against 26.5 at 16, +28%, and falls smoothly as 1/width, with no breakpoint below 32. The cache-hit fraction holds at 0.97 up to 32 running and collapses only at 33 and above, when KV passes 0.80, so cache thrash is out of reach under any gate at or below 32. What grows with width is prefill interference. The fraction of seconds with a prefill batch rises from 0.64 at 10 to 0.84 at 15, and 763 of 944 fall-overs coincide with an uncached-prefill surge. The width-16 bin reads high (424 by decode steps, 472 by receipts) because a full gate admits nothing, so no new prefill runs while it is full. The width-12 trade is an expected 4–7% of aggregate for +28% per request and less prefill stalling. The run's own rule recommended keeping 16, because an absent per-worker break counted as a vote to stay; the coordinator overrode it on the figures above. To revert: <code>imas-ambix agent width 16</code>.</p></div>
 </div>
 <div class="r-comment" data-section="s11" data-id="c-run-r-20260924T062202135853-router-enforced-pause" data-who="reckon-ship" data-when="2026-09-24T06:34:35.817Z">
     <div class="r-comment-body"><p>A declared pause in router-gate.json stops new generation admissions at every gate path while in-flight requests finish; agent pause/resume; lane.json publishes it. Review 93/100; its one evidence-prose finding corrected on main.</p></div>
@@ -1209,6 +1139,45 @@
 <div class="r-comment" data-section="s14" data-id="c-s14-depth-2-live" data-who="llac-s14-0925 coordinator" data-when="2026-09-26T22:55:00Z">
     <div class="r-comment-body"><p><strong>Depth 2 live, 2026-09-26 20:50–22:52Z (engine job 1278088, width auto, clive auto-compact window 400k from 21:43Z).</strong> Depth 2 ties depth 3. Engine aggregate at ≥13 running had a median of 384 tok/s across both hours and 389 in the busier second hour, against 394 at depth 3. Per-stream at 12–15 in flight was 33.4 in the first hour and 31.1 in the second, against 32.9. TTFT median was 0.78–0.82 s against 0.83 s. The second hour ran at higher in-flight counts with longer contexts, so it is confounded. Depth 3 stays the profile default. The engine keeps depth 2 until its next restart, which reverts it to 3; the two are equivalent within noise. <strong>The controller was exercised for the first time:</strong> under queued demand the width climbed from 14 to 16 and held, and the 24–27 in-flight bucket (including requests queued at the gate) reached about 718 tok/s. KV occupancy had a median of 0.46 and a maximum of 0.56, below the 0.6 guard, with the 400k window active. Prefix hit median was 0.993. The pool did not bind.</p></div>
 </div>
+<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T220214903050-s15-gate-control-path" data-who="reckon-build" data-when="2026-09-25T22:19:19.722Z">
+    <div class="r-comment-body"><p>gate control path from --gate-file, then AMBIX_ROUTER_GATE_PATH, then the lane-document sibling; writes stamp set_by and set_at; 41 tests; review 95 (dry-run prints a script without the gate path, submit refusal untested — both folded into the next node); not deployed</p></div>
+</div>
+<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T222005780326-review-of-s15-gate-control-path" data-who="reckon-build" data-when="2026-09-25T22:33:12.737Z">
+    <div class="r-comment-body"><p>§15 review 95/100</p></div>
+</div>
+<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T223441626299-s15-submitted-router-gate-path" data-who="reckon-build" data-when="2026-09-25T22:40:51.619Z">
+    <div class="r-comment-body"><p>submitted router carries the gate path; submit refusal removed; review 95 (tilde and inherited-variable follow-up)</p></div>
+</div>
+<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T224113200682-review-of-s15-submitted-router-gate-path" data-who="reckon-build" data-when="2026-09-25T22:55:21.376Z">
+    <div class="r-comment-body"><p>gate-path review 95/100</p></div>
+</div>
+<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T225350922676-s15-gate-path-is-explicit" data-who="reckon-build" data-when="2026-09-25T23:01:30.169Z">
+    <div class="r-comment-body"><p>gate path expanded and absolute; no-option script unsets the variable; review 94 (figure repaired at merge; two weak assertions and the unasserted foreground consumer follow)</p></div>
+</div>
+<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T230158230525-review-of-s15-gate-path-is-explicit" data-who="reckon-build" data-when="2026-09-25T23:15:51.117Z">
+    <div class="r-comment-body"><p>explicit gate-path review 94/100</p></div>
+</div>
+<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T225710946182-s15-gate-site-default" data-who="reckon-build" data-when="2026-09-25T23:16:33.447Z">
+    <div class="r-comment-body"><p>group control directory is the default gate control file for router and CLI; review 97 (stale wording in cli/slurm/tests follows)</p></div>
+</div>
+<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T231636965831-review-of-s15-gate-site-default" data-who="reckon-build" data-when="2026-09-25T23:31:33.290Z">
+    <div class="r-comment-body"><p>site-default review 97/100</p></div>
+</div>
+<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T233731327964-s15-resolution-wording-and-asserts" data-who="reckon-build" data-when="2026-09-25T23:43:23.242Z">
+    <div class="r-comment-body"><p>resolution order stated with the site step everywhere; gate-path tests assert emitted output and the foreground router path; review 97</p></div>
+</div>
+<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T234403764911-review-of-s15-resolution-wording-and-asserts" data-who="reckon-build" data-when="2026-09-25T23:49:48.400Z">
+    <div class="r-comment-body"><p>wording repair review 97/100</p></div>
+</div>
+<div class="r-comment" data-section="s16" data-id="c-run-r-20260925T205730835765-review-of-s16-receipt-run-id" data-who="reckon-build" data-when="2026-09-25T21:30:56.342Z">
+    <div class="r-comment-body"><p>§16 review 96/100: header extraction sits above the guarded try in _record_receipt (repair in flight)</p></div>
+</div>
+<div class="r-comment" data-section="s16" data-id="c-run-r-20260925T203411617863-s16-receipt-run-id" data-who="reckon-build" data-when="2026-09-25T21:35:46.699Z">
+    <div class="r-comment-body"><p>receipts carry run_id and coordinator_session from X-Reckon-Run-Id/X-Reckon-Session, null when absent or malformed, never inferred; unreadable headers absorbed; 56 tests; review 96, re-review 96 at ade5b333 with the finding resolved; not deployed</p></div>
+</div>
+<div class="r-comment" data-section="s16" data-id="c-run-r-20260925T213620588208-re-review-of-s16-receipt-run-id" data-who="reckon-build" data-when="2026-09-25T21:54:23.628Z">
+    <div class="r-comment-body"><p>§16 re-review 96/100 at ade5b333, prior finding resolved</p></div>
+</div>
 <div class="r-comment" data-section="s17" data-id="c-run-r-20260925T115355281795-s17-lane-cycle-runbook" data-who="reckon-build" data-when="2026-09-25T12:41:40.000Z">
     <div class="r-comment-body"><p>lane-cycle runbook landed at <code>ops/lane-cycle/AGENTS.md</code> (with the two-line loader beside it): the seven steps each with its exact command, the 15-minute readiness bound measured from the job's RUNNING transition, the rollback to the previous settings, the 40-minute pause ceiling inside the held client's ~56-minute ride-out (11 attempts of 305 s), and a router-restart-versus-engine-relaunch table. Every command was checked against the verbatim output of the four <code>--help</code> screens recorded in the run's manifest; nothing was paused, resumed, restarted or shut down. The lane's draining subsection now points at the runbook and its pool figure reads 4000000 to match the profile.</p></div>
 </div>
@@ -1254,15 +1223,6 @@
 <div class="r-comment" data-section="s17" data-id="c-run-r-20260926T223210472864-review-of-s17-catalog-retry-one-budget" data-who="reckon-build" data-when="2026-09-26T23:34:29.625Z">
     <div class="r-comment-body"><p>one-budget review 90/100</p></div>
 </div>
-<div class="r-comment" data-section="s20" data-id="c-run-r-20260925T132721214026-s20-gate-aware-lane" data-who="reckon-build" data-when="2026-09-25T13:44:42Z">
-    <div class="r-comment-body"><p>lane.json admission block (headroom, verdict congested/full/open/paused, waiting, oldest_wait_seconds), top-level headroom=min(engine, admission) with engine_headroom kept, receipts gate_wait_s; 66 tests; review 97; not deployed</p></div>
-</div>
-<div class="r-comment" data-section="s20" data-id="c-run-r-20260925T134443408723-review-of-s20-gate-aware-lane" data-who="reckon-build" data-when="2026-09-25T13:56:20Z">
-    <div class="r-comment-body"><p>§20 review 97/100</p></div>
-</div>
-<div class="r-comment" data-section="s20" data-id="c-currency-2026-09-29-s15-s16-s20" data-who="reckon-build" data-when="2026-09-29T07:40:00Z">
-    <div class="r-comment-body"><p>Currency audit, 2026-09-29: §15, §16 and §20 reclassified <code>done</code>, from the live lane rather than from the landing notes. <code>lane.json</code> at 07:06:49Z carried the <code>admission</code> block (headroom 11, verdict open, waiting 0) and <code>engine_headroom</code>, with <code>router_generation_gate.config_path</code> naming <code>/work/projects/imas_gpu/agents/control/router-gate.json</code>. Of the 3,000 most recent rows of <code>requests.jsonl</code>, 97% carry a <code>run_id</code> and every row carries <code>gate_wait_s</code>. The router serving them is job 1278078, submitted 2026-09-26.</p></div>
-</div>
 <div class="r-comment" data-section="s18" data-id="c-run-r-20260925T120341809925-s18-cut-pause-probe" data-who="reckon-build" data-when="2026-09-25T13:38:26.411Z">
     <div class="r-comment-body"><p>Claude Code 2.1.282: mid-stream close retried once streaming (byte-identical body), overloaded_error event retried once non-streaming, silence abandoned at ~300 s unless pinged every 15 s, pre-byte 529 fails after 10 retries; SGLang pause abort ends a stream gracefully so the router must cut; codex unmeasured (Responses dialect). Review 91: codex evidence left in node-local /tmp, selftest log lacks a stub-revision header</p></div>
 </div>
@@ -1293,44 +1253,23 @@
 <div class="r-comment" data-section="s18" data-id="c-run-r-20260925T214338289995-review-of-s18-cli-lazy-router-import" data-who="reckon-build" data-when="2026-09-25T22:01:36.220Z">
     <div class="r-comment-body"><p>lazy import review 99/100</p></div>
 </div>
-<div class="r-comment" data-section="s16" data-id="c-run-r-20260925T205730835765-review-of-s16-receipt-run-id" data-who="reckon-build" data-when="2026-09-25T21:30:56.342Z">
-    <div class="r-comment-body"><p>§16 review 96/100: header extraction sits above the guarded try in _record_receipt (repair in flight)</p></div>
+<div class="r-comment" data-section="s19" data-id="c-run-r-20260925T120318053991-s19-clive-compact-window" data-who="s19-clive-compact-window" data-when="2026-09-25T12:40:00Z">
+    <div class="r-comment-body"><p>the generator exports CLAUDE_CODE_AUTO_COMPACT_WINDOW = min(USABLE_INPUT_BUDGET, 300000) as the named constant AUTO_COMPACT_WINDOW_CEILING and unsets it in the no-context branch</p></div>
 </div>
-<div class="r-comment" data-section="s16" data-id="c-run-r-20260925T203411617863-s16-receipt-run-id" data-who="reckon-build" data-when="2026-09-25T21:35:46.699Z">
-    <div class="r-comment-body"><p>receipts carry run_id and coordinator_session from X-Reckon-Run-Id/X-Reckon-Session, null when absent or malformed, never inferred; unreadable headers absorbed; 56 tests; review 96, re-review 96 at ade5b333 with the finding resolved; not deployed</p></div>
+<div class="r-comment" data-section="s19" data-id="c-20260925-s19-compact-window-landing" data-who="s19-clive-compact-window" data-when="2026-09-25T12:40:00Z">
+    <div class="r-comment-body">Source landed: the generated clive launcher now exports CLAUDE_CODE_AUTO_COMPACT_WINDOW as min(usable input budget, 300000), the ceiling a named module constant carrying its reason, and unsets it in the no-context branch. dsv4.1-flash (usable 492288) exports 300000, a 65536-token release (usable 49152) exports 49152, absence exports nothing. Gate <code>uv run --no-sync pytest -p no:cacheprovider tests/test_agent_clive_picker.py</code> exits 0 at 13 passed, whole-tree <code>uv run --no-sync ruff check imas_ambix tests</code> exits 0. Negative control: removing the export (scratch no-op edit, restored) fails the dsv4.1-flash assertion with KeyError on CLAUDE_CODE_AUTO_COMPACT_WINDOW. Not deployed: the launcher at /work/projects/imas_gpu/agents/clive is untouched, and the run past 250k context belongs to the deploy node. Evidence: /imas-ambix/evidence/archive/local-lane-admission-control-landed#compact-window</div>
 </div>
-<div class="r-comment" data-section="s16" data-id="c-run-r-20260925T213620588208-re-review-of-s16-receipt-run-id" data-who="reckon-build" data-when="2026-09-25T21:54:23.628Z">
-    <div class="r-comment-body"><p>§16 re-review 96/100 at ade5b333, prior finding resolved</p></div>
+<div class="r-comment" data-section="s19" data-id="c-run-r-20260925T123259577068-review-of-s19-clive-compact-window" data-who="reckon-build" data-when="2026-09-25T13:16:37.252Z">
+    <div class="r-comment-body"><p>clive compact-window review 93/100; gate log bound to base sha, rebound by verify-gate at 44b3ed11</p></div>
 </div>
-<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T220214903050-s15-gate-control-path" data-who="reckon-build" data-when="2026-09-25T22:19:19.722Z">
-    <div class="r-comment-body"><p>gate control path from --gate-file, then AMBIX_ROUTER_GATE_PATH, then the lane-document sibling; writes stamp set_by and set_at; 41 tests; review 95 (dry-run prints a script without the gate path, submit refusal untested — both folded into the next node); not deployed</p></div>
+<div class="r-comment" data-section="s20" data-id="c-run-r-20260925T132721214026-s20-gate-aware-lane" data-who="reckon-build" data-when="2026-09-25T13:44:42Z">
+    <div class="r-comment-body"><p>lane.json admission block (headroom, verdict congested/full/open/paused, waiting, oldest_wait_seconds), top-level headroom=min(engine, admission) with engine_headroom kept, receipts gate_wait_s; 66 tests; review 97; not deployed</p></div>
 </div>
-<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T222005780326-review-of-s15-gate-control-path" data-who="reckon-build" data-when="2026-09-25T22:33:12.737Z">
-    <div class="r-comment-body"><p>§15 review 95/100</p></div>
+<div class="r-comment" data-section="s20" data-id="c-run-r-20260925T134443408723-review-of-s20-gate-aware-lane" data-who="reckon-build" data-when="2026-09-25T13:56:20Z">
+    <div class="r-comment-body"><p>§20 review 97/100</p></div>
 </div>
-<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T223441626299-s15-submitted-router-gate-path" data-who="reckon-build" data-when="2026-09-25T22:40:51.619Z">
-    <div class="r-comment-body"><p>submitted router carries the gate path; submit refusal removed; review 95 (tilde and inherited-variable follow-up)</p></div>
-</div>
-<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T224113200682-review-of-s15-submitted-router-gate-path" data-who="reckon-build" data-when="2026-09-25T22:55:21.376Z">
-    <div class="r-comment-body"><p>gate-path review 95/100</p></div>
-</div>
-<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T225350922676-s15-gate-path-is-explicit" data-who="reckon-build" data-when="2026-09-25T23:01:30.169Z">
-    <div class="r-comment-body"><p>gate path expanded and absolute; no-option script unsets the variable; review 94 (figure repaired at merge; two weak assertions and the unasserted foreground consumer follow)</p></div>
-</div>
-<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T230158230525-review-of-s15-gate-path-is-explicit" data-who="reckon-build" data-when="2026-09-25T23:15:51.117Z">
-    <div class="r-comment-body"><p>explicit gate-path review 94/100</p></div>
-</div>
-<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T225710946182-s15-gate-site-default" data-who="reckon-build" data-when="2026-09-25T23:16:33.447Z">
-    <div class="r-comment-body"><p>group control directory is the default gate control file for router and CLI; review 97 (stale wording in cli/slurm/tests follows)</p></div>
-</div>
-<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T231636965831-review-of-s15-gate-site-default" data-who="reckon-build" data-when="2026-09-25T23:31:33.290Z">
-    <div class="r-comment-body"><p>site-default review 97/100</p></div>
-</div>
-<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T233731327964-s15-resolution-wording-and-asserts" data-who="reckon-build" data-when="2026-09-25T23:43:23.242Z">
-    <div class="r-comment-body"><p>resolution order stated with the site step everywhere; gate-path tests assert emitted output and the foreground router path; review 97</p></div>
-</div>
-<div class="r-comment" data-section="s15" data-id="c-run-r-20260925T234403764911-review-of-s15-resolution-wording-and-asserts" data-who="reckon-build" data-when="2026-09-25T23:49:48.400Z">
-    <div class="r-comment-body"><p>wording repair review 97/100</p></div>
+<div class="r-comment" data-section="s20" data-id="c-currency-2026-09-29-s15-s16-s20" data-who="reckon-build" data-when="2026-09-29T07:40:00Z">
+    <div class="r-comment-body"><p>Currency audit, 2026-09-29: §15, §16 and §20 reclassified <code>done</code>, from the live lane rather than from the landing notes. <code>lane.json</code> at 07:06:49Z carried the <code>admission</code> block (headroom 11, verdict open, waiting 0) and <code>engine_headroom</code>, with <code>router_generation_gate.config_path</code> naming <code>/work/projects/imas_gpu/agents/control/router-gate.json</code>. Of the 3,000 most recent rows of <code>requests.jsonl</code>, 97% carry a <code>run_id</code> and every row carries <code>gate_wait_s</code>. The router serving them is job 1278078, submitted 2026-09-26.</p></div>
 </div>
 <div class="r-comment" data-section="s21" data-id="c-run-r-20260929T072848264171-readback-of-local-lane-admission-control" data-who="reckon-build" data-when="2026-09-29T08:26:58.486Z">
     <div class="r-comment-body"><p>Readback of section 21 restates the intent, the four numbered changes, all three nodes and all three done-whens, and names 25 sentences carrying two readings (13 material, 12 editorial), each quoted verbatim; the load-bearing items are the window-membership and clip rules ([32]/[33]/[34]), the clamp/null precedence and which width the formula reads ([36]/[37]), and [25] adopting 0.90 while section 6 records an un-adjudicated choice between 0.90 and about 0.85.</p></div>
@@ -1398,21 +1337,6 @@
 <div class="r-comment" data-section="s21" data-id="c-run-r-20261001T054240366857-review-of-llac-live-panel-leaves-unpublished-slot-fields-absent" data-who="reckon-build" data-when="2026-10-01T05:56:15.284Z">
     <div class="r-comment-body"><p>Independent review of run r-20261001T052907980693-llac-live-panel-leaves-unpublished-slot-fields-absent (base e038d08f, head 324386f9) stored at both review-store paths; scores goal_fidelity 20, evidence 18, scope_discipline 20, durability 20, fit 20, total 98, added_failure_count 0; the landed change is test-only - tests/test_live_panel.py:393 pins that an admission object omitting observed_seconds leaves block['worker_slots'] without that key, closing the prior review's follow-on; the presence guard at imas_ambix/agent/live_panel.py:450 was falsified red in a scratch copy.</p></div>
 </div>
-<div class="r-comment" data-section="_top" data-id="c-s21-router-deploy-2026-10-01" data-who="reckon-build" data-when="2026-10-01T04:15:00Z">
-    <div class="r-comment-body"><p><strong>Deployed 2026-10-01 under a pause, lead-approved.</strong> The seven local sessions were told first. The pause took effect at 03:51:46Z, and the engine drained to a measured zero at 03:53:17Z. Router job 1278078 was cancelled by id, and job 1279437 was submitted from the main checkout on port 18802 with the same gate file. The pause survived the swap, and the lane resumed at 03:56:41Z, for a total pause of 4 min 55 s. Peak held was 10. Those 10 reappeared as held on the new router and drained on resume, and its log shows 0 5xx against 20 successful requests.</p><p><strong>Effect.</strong> <code>concurrent_requests</code> rose from 10 to 21 at the 0.90 occupancy target. With the window full, at 04:12:33Z the admission block reads <code>requests_per_run</code> 0.643 over 17 live runs, giving <code>worker_slots</code> 7 against <code>headroom</code> 4. The gate therefore carries about 24 workers at width 16. The global orchestrator rule now sizes waves by <code>worker_slots</code> (dotfiles <code>b3c87d2</code>).</p><p><strong>Defect found by the deploy.</strong> The ledger divides busy time by its full 900 s window from the first admission, so before the window fills it understates the ratio and overstates slots. At 04:02:00Z, with 320 s of history, it published 0.224 and 57 against a true figure of about 0.63 and 11. Live sessions were warned to size by headroom until the window filled. The fix, dividing by the observed span and publishing it, is in flight as <code>llac-worker-slots-average-over-observed-span</code> and rides the next router start.</p></div>
-</div>
-<div class="r-comment" data-section="_top" data-id="c-s21-addendum-released-2026-10-01" data-who="reckon-build" data-when="2026-10-01T05:56:00Z">
-    <div class="r-comment-body"><p><strong>Addendum released after four read-backs.</strong> Each read-back restated the addendum's four rules as intended, and the third recomputed the worked example exactly (2822.4 ÷ 320 ÷ 14 = 0.63, then floor(16 ÷ 0.63) − 14 = 11). Each pass surfaced finer edge cases than the last. The fourth flagged only cases the merged code already settles one way: <code>observed_seconds</code> is 0.0 before the first admission, a member published as null is copied as null, <code>window_seconds</code> is not copied, and the span starts at admission. Rather than a fifth prose pass, the addendum now names the router and live-panel tests as the reference for those cases. The code the addendum describes landed as <code>0195ff96</code> (observed span), <code>50cd925d</code> (live panel carries it) and <code>5c8cce9c</code> (unpublished fields stay absent). It reaches the live lane at the next router start.</p></div>
-</div>
-<div class="r-comment" data-section="_top" data-id="c-s22-deployed-2026-10-01" data-who="reckon-build" data-when="2026-10-01T22:31:00Z">
-    <div class="r-comment-body"><p><strong>Deployed 2026-10-01 under a pause.</strong> The nine local sessions were warned at 22:15Z, with a lead time before the pause. The pause took effect at 22:21:10Z and the engine reached a measured zero at 22:23:36Z, with 18 requests held at peak. Router job 1279437 was cancelled by id, and job 1279810 was started from main on port 18802. The pause survived the restart, and admission resumed at 22:24:42Z after 3 min 32 s. The new router returned 0 5xx against 20 200s. This start also deployed <code>observed_seconds</code>, which publishes how many seconds of the window the router has actually observed.</p><p><strong>First reading, 22:29:58Z.</strong> 314.7 s observed, <code>requests_per_run</code> 0.723 over 21 live runs, so capacity was floor(16 ÷ 0.723) = 22, with <code>worker_slots</code> 1. There were 5 working sessions and a fair share of 4.</p><ul><li>Over their share, holding 0: one session with 8 runs, one with 6.</li><li>Under their share, offered the 1 free slot: three sessions with 3, 1 and 1 runs.</li></ul><p>The new-session figure was 1. That matches the rule: the sessions over their share hold, and those under it take the free slot until the over-share runs finish. Merged as <code>9ccea307</code>, review 98. Reckon's dispatcher reads these fields in its own worker-slots section.</p></div>
-</div>
-<div class="r-comment" data-section="_top" data-id="c-s22-reckon-reads-shares-2026-10-02" data-who="reckon-build" data-when="2026-10-02T07:30:00Z">
-    <div class="r-comment-body"><p><strong>Every reckon-dispatched project now spends its own share.</strong> Reckon's <code>the-local-lane-is-the-default</code> §11 merged as <code>7abfcae62</code>. <code>crew dispatch</code> takes its allowance in this order:</p><ol><li><code>admission.sessions[&lt;coordinator session&gt;].worker_slots</code></li><li><code>new_session_worker_slots</code></li><li><code>worker_slots</code></li><li>headroom, read as a worker count</li></ol><p>It holds at 0 and names the router's verdict. Reckon's coordinator confirmed it live at 07:18Z: its next dispatch was held at its session's 0 slots, against a fair share of 8, on a congested lane. The global orchestrator rule states the same order (dotfiles <code>7b654ef</code>). One deviation is queued in reckon's own §12: reckon ignores slot figures until <code>observed_seconds</code> reaches 900, so it under-fills the lane for 15 minutes after each router start. §12 relaxes that to trusting any published figure.</p></div>
-</div>
-<div class="r-comment" data-section="_top" data-id="c-20261008T0507-width-12" data-who="reckon-build" data-when="2026-10-08T05:07:00Z">
-    <div class="r-comment-body"><p><strong>Operator width 16 → 12, 2026-10-08T05:06:36Z</strong>, on the lead's request to re-measure the knees. Measured by run <code>r-20261008T035715370797-local-lane-occupancy-measure</code> over serve jobs 1273253, 1276246, 1278105 and 1280470, the telemetry index and 341k router receipts (artifacts in <code>docs/figures/local-lane-occupancy/</code>, independent review pending). Aggregate decode throughput plateaus from about 10 running: 405 tok/s at 10, 406 at 12 and 411 at 15 by decode steps, and 444, 438 and 456 by receipts. The aggregate knee is 10, with a 95% interval of 10–16. Per-request decode rate is 33.9 tok/s at 12 against 26.5 at 16, +28%, and falls smoothly as 1/width, with no breakpoint below 32. The cache-hit fraction holds at 0.97 up to 32 running and collapses only at 33 and above, when KV passes 0.80, so cache thrash is out of reach under any gate at or below 32. What grows with width is prefill interference. The fraction of seconds with a prefill batch rises from 0.64 at 10 to 0.84 at 15, and 763 of 944 fall-overs coincide with an uncached-prefill surge. The width-16 bin reads high (424 by decode steps, 472 by receipts) because a full gate admits nothing, so no new prefill runs while it is full. The width-12 trade is an expected 4–7% of aggregate for +28% per request and less prefill stalling. The run's own rule recommended keeping 16, because an absent per-worker break counted as a vote to stay; the coordinator overrode it on the figures above. To revert: <code>imas-ambix agent width 16</code>.</p></div>
-</div>
 <div class="r-comment" data-section="s22" data-id="c-run-r-20261001T210614276611-readback-of-llac-s22" data-who="reckon-build" data-when="2026-10-01T21:26:49.472Z">
     <div class="r-comment-body"><p>§22 reviewed and restated readback complete at base 2c4ab78f; promotion attaches this as a comment on section id=s22.</p></div>
 </div>
@@ -1445,6 +1369,105 @@
 </div>
 <div class="r-comment" data-section="s24" data-id="c-20261005T1440-s24-router-cycle" data-who="reckon-build" data-when="2026-10-05T14:40:00Z">
     <div class="r-comment-body">Deployed by a router cycle, run as an inline coordinator exception under ops/lane-cycle. Pause start 14:31:54Z, pause end 14:33:04Z (70 s). The engine drained to a measured zero by 14:32:14Z. Peak held at the gate: 2. Old router job 1280997 was cancelled at 14:32:21Z; new router job 1281014 was RUNNING at 14:32:52Z and read paused=True. Final failures: none observed. The new router log has no 529 or error lines, and a 153-token /v1/messages completion through it succeeded. The 2 requests held at the swap received dropped connections, and their retries were not traced. While paused, fresh and unsized, the new router published headroom 0, availability 0.0 and worker_slots 0 with basis assumed: numbers rather than nulls. After resume it published headroom 14 (engine 29, gate 14), availability 87.5 and worker_slots 14, basis assumed at 2 live runs. The dispatching coordinator, session a663ef24, held its dispatches across the pause. The user-global AGENTS.md (dotfiles 9ad0559) now describes the assumed basis and the numeric headroom through do-not-size.</div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-20260923-knee-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
+    <div class="r-comment-body">knee-remeasure landed (merge 7bd803e4): per-step engine decode throughput is flat or rising to the cap of 36 on both jobs (five-day job 1273253: 436.7 tok/s at 36, 379.1 at 29-31; live 1276246: 426.7 at 35); planted-peak control recovers widths 12 and 25. The ~22 knee is not a decode property; the binding variable is KV occupancy. Evidence: /imas-ambix/evidence/archive/local-lane-admission-control-landed#s3</div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-run-r-20260923T062351884099-knee-remeasure" data-who="reckon-ship" data-when="2026-09-23T08:32:56.446Z">
+    <div class="r-comment-body"><p>engine decode throughput flat or rising to cap 36 on both jobs; no width knee; planted-peak control recovers 12 and 25</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-run-r-20260923T083311059216-review-of-knee-remeasure" data-who="reckon-ship" data-when="2026-09-23T09:58:45Z">
+    <div class="r-comment-body"><p>review of knee-remeasure: 83/100</p></div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-20260923-scheduler-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
+    <div class="r-comment-body">engine-scheduler-levers answered 7 of 7 against SGLang da64c5cbb in the serve container: waiting requests hold no KV and no prefix-cache lock; lpm and dfs-weight reorder the waiting queue by cached prefix (lpm falls back to fcfs above 128 waiting); priority cannot reach the engine through /v1/messages; max_queued_requests and SGLANG_REQ_WAITING_TIMEOUT both refuse with 503, surfacing as an SSE error event on streams; the Anthropic path sends 200 headers before admission; max_running_requests changes only at relaunch. Report: ~/.config/reckon/crew/reports/imas-ambix/llac-20260923/engine-scheduler-levers.md</div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-run-r-20260923T061919862986-engine-scheduler-levers" data-who="reckon-ship" data-when="2026-09-23T10:01:19Z">
+    <div class="r-comment-body"><p>7/7 answered for SGLang da64c5cbb: waiting requests hold no KV or prefix lock; lpm reorders waiting by cached prefix; no priority via /v1/messages; queue depth/time bounds refuse with 503; Anthropic path sends headers before admission; max_running_requests is launch-time only</p></div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-run-r-20260923T120856579837-review-of-engine-scheduler-levers" data-who="reckon-ship" data-when="2026-09-23T12:37:05.271Z">
+    <div class="r-comment-body"><p>review of engine-scheduler-levers</p></div>
+</div>
+<div class="r-comment" data-section="s5" data-id="c-run-r-20260923T062113460838-client-overload-behaviour" data-who="reckon-ship" data-when="2026-09-23T08:10:29.569Z">
+    <div class="r-comment-body"><p>Claude Code 2.1.280 retries 408/409/429/5xx 10x, honours Retry-After exactly with no cap, request timeout 600 s (API_TIMEOUT_MS); first-byte stream timeout default unestablished; router relays engine status and headers verbatim and holds without deadline</p></div>
+</div>
+<div class="r-comment" data-section="s5" data-id="c-20260923-client-landing" data-who="reckon-ship" data-when="2026-09-23T08:26:00Z">
+    <div class="r-comment-body">gate report-content passed; node 3 of 10 landed and §5's question is answered except the stream first-byte default, which node client-first-byte-window owns under §7. Claude Code 2.1.280 retries 408/409/429/5xx ten times, follows Retry-After exactly and uncapped, and times out at 600 s (API_TIMEOUT_MS); the router relays engine status and headers verbatim and holds without a deadline. Evidence: /imas-ambix/evidence/archive/local-lane-admission-control-landed#s5</div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-20260923-occupancy-and-width" data-who="reckon-ship" data-when="2026-09-23T12:05:00Z">
+    <div class="r-comment-body">occupancy-throughput-cliff landed (merge 082f5f28): median aggregate and prefix hit rate hold through KV 0.85-0.90 on both jobs (1273253: 417.3 tok/s, CI 402.5-438.9, hit 0.9938, n=40; 1276246: 407.9, CI 397.7-420.1, hit 0.9942, n=126); no bin above 0.90 reaches 20 intervals, so the rule names 0.90, which at a 100k context is the engine cap of 36. The expected cliff near 0.8 is NOT reproduced: the collapse is a minority tail (14 of 397 intervals at occupancy 0.80 or above fall below 200 tok/s on 1276246). With the lead's choice, the gate width is raised live from 20 to 30 at 11:57Z (router-gate.json); lane.json confirms width 30 with 18 in flight and 0 waiting. router-script-finite-time merged ccab6c1b: router and lane-refresher scripts submit with a 7-day limit, the engine serve script stays unlimited, pinned by test. Open: explain the tail episodes, since they, not the median, carry the collapse.</div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20260923T111630071168-occupancy-throughput-cliff" data-who="reckon-ship" data-when="2026-09-23T11:53:26.251Z">
+    <div class="r-comment-body"><p>median aggregate and hit rate hold through KV 0.85-0.90 on both jobs (417/408 tok/s, hit 0.994); rule names 0.90 = engine cap 36 at 100k context; collapse is a minority tail (14/397 intervals); gate raised to width 30</p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-20260923-occupancy-review-corrections" data-who="reckon-ship" data-when="2026-09-23T13:25:00Z">
+    <div class="r-comment-body">occupancy-throughput-cliff promoted; independent review 85/100. Corrections to the record: (1) the collapse exemplar cited as 08:30:10 at occupancy 0.84 is the 08:30:36 decode line at occupancy 0.90, width 36, 151.5 tok/s; the 08:30:10 line is an HTTP /metrics request. (2) 'collapsed intervals are a small fraction of every bin' holds only for bins at or above 0.80; the 0.00-0.05 bins read 95.0% (five-day) and 85.5% (live) below 200 tok/s because small running widths fall under that threshold, so the 200 tok/s criterion is meaningful only at high occupancy. The headline stands: median aggregate and prefix hit rate hold through KV 0.85-0.90 on both jobs. collapse-tail-compare restricts itself to occupancy 0.80 and above, so it is unaffected. Also recorded: the scheduler investigation attempted curl to the engine's /model_info (failed at DNS, nothing reached the engine), contrary to the read-only fence; its manifest disclosed it.</div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-20260923-tail-cause" data-who="reckon-ship" data-when="2026-09-23T14:05:00Z">
+    <div class="r-comment-body">collapse-tail-compare measured the tail's cause (outputs in its worktree, being committed): at occupancy 0.80 and above, collapsed intervals are separated from matched healthy ones by the prefix hit rate in their window. On live job 1276246, 14 collapsed against 234 healthy, Cliff's delta -0.749, permutation p = 5e-5. On five-day job 1273253, 2 against 64, delta -0.825, p = 0.04. A synthetic control with a planted feature was recovered. Neither log carries HiCache load or backup lines, or retraction lines. So the collapse is cold prompts, recomputed prefill displacing decode, not occupancy as such. That moves the remaining fix to the engine: lpm, so cached-prefix requests go first; more KV via DP attention, so fewer prefixes are evicted; and, to evaluate at the relaunch, SGLang's enable_prefill_delayer as a direct brake on prefill storms. gate-auto-width merged c451c6c5 (auto width = floor(pool x 0.90 / a 600 s EMA of context), clamped [16, 36]); activating it needs a router restart, because the running router predates it and would reject 'auto' and fall back to width 22.</div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20260923T135345960231-review-of-router-script-finite-time" data-who="reckon-ship" data-when="2026-09-23T14:52:08.045Z">
+    <div class="r-comment-body"><p>review of router-script-finite-time</p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20260923T111604174547-router-script-finite-time" data-who="reckon-ship" data-when="2026-09-23T11:42:19Z">
+    <div class="r-comment-body"><p>router and lane-refresher scripts submit with a 7-day limit; engine serve script still unlimited, pinned by test; review 97/100; merged ccab6c1b</p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20260923T135525348343-review-of-router-script-negative-control" data-who="reckon-ship" data-when="2026-09-23T14:42:41.877Z">
+    <div class="r-comment-body"><p>review of router-script-negative-control</p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20260923T125610955585-gate-auto-width" data-who="reckon-ship" data-when="2026-09-23T13:27:59.045Z">
+    <div class="r-comment-body"><p>gate auto width: floor(pool x 0.90 / 600 s EMA of context) clamped [16, 36], holds last width on idle or missing readings; 52 router tests green; clamp removal fails 180 vs 36; merged c451c6c5; activation needs a router restart</p></div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T062821975138-router-global-gate" data-who="reckon-ship" data-when="2026-09-23T07:29:08Z">
+    <div class="r-comment-body"><p>one global FIFO generation gate at the router; defaults width 22 wait 300 s; 529 with Retry-After 5; 45 router tests green; review 90/100; not deployed</p></div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T073526872561-review-of-router-global-gate" data-who="reckon-ship" data-when="2026-09-23T07:51:41Z">
+    <div class="r-comment-body"><p>review of router-global-gate: 90/100; two record-accuracy findings (FIFO begins after catalog resolution; no health route exists)</p></div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-20260923-gate-landing" data-who="reckon-ship" data-when="2026-09-23T07:55:00Z">
+    <div class="r-comment-body">gate 'router gate tests' passed at the worker base (45 passed, declared mutation fails 5 vs 2); independent review 90/100 with two record-accuracy findings (FIFO begins after catalog resolution; no health route exists) plus a coordinator finding (config logged at INFO on every 1 s refresh), all three owed by the deploy node; merged 49c50dcf, promoted 00e07573. verify-gate at the integrated head reports FAILED (exit 1) although no file the gate command covers differs from the worker head; node gate-integrated-failure is capturing the failure. Not deployed: the router restart is authorised separately and is held until the integrated gate is green. Node 2 of 10 landed; section open.</div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T082128184588-client-first-byte-window" data-who="reckon-ship" data-when="2026-09-23T08:42:23Z">
+    <div class="r-comment-body"><p>clive route: first-byte watchdog not armed (custom ANTHROPIC_BASE_URL), pre-header bound is API_TIMEOUT_MS 600 s, so the 300 s gate wait is safe; first-party routes use 180 s; stream idle 300 s, reset by the first 30 consecutive pings</p></div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-20260923-firstbyte-landing" data-who="reckon-ship" data-when="2026-09-23T08:45:00Z">
+    <div class="r-comment-body">first-byte question settled (node client-first-byte-window, gate passed): on the clive route Claude Code 2.1.280 never arms its first-byte watchdog, because ANTHROPIC_BASE_URL is not first-party, so a request the gate holds before headers is bounded by API_TIMEOUT_MS at 600 s. The 300 s wait bound stands and the SSE-ping design is not needed. A first-party route would be bounded at 180 s. Hardening merged d1e31ab9: disconnect test now observes the router's own close and slot release (0/20 failures before and after the gate commit, 20/20 at head, fails under close removal), FIFO documented post-catalog, no health route claimed, config logged only on change. Every deploy prerequisite is met; the router restart awaits the lead.</div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T080951146090-router-gate-hardening" data-who="reckon-ship" data-when="2026-09-23T08:41:08Z">
+    <div class="r-comment-body"><p>disconnect test observes router close and slot release (0/20 before and after gate commit, 20/20 at head, fails under close removal); FIFO documented post-catalog; no health route; config logged on change; review 98/100</p></div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T092921258302-review-of-router-gate-hardening" data-who="reckon-ship" data-when="2026-09-23T09:46:34Z">
+    <div class="r-comment-body"><p>review of router-gate-hardening 98/100; one plan-text contradiction, fixed in 012841d7</p></div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T075201250934-gate-integrated-failure" data-who="reckon-ship" data-when="2026-09-23T08:07:48Z">
+    <div class="r-comment-body"><p>integrated gate failure is an intermittent pre-existing test race (1 of 5 runs) in the older disconnect test; the 8 gate tests pass 5/5</p></div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T080758254537-review-of-gate-integrated-failure" data-who="reckon-ship" data-when="2026-09-23T09:57:13Z">
+    <div class="r-comment-body"><p>review of gate-integrated-failure</p></div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-20260923-deploy-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
+    <div class="r-comment-body">router gate DEPLOYED and verified on router job 1276590 (98dci4-gpu-0003:18802): /v1/models 200, a real /v1/messages completion 200, lane.json router_generation_gate enabled width 20 wait 300; at 11:10Z 12 in flight, 0 waiting; engine 1276246 untouched. Outage 12:00-12:12 local: replacement 1276585 was stranded behind pending job 1276514 (cpu=4, mem=1500G) because slurm.py submits routers with time_limit 0 (UNLIMITED) and an unlimited job cannot backfill; nova-08 cancelled 1276514 by id. The fallback job 1276590 imported the main checkout rather than 5ca04952 (cwd precedes PYTHONPATH), so it runs the gate. Pre-header bound observed by stub: custom-base request survived a 60 s header hold with no first-byte watchdog; first-party control fired at 21 s and retried to success.</div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T095950380555-review-of-client-preheader-observed" data-who="reckon-ship" data-when="2026-09-23T10:12:04Z">
+    <div class="r-comment-body"><p>review of client-preheader-observed: 90/100</p></div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-run-r-20260923T111048087536-review-of-router-gate-deploy" data-who="reckon-ship" data-when="2026-09-23T11:26:28Z">
+    <div class="r-comment-body"><p>review of router-gate-deploy: 82/100</p></div>
+</div>
+<div class="r-comment" data-section="s8" data-id="c-run-r-20260923T063235271112-kv-capacity-levers" data-who="reckon-ship" data-when="2026-09-23T06:58:55Z">
+    <div class="r-comment-body"><p>DP attention projects 4M-&gt;16M pool tokens (40-&gt;162 contexts at 98,750) but requires disabling decoder bounded replay; 8M pinned pool projects 81 contexts; graph reclaim 62-63; host/storage tier and KV dtype give 0 resident gain</p></div>
+</div>
+<div class="r-comment" data-section="s8" data-id="c-20260923-kvcap-landing" data-who="reckon-ship" data-when="2026-09-23T07:02:00Z">
+    <div class="r-comment-body">gate report-content-and-arithmetic passed (exit 0); investigation node 1 of 10 executable nodes landed; section open, the relaunch that applies a lever remains. Ranked: DP attention 16M/162 contexts (needs bounded replay off), 8M pool 81, graph reclaim 62-63, host/storage and dtype +0 resident. Evidence: /imas-ambix/evidence/archive/local-lane-admission-control-landed#s8</div>
+</div>
+<div class="r-comment" data-section="s9" data-id="c-run-r-20260923T063724251715-engine-bypass-trace" data-who="reckon-ship" data-when="2026-09-23T08:56:14.981Z">
+    <div class="r-comment-body"><p>engine binds 0.0.0.0:18810; deployed clive is legacy mode and always dials the router; document-mode clive falls back to the engine port when routing_origins is empty or unreachable (measured); the agent lane reader dials endpoints[0] directly; one writer, registry.write_endpoint_document</p></div>
+</div>
+<div class="r-comment" data-section="s9" data-id="c-run-r-20260923T092758863417-review-of-engine-bypass-trace" data-who="reckon-ship" data-when="2026-09-23T09:57:23Z">
+    <div class="r-comment-body"><p>review of engine-bypass-trace</p></div>
+</div>
+<div class="r-comment" data-section="s9" data-id="c-20260923-bypass-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
+    <div class="r-comment-body">engine-bypass-trace landed: engine binds 0.0.0.0:18810; the deployed clive launcher is legacy mode with the router origin compiled in and never dials the engine; document-mode clive falls back to the engine port when routing_origins is empty or unreachable (measured with doctored fixtures against a live control); the agent lane reader dials endpoints[0] directly, so a loopback bind needs that reader on the GPU node; the single writer is registry.write_endpoint_document.</div>
 </div>
 </section>
 </main>
