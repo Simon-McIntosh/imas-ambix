@@ -472,6 +472,12 @@ def serving_band(
             f"[bold]{fmt_rate(aggregate)}[/]" if measured and aggregate else DASH,
         ),
         (
+            "/stream",
+            f"[bold {ramp(100.0 * per_stream / PER_WORKER_REF, 60.0, 30.0)}]"
+            f"{per_stream:.1f}[/]"
+            if measured and per_stream else DASH,
+        ),
+        (
             "deliv %",
             f"[{ramp(of_plateau, 85.0, 60.0)}]{of_plateau:.0f}[/]"
             if of_plateau is not None else DASH,
@@ -479,12 +485,6 @@ def serving_band(
         (
             "held",
             alarm_count(_number(live, "engine_queue")),
-        ),
-        (
-            "/stream",
-            f"[bold {ramp(100.0 * per_stream / PER_WORKER_REF, 60.0, 30.0)}]"
-            f"{per_stream:.1f}[/]"
-            if measured and per_stream else DASH,
         ),
         (
             "prefill/s",

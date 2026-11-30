@@ -577,7 +577,7 @@ def test_the_lane_row_shows_the_window_beside_the_instant() -> None:
     text = render(document)
     values = _figure_row(text, "7/12")
 
-    assert values[:6] == ["7/12", "11.1", "0", "2.5", "558", "80"]
+    assert values[:7] == ["7/12", "11.1", "0", "2.5", "558", "49.3", "80"]
     assert not any(
         line.split() and set(line.split()) <= {"instant", "window"}
         for line in text.splitlines()
@@ -599,7 +599,7 @@ def test_a_lane_without_a_window_draws_dashes_and_says_so() -> None:
     values = _figure_row(text, "12/12")
 
     assert "window unavailable" in text
-    assert values[:6] == ["12/12", DASH, "23", DASH, "558", DASH]
+    assert values[:7] == ["12/12", DASH, "23", DASH, "558", "49.3", DASH]
 
 
 def test_a_published_lane_document_fills_the_memory_band() -> None:
@@ -813,7 +813,7 @@ def test_the_lane_leads_with_requests_in_use_and_its_rates() -> None:
     at = next(i for i, line in enumerate(lines) if line.startswith("live"))
     assert lines[at].split()[1:] == [
         "in", "use", "mean", "waiting", "median", "s", "tok/s",
-        "deliv", "%", "held", "/stream", "prefill/s", "ttft", "s",
+        "/stream", "deliv", "%", "held", "prefill/s", "ttft", "s",
     ]
     assert "instant" not in lines[at - 1].split()
 
@@ -847,7 +847,7 @@ def test_requests_the_engine_holds_are_a_column_beside_the_queue() -> None:
         # positions are not column positions: a label such as ``median s`` is
         # two words, so the column is named by its position here.
         assert "held" in lines[at].split()
-        return lines[at + 1].split()[6]
+        return lines[at + 1].split()[7]
 
     document = one_engine_fixture()
     document["live"]["engine_queue"] = 0.0
@@ -928,8 +928,8 @@ def test_unavailable_live_entry_renders_one_line_and_no_figures() -> None:
     lines = text.splitlines()
     at = next(i for i, line in enumerate(lines) if line.startswith("live"))
     values = lines[at + 1].split()
-    assert values[3:6] == ["2.5", DASH, "80"]
-    assert values[6:] == [DASH, DASH, DASH, DASH]
+    assert values[3:6] == ["2.5", DASH, DASH]
+    assert values[6:] == ["80", DASH, DASH, DASH]
 
 
 def test_an_account_holding_nothing_renders_one_line() -> None:
