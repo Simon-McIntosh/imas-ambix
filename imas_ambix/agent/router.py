@@ -255,6 +255,12 @@ GATE_CONTROLLER_WIDTH_FLOOR = 4
 # window long enough to hold a fleet's turn cadence.
 DEFAULT_WAIT_BOUND_SECONDS = 30.0
 WAIT_BOUND_WINDOW_SECONDS = 300.0
+# How many slots requests carrying no run id may hold at once. Such a caller is
+# outside every session's share, so nothing else bounds it: a client holding
+# many connections open would otherwise take the whole width and admit no
+# attributed work at all. Set in the gate file as ``untagged_width``; absent,
+# untagged requests are bounded by the width alone.
+DEFAULT_UNTAGGED_WIDTH: int | None = None
 # The gate re-opens only when the windowed wait has fallen to this fraction of
 # the bound. The window remembers a burst for five minutes, so a gate that
 # re-opens as soon as the figure touches the bound admits a fresh batch into a
@@ -301,6 +307,10 @@ class _GateSettings:
     # own record, above which the gate offers no new runs. Read at publication
     # like the width, so moving the bound moves the gate without a restart.
     wait_bound_seconds: float = DEFAULT_WAIT_BOUND_SECONDS
+    # The most slots requests with no run id may hold at once. A waiting
+    # untagged request past this bound stays queued without blocking the
+    # attributed requests behind it.
+    untagged_width: int | None = DEFAULT_UNTAGGED_WIDTH
 
 
 # The window the worker-slot figures average over. It is the horizon long
@@ -668,12 +678,16 @@ class _AdmissionLedger:
         # request's wait is the time it waited at the gate, and the window is
         # the last five minutes so a wait that has already eased does not keep
         # the gate shut. A closure caused by the wait is named in the one field
-        # that also names a pause.
+        # that also names a pause. Only requests carrying a run id are read:
+        # an untagged request waits behind its own bound, so its wait says
+        # nothing about the attributed work the slots are offered to, and a
+        # window holding no attributed request closes nothing.
         gate_wait_p90 = percentile_or_none(
             (
                 max(0.0, interval.started - interval.arrived)
                 for interval in self._intervals
                 if interval.started >= now - WAIT_BOUND_WINDOW_SECONDS
+                and interval.run_id
             ),
             0.9,
         )
@@ -1036,6 +1050,9 @@ class _GenerationGate:
         self._condition = asyncio.Condition()
         self._waiters: deque[tuple[object, float, str | None]] = deque()
         self._in_flight = 0
+        # The admitted requests that carried no run id, bounded by the
+        # settings' ``untagged_width``.
+        self._untagged_in_flight = 0
         # Set by the shutdown signal, which arrives on the process's main thread
         # and outside the event loop. The flag is therefore the state, and the
         # wake is scheduled onto the loop rather than performed from the signal
@@ -1351,6 +1368,11 @@ class _GenerationGate:
             or wait_bound_seconds <= 0
         ):
             raise ValueError("wait_bound_seconds must be a finite positive number")
+        untagged_width = payload.get("untagged_width", self._defaults.untagged_width)
+        if untagged_width is not None and (
+            type(untagged_width) is not int or untagged_width < 0
+        ):
+            raise ValueError("untagged_width must be a non-negative integer")
         target = payload.get("occupancy_target", DEFAULT_AUTO_OCCUPANCY_TARGET)
         raw_width = payload.get("width", self._defaults.width)
         if raw_width == GATE_AUTO_WIDTH:
@@ -1383,6 +1405,7 @@ class _GenerationGate:
                 reason=reason,
                 margin=float(margin),
                 wait_bound_seconds=float(wait_bound_seconds),
+                untagged_width=untagged_width,
             )
             return replace(settings, width=self._auto_width(settings))
         if type(raw_width) is not int or raw_width < 0:
@@ -1397,6 +1420,7 @@ class _GenerationGate:
             reason=reason,
             margin=float(margin),
             wait_bound_seconds=float(wait_bound_seconds),
+            untagged_width=untagged_width,
         )
 
     def _memory_width(self, settings: _GateSettings) -> int | None:
@@ -1863,6 +1887,38 @@ class _GenerationGate:
             return self._controller_width
         return self._effective_width
 
+    def _next_admissible(self, settings: _GateSettings) -> object | None:
+        """The token of the first waiter the gate may admit now, or None.
+
+        Waiters are admitted in arrival order, except that a request carrying no
+        run id is passed over while untagged requests already hold
+        ``untagged_width`` slots. It keeps its place for when one is released,
+        and the attributed requests behind it are not held by it. Width and
+        pause are judged by the caller.
+        """
+        untagged_full = (
+            settings.untagged_width is not None
+            and self._untagged_in_flight >= settings.untagged_width
+        )
+        for token, _arrived, run_id in self._waiters:
+            if not run_id and untagged_full:
+                continue
+            return token
+        return None
+
+    def _remove_waiter(self, token: object) -> None:
+        """Drop one waiter, wherever it stands in the queue."""
+        for index, entry in enumerate(self._waiters):
+            if entry[0] is token:
+                del self._waiters[index]
+                return
+
+    def _take_slot(self, run_id: str | None) -> None:
+        """Count one admission against the width and, untagged, its own bound."""
+        self._in_flight += 1
+        if not run_id:
+            self._untagged_in_flight += 1
+
     async def acquire(
         self,
         receive: Receive,
@@ -1937,14 +1993,13 @@ class _GenerationGate:
                             gate_wait_s=max(0.0, time.monotonic() - arrived_at),
                         )
                     at_head = bool(
-                        self._waiters
-                        and self._waiters[0][0] is token
-                        and not settings.paused
+                        not settings.paused
                         and self._in_flight < settings.width
+                        and self._next_admissible(settings) is token
                     )
                     if at_head and ready is None:
-                        self._waiters.popleft()
-                        self._in_flight += 1
+                        self._remove_waiter(token)
+                        self._take_slot(run_id)
                         self._condition.notify_all()
                         carry_disconnect = True
                         return _Admission(
@@ -1978,14 +2033,14 @@ class _GenerationGate:
                                 return self._shutdown_admission(
                                     time.monotonic() - arrived_at
                                 )
+                            current = self.settings()
                             if (
-                                self._waiters
-                                and self._waiters[0][0] is token
-                                and not self.settings().paused
-                                and self._in_flight < self.settings().width
+                                not current.paused
+                                and self._in_flight < current.width
+                                and self._next_admissible(current) is token
                             ):
-                                self._waiters.popleft()
-                                self._in_flight += 1
+                                self._remove_waiter(token)
+                                self._take_slot(run_id)
                                 self._condition.notify_all()
                                 carry_disconnect = True
                                 return _Admission(
@@ -2047,6 +2102,10 @@ class _GenerationGate:
             if self._in_flight <= 0:
                 raise RuntimeError("generation gate released without an acquired slot")
             self._in_flight -= 1
+            # The occupancy names the run the slot was admitted for; a slot
+            # admitted with none returns to the untagged bound as well.
+            if busy is not None and not busy.run_id and self._untagged_in_flight > 0:
+                self._untagged_in_flight -= 1
             self._condition.notify_all()
 
     async def wait_for_cut(self) -> None:
