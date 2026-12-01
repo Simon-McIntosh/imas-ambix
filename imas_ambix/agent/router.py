@@ -616,11 +616,14 @@ class _AdmissionLedger:
         keyed_busy = 0.0
         unkeyed_busy = 0.0
         unkeyed_tenant_busy = 0.0
+        unkeyed_in_flight = 0
         working_keyed_sessions = set(waiting_keyed_sessions)
         total_busy = 0.0
         samples = 0
         for interval in self._intervals:
             end = now if interval.ended is None else interval.ended
+            if interval.ended is None and not interval.run_id and not interval.session:
+                unkeyed_in_flight += 1
             if claim_start is None:
                 claimed = interval.started >= horizon_start
             else:
@@ -763,6 +766,7 @@ class _AdmissionLedger:
             ),
             "worker_slots_reason": closed_reason,
             "unkeyed_share": (unkeyed_busy / total_busy) if total_busy > 0 else None,
+            "unkeyed_in_flight": unkeyed_in_flight,
         }
         history_ready = (
             self._first_admission is not None
@@ -1243,10 +1247,6 @@ class _GenerationGate:
         )
         queue.update(
             untagged_width=settings.untagged_width,
-            unkeyed_in_flight=sum(
-                interval.ended is None and not interval.run_id and not interval.session
-                for interval in self._admissions._intervals
-            ),
             keyed_waiting=keyed_waiting,
             unkeyed_waiting=self.waiting - keyed_waiting,
         )
