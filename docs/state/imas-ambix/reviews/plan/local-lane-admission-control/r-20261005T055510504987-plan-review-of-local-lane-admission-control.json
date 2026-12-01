@@ -32,7 +32,30 @@
   "plan_slug": "local-lane-admission-control",
   "plan_version": 177,
   "project": "imas-ambix",
-  "responses": {},
+  "response_events": [
+    {
+      "action": "acted",
+      "by": "",
+      "commit": "5d61d7c179045ee3802e48fb182e0667f82ebd36",
+      "commit_basis": "edit",
+      "finding": "duplicate_owner-1",
+      "note": "The lane document now has one writer: the standing lane-refresher generator the finding cites is no longer in imas_ambix/agent/slurm.py or cli.py at main, no refresher job is running, and the router's own lane loop is the single publisher.",
+      "reason": "",
+      "when": "2026-12-01T10:57:37.322936+00:00"
+    }
+  ],
+  "responses": {
+    "duplicate_owner-1": {
+      "action": "acted",
+      "by": "",
+      "commit": "5d61d7c179045ee3802e48fb182e0667f82ebd36",
+      "commit_basis": "edit",
+      "note": "The lane document now has one writer: the standing lane-refresher generator the finding cites is no longer in imas_ambix/agent/slurm.py or cli.py at main, no refresher job is running, and the router's own lane loop is the single publisher.",
+      "reason": "",
+      "when": "2026-12-01T10:57:37.322936+00:00"
+    }
+  },
+  "review_path": "/home/ITER/mcintos/Code/imas-ambix/docs/state/imas-ambix/reviews/plan/local-lane-admission-control/r-20261005T055510504987-plan-review-of-local-lane-admission-control.json",
   "review_run_id": "r-20261005T055510504987-plan-review-of-local-lane-admission-control",
   "reviewed_blob_sha": "dd1eb9706a7c6d334696ba8baae90ef449b0682d",
   "rubric": "design",
