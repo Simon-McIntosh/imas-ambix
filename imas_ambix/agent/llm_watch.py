@@ -513,8 +513,10 @@ def queue_band(queue: dict[str, Any], lane: dict[str, Any]) -> Table:
     holds a gate slot only while it generates, so workers outnumber requests.
     ``ready`` are requests waiting only for a worker slot, under the requests
     waiting at the gate; they are what keeps the cards full, so the count is
-    green from a gate's width of them, yellow from half, red below.
-    ``paused`` are set aside by a decision or a failed launch. ``waiting``
+    green from a gate's width of them, yellow from half, red below. A request
+    admission holds, and one no pass has judged, are not ready: they are named
+    in the lines under the row rather than counted here. ``paused`` are set
+    aside by a decision or a failed launch. ``waiting``
     wait on a plan section that has not landed. ``slots`` is how many more
     workers the router would admit now. ``oldest ready`` is how long the
     longest-waiting ready request has queued, at the right edge under the
@@ -534,6 +536,41 @@ def queue_band(queue: dict[str, Any], lane: dict[str, Any]) -> Table:
             fmt_span(queue.get("oldest_ready_seconds")),
         ],
     )
+
+
+def _abbrev(text: str, limit: int = 96) -> str:
+    """One line of a hold's reason; a plan-review reason runs to a paragraph."""
+    flat = " ".join(str(text).split())
+    if len(flat) <= limit:
+        return flat
+    return f"{flat[:limit].rsplit(' ', 1)[0]}…"
+
+
+def queue_admission_notes(queue: dict[str, Any]) -> list[Text]:
+    """What admission holds back, and what it has not judged, under the row.
+
+    The ready count is only the work a free slot would launch, so the requests
+    a pass has held have to be named somewhere or the row reads as a lane with
+    less work than it has. The commonest reason is drawn with the count, and a
+    request no pass has judged is drawn as unread: nothing has said it would
+    launch, so it is not counted as ready and saying so is the honest report.
+    A document built before the counts carried these fields draws neither line.
+    """
+    lines: list[Text] = []
+    held = _number(queue, "held_by_admission")
+    if held:
+        line = f"[yellow]held by admission {held:.0f}[/]"
+        reason = queue.get("admission_reason")
+        if isinstance(reason, str) and reason:
+            line += f"[dim] — {escape(_abbrev(reason))}[/]"
+        lines.append(Text.from_markup(line))
+    unread = _number(queue, "unread")
+    if unread:
+        lines.append(Text.from_markup(
+            f"[yellow]admission verdicts unread[/][dim] — {unread:.0f} queued "
+            f"{'request is' if unread == 1 else 'requests are'} not counted[/]"
+        ))
+    return lines
 
 
 def memory_band(
@@ -610,6 +647,9 @@ def bands(
     queue = document.get("queue")
     if isinstance(queue, dict):
         parts += [Text(""), queue_band(queue, lane)]
+        notes = queue_admission_notes(queue)
+        if notes:
+            parts += notes
     if capacity:
         parts += [Text(""), memory_band(lane, live, width)]
     return parts

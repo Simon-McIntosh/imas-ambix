@@ -13,6 +13,15 @@ recorded, and this module counts those pointers:
     so there are normally more workers than requests in use.
 ``ready``
     Requests with nothing left to wait for but a free worker slot.
+``held_by_admission``
+    Queued requests the last admission pass recorded a hold on, with
+    ``admission_reason`` naming the commonest reason. A hold for a plan
+    review, a retry back-off, a claim or a refusal is not a lane seat, so
+    counting one of these as ready would report work the gate will not launch.
+``unread``
+    Queued requests carrying no admission verdict at all: the pass has not
+    judged them yet, or its record cannot be read. They are counted here
+    rather than as ready, because nothing has said they would launch.
 ``waiting``
     Requests whose plan section waits on another section that has not landed.
 ``paused``
@@ -20,6 +29,12 @@ recorded, and this module counts those pointers:
     launch.
 ``oldest_ready_seconds``
     How long the longest-waiting ready request has been queued.
+
+The verdict is the one the admission pass writes on the pointer itself, under
+``last_admission`` for every request it did not launch and under ``pass_hold``
+for one it held, the latter naming the reason in words. Both are read here
+because the pass writes each on a different path and a pointer can carry
+either; a request the pass has considered carries at least one.
 
 A pointer is parsed again only when its file has changed, so a refresh costs
 one ``stat`` per pointer and a parse of the few that moved.
@@ -36,6 +51,18 @@ from typing import Any
 __all__ = ["default_directory", "read"]
 
 RUNNING = {"working", "starting"}
+
+#: The phases in which a queued request waits on something other than a seat.
+NOT_ADMISSIBLE_PHASES = frozenset({"awaiting-upstream", "blocked-upstream"})
+
+#: The admission verdicts that leave a free lane seat as the request's whole
+#: wait. ``held-for-allowance`` is the session's share of the worker slots,
+#: ``held-by-gate`` a full router gate, and ``stalled`` a request a pass found
+#: admissible with room on the lane and did not launch. Every other verdict
+#: names something the lane cannot clear -- a plan review, a retry back-off, a
+#: claim, a refusal, a dead login -- so a request under one would not launch
+#: when a slot frees and is not ready.
+SEAT_VERDICTS = frozenset({"held-for-allowance", "held-by-gate", "stalled"})
 
 # path -> ((mtime_ns, size), the fields of the pointer this module reads)
 _SEEN: dict[str, tuple[tuple[int, int], dict[str, Any] | None]] = {}
@@ -64,7 +91,41 @@ def _pointer(path: Path) -> dict[str, Any] | None:
         "local": bool(local),
         "queued_at": payload.get("queued_at"),
         "set_aside": bool(payload.get("queue_hold")),
+        "verdict": _verdict(payload),
     }
+
+
+def _verdict(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """The last admission verdict recorded for one request, or None.
+
+    The pass writes ``last_admission`` for every queued request it did not
+    launch, and ``pass_hold`` on one it held with the reason in words; a
+    request the pass considered can carry either, and the later stamp is the
+    one that stands. A request carrying neither has not been judged, which is
+    a different fact from a judged request whose verdict names a wait, and the
+    caller counts it as unread rather than as ready.
+    """
+    recorded: list[tuple[str, dict[str, Any]]] = []
+    for key in ("last_admission", "pass_hold"):
+        record = payload.get(key)
+        if not isinstance(record, dict):
+            continue
+        name = record.get("verdict")
+        if not isinstance(name, str) or not name:
+            continue
+        reason = record.get("reason")
+        recorded.append(
+            (
+                str(record.get("recorded_at") or ""),
+                {
+                    "verdict": name,
+                    "reason": reason if isinstance(reason, str) and reason else None,
+                },
+            )
+        )
+    if not recorded:
+        return None
+    return max(recorded, key=lambda item: item[0])[1]
 
 
 def _age(stamp: object, now: _dt.datetime) -> float | None:
@@ -89,8 +150,17 @@ def read(
     except OSError:
         return None
     now = now or _dt.datetime.now(_dt.UTC)
-    counts = {"workers": 0, "ready": 0, "waiting": 0, "paused": 0}
+    counts = {
+        "workers": 0,
+        "ready": 0,
+        "held_by_admission": 0,
+        "unread": 0,
+        "waiting": 0,
+        "paused": 0,
+    }
     oldest: float | None = None
+    # reason -> [how many requests it holds, the age of the oldest of them]
+    held_reasons: dict[str, list[Any]] = {}
     present = set()
     for entry in entries:
         try:
@@ -111,15 +181,40 @@ def read(
             counts["workers"] += 1
         elif phase == "held" or (phase == "queued" and pointer["set_aside"]):
             counts["paused"] += 1
-        elif phase == "awaiting-upstream":
+        elif phase in NOT_ADMISSIBLE_PHASES:
             counts["waiting"] += 1
         elif phase == "queued":
-            counts["ready"] += 1
             age = _age(pointer["queued_at"], now)
-            if age is not None and (oldest is None or age > oldest):
-                oldest = age
+            verdict = pointer["verdict"]
+            if verdict is not None and verdict["verdict"] in SEAT_VERDICTS:
+                counts["ready"] += 1
+                if age is not None and (oldest is None or age > oldest):
+                    oldest = age
+                continue
+            if verdict is None:
+                counts["unread"] += 1
+                continue
+            counts["held_by_admission"] += 1
+            reason = str(verdict["reason"] or verdict["verdict"])
+            tally = held_reasons.setdefault(reason, [0, None])
+            tally[0] += 1
+            if age is not None and (tally[1] is None or age > tally[1]):
+                tally[1] = age
     for path in [
         path for path in _SEEN if path.startswith(str(root)) and path not in present
     ]:
         del _SEEN[path]
-    return {**counts, "oldest_ready_seconds": oldest}
+    reason = None
+    if held_reasons:
+        reason = max(
+            held_reasons,
+            key=lambda name: (
+                held_reasons[name][0],
+                held_reasons[name][1] if held_reasons[name][1] is not None else -1.0,
+            ),
+        )
+    return {
+        **counts,
+        "admission_reason": reason,
+        "oldest_ready_seconds": oldest,
+    }
