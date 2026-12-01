@@ -23,7 +23,7 @@
   <title>Local Lane Admission Control | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="208">
+<meta name="plan-version" content="209">
 <meta name="plan-modified" content="2026-12-01">
 <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s14&quot;:&quot;implementable&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;implementable&quot;,&quot;s18&quot;:&quot;implementable&quot;,&quot;s19&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;implementable&quot;,&quot;s22&quot;:&quot;implementable&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;implementable&quot;,&quot;s26&quot;:&quot;implementable&quot;,&quot;s27&quot;:&quot;implementable&quot;,&quot;s29&quot;:&quot;done&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s30&quot;:&quot;done&quot;,&quot;s31&quot;:&quot;descoped&quot;,&quot;s32&quot;:&quot;deferred&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;}">
 <meta name="plan-artifacts" content="docs/evidence/archive/local-lane-admission-control-landed.html">
@@ -1430,6 +1430,9 @@
 </div>
 <div class="r-comment" data-section="s30" data-id="c-run-r-20261201T114310027910-llac-gate-bounds-unkeyed-traffic" data-who="reckon-build" data-when="2026-12-01T12:50:13Z">
     <div class="r-comment-body"><p>The generation gate shares contested slots between keyed and unkeyed tenant heads, borrows idle slots past the optional ceiling, treats session-only requests as keyed, and refuses ceilings outside 1..width; focused gate 104 passed against a 79-pass base, arrival-order control 1 failed, whole-tree lint clean; no activation performed.</p></div>
+</div>
+<div class="r-comment" data-section="s30" data-id="c-run-r-20261201T164037944544-review-of-llac-gate-bounds-unkeyed-traffic-279626606ec1" data-who="reckon-build" data-when="2026-12-01T16:50:08.660Z">
+    <div class="r-comment-body"><p>Reviewed r-20261201T114310027910-llac-gate-bounds-unkeyed-traffic at head 279626606ec1 against base 53f830c1; the tenant-sharing gate matches §30, the refusal and negative-control arms are recorded and the control is red at the reviewed head; two non-blocking findings (auto-width can invalidate the whole gate file at router.py:1483; the recorded baseline arm is the pre-repair head, not the base).</p></div>
 </div>
 <div class="r-comment" data-section="s4" data-id="c-20260923-scheduler-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
     <div class="r-comment-body">engine-scheduler-levers answered 7 of 7 against SGLang da64c5cbb in the serve container: waiting requests hold no KV and no prefix-cache lock; lpm and dfs-weight reorder the waiting queue by cached prefix (lpm falls back to fcfs above 128 waiting); priority cannot reach the engine through /v1/messages; max_queued_requests and SGLANG_REQ_WAITING_TIMEOUT both refuse with 503, surfacing as an SSE error event on streams; the Anthropic path sends 200 headers before admission; max_running_requests changes only at relaunch. Report: ~/.config/reckon/crew/reports/imas-ambix/llac-20260923/engine-scheduler-levers.md</div>

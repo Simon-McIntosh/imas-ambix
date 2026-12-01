@@ -1,0 +1,70 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/agent/router.py:3019",
+    "imas_ambix/agent/router.py:3042",
+    "imas_ambix/agent/router.py:3068",
+    "imas_ambix/agent/router.py:2182",
+    "imas_ambix/agent/live_panel.py:lane_block"
+  ],
+  "completed_at": "2026-12-01T16:50:08.660Z",
+  "dispatched_at": "2026-12-01T16:41:02Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/router.py",
+      "line": 1483,
+      "severity": "non-blocking",
+      "text": "The untagged_width <= width check is evaluated against the auto width resolved at each settings read, so a gate file carrying width \"auto\" and a fixed untagged_width becomes invalid when the controller narrows the width; settings() at imas_ambix/agent/router.py:1322-1329 then discards the whole file on that ValueError and falls back to defaults (width 12, 300 s wait, unpaused), which widens the gate and clears a pause."
+    },
+    {
+      "file": "manifest.md",
+      "line": 20,
+      "severity": "non-blocking",
+      "text": "baseline_suite names revision 09a8ed4a, the node's own pre-repair head, rather than the pre-change base 53f830c1, so a reader deriving an added-failure delta from the two recorded arms compares two post-change runs; the true base arm (79 passed, EXIT=0, baseline-direct.log) appears only in test_logs."
+    }
+  ],
+  "item_verdicts": {
+    "call_sites": "Read the production gate call sites: imas_ambix/agent/router.py:3019, 3042 and 3068 in RouterApp.__call__ pass run_id and session into gate.acquire, and imas_ambix/agent/router.py:2182 release carries the same identity back through busy; imas_ambix/agent/live_panel.py:lane_block copies the four tenant fields.",
+    "diff": "Read 09a8ed4a and the merge 2796266 against base 53f830c1; the merge reconciles the waiter tuple shape and the keyed-busy denominator with the delivered keyed-capacity node.",
+    "done_when": "The done_when names tests/test_agent_router_gate_tenants.py, the untagged_width refusal, the negative control and no added failure on four router test files plus ruff; tests/test_agent_router_gate_tenants.py:215-219 and the two gate logs plus repair-lint.log satisfy it.",
+    "goal": "The node goal is a gate admitting from a keyed and an unkeyed queue with unkeyed traffic held to its share only while keyed requests wait; imas_ambix/agent/router.py:1967 _next_admissible builds one head per tenant and applies the share only when both exist.",
+    "manifest": "Read; 119 passed at the reviewed head, 0 failures in both arms, the negative-control log named, and the restored source sha recomputed to match router.py at the reviewed head.",
+    "write_paths": "The node's authored change 53f830c1..09a8ed4a touches only imas_ambix/agent/router.py, tests/test_agent_router_gate_tenants.py and tests/test_agent_router_untagged_width.py; the other delivered paths are main's content carried by the merge."
+  },
+  "justifications": {
+    "durability": "Replacing the tenant choice with plain arrival order reddens tests/test_agent_router_gate_tenants.py:79, and the contested-share assertions compare against externally supplied constants rather than a value the code under test produces.",
+    "evidence": "repair-negative-control.log is a real red arm at the reviewed head (EXIT=1) and repair-committed-head.log a real green one (119 passed, EXIT=0), but manifest.md:20 records the node's own pre-repair head as baseline_suite so that arm is not the pre-change base.",
+    "fit": "imas_ambix/agent/router.py:441 adds working_sessions as a ledger method beside admit and release in the file's existing idiom, and the change introduces no plan, stage or ticket identifier in any name, comment or docstring.",
+    "goal_fidelity": "imas_ambix/agent/router.py:1979-1996 returns the single waiting tenant's head with no share applied and compares the unkeyed head against the working-session share only when both tenants have a request waiting, which is the rule as written.",
+    "reuse": "imas_ambix/agent/router.py:441 extends the ledger that already owns the busy-interval record rather than building a second record of working sessions, and no other tenant-selection mechanism exists in the repository.",
+    "scope_discipline": "The node's authored commits touch only imas_ambix/agent/router.py and the two tenant test files, and the out-of-scope paths in the delivered diff are main's content carried by the merge."
+  },
+  "plan_slug": "local-lane-admission-control",
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node goal is a generation gate that admits from a keyed queue and an unkeyed queue, holding unkeyed traffic to its share only while keyed requests wait; imas_ambix/agent/router.py:1967 _next_admissible builds one head per tenant and returns the lone head unconditionally when the other tenant is empty, applying the share only when both heads exist.\nVERDICT done_when: the done_when names tests/test_agent_router_gate_tenants.py with the untagged_width refusal and the negative control plus no added failure on four router test files and whole-tree ruff; tests/test_agent_router_gate_tenants.py:215-219 refuses -1, 0, 13, True, 1.5 and \"2\", repair-negative-control.log records 1 failed at the reviewed head, and repair-lint.log records All checks passed!\nVERDICT write_paths: the node's authored change 53f830c1..09a8ed4a touches only imas_ambix/agent/router.py, tests/test_agent_router_gate_tenants.py and tests/test_agent_router_untagged_width.py, all inside the declared six paths; every other path in the delivered 15-file diff is main's content carried by merge 2796266.\nVERDICT manifest: read; it records 0 failures in both arms, 119 passed at 2796266 against 104 at 09a8ed4a, names the negative-control log, and its restored source sha a288c72ee160ed4f92b195c84e143b7868a625f6e628ac19799f318ac301d19b is exactly the sha256 of router.py at the reviewed head, which I recomputed.\nVERDICT diff: read 09a8ed4a then the merge 2796266 against base 53f830c1; the merge replaces the node's four-field waiter tuple with a three-field tuple plus _waiter_sessions and moves keyed_busy onto run id alone to reconcile with the delivered keyed-capacity node.\nCALL_SITES: imas_ambix/agent/router.py:3019, imas_ambix/agent/router.py:3042, imas_ambix/agent/router.py:3068, imas_ambix/agent/router.py:2182, imas_ambix/agent/live_panel.py:lane_block\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: imas_ambix/agent/router.py:1979-1996 returns the single waiting tenant's head with no share applied and compares the unkeyed head against the working-session share only when both tenants have a request waiting, which is the rule as written.\nSCORE evidence: 17\nJUSTIFICATION evidence: repair-negative-control.log is a real red arm at the reviewed head (EXIT=1) and repair-committed-head.log a real green one (119 passed, EXIT=0), but manifest.md:20 records the node's own pre-repair head as baseline_suite so that arm is not the pre-change base.\nSCORE scope_discipline: 19\nJUSTIFICATION scope_discipline: the node's authored commits touch only imas_ambix/agent/router.py and the two tenant test files, and the out-of-scope paths in the delivered diff are main's content carried by the merge, as manifest.md:13 and :24 state.\nSCORE durability: 19\nJUSTIFICATION durability: replacing the tenant choice with plain arrival order reddens tests/test_agent_router_gate_tenants.py:79, and the contested-share assertions compare against externally supplied constants (share 6, 3, 2) rather than a value the code under test produces.\nSCORE fit: 18\nJUSTIFICATION fit: imas_ambix/agent/router.py:441 adds working_sessions as a ledger method beside admit and release in the file's existing idiom, and the change introduces no plan, stage or ticket identifier in any name, comment or docstring.\nSCORE reuse: 19\nJUSTIFICATION reuse: imas_ambix/agent/router.py:441 extends the ledger that already owns the busy-interval record rather than building a second record of working sessions, and no other tenant-selection mechanism exists in the repository.\nFINDING imas_ambix/agent/router.py:1483 non-blocking: the untagged_width <= width check is evaluated against the auto width resolved at each settings read, so a gate file carrying width \"auto\" and a fixed untagged_width becomes invalid when the controller narrows the width, and settings() at imas_ambix/agent/router.py:1322-1329 discards the whole file on that ValueError and falls back to defaults (width 12, 300 s wait, unpaused), which widens the gate and clears a pause.\nFINDING manifest.md:20 non-blocking: baseline_suite names revision 09a8ed4a, the node's own pre-repair head, rather than the pre-change base 53f830c1, so a reader deriving an added-failure delta from the two recorded arms compares two post-change runs; the true base arm (79 passed, EXIT=0, baseline-direct.log) is present only in test_logs.",
+  "review_run_id": "r-20261201T164037944544-review-of-llac-gate-bounds-unkeyed-traffic-279626606ec1",
+  "reviewed_base_sha": "53f830c1edc9f2b3bb037764a13f8de2b2457c9e",
+  "reviewed_head_sha": "279626606ec10dec311aa57d6dfd64bb5dec0e4b",
+  "reviewed_run_id": "r-20261201T114310027910-llac-gate-bounds-unkeyed-traffic",
+  "rubric": {
+    "durability": "answered",
+    "evidence": "answered",
+    "fit": "answered",
+    "goal_fidelity": "answered",
+    "reuse": "answered",
+    "scope_discipline": "answered"
+  },
+  "scores": {
+    "durability": 19,
+    "evidence": 17,
+    "fit": 18,
+    "goal_fidelity": 19,
+    "reuse": 19,
+    "scope_discipline": 19
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-01T16:48:55.623856+00:00",
+  "total": 111
+}
