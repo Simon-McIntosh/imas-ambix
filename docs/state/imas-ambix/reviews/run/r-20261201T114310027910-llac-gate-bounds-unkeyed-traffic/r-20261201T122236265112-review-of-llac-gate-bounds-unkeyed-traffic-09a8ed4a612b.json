@@ -1,0 +1,70 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/agent/router.py:2913",
+    "imas_ambix/agent/router.py:2936",
+    "imas_ambix/agent/router.py:2962",
+    "imas_ambix/agent/router.py:2993",
+    "imas_ambix/agent/router.py:3083"
+  ],
+  "completed_at": "2026-12-01T12:43:05.416Z",
+  "dispatched_at": "2026-12-01T12:24:27Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/router.py",
+      "line": 1919,
+      "severity": "non-blocking",
+      "text": "_next_admissible adds every keyed request's session to the working-session set even when that session has no request in service, so K is larger than the section's 'working keyed sessions as the ledger counts them'; a burst of sessions whose requests are all still queued can drive the unkeyed share to its floor of 1 while no keyed request is in flight, which is stricter than the rule and transiently starves unkeyed traffic."
+    },
+    {
+      "file": "imas_ambix/agent/router.py",
+      "line": 1421,
+      "severity": "non-blocking",
+      "text": "The untagged_width <= width check is applied against the dynamically resolved auto width, and settings() re-parses the gate file every refresh, so an operator ceiling valid when the file was written can begin raising ValueError once the controller narrows an 'auto' width below it; the settings() handler then discards the whole file on each refresh and runs on _defaults, losing the file's pause and wait settings and the ceiling itself rather than refusing only the ceiling."
+    }
+  ],
+  "item_verdicts": {
+    "call_sites": "Read the production gate call sites: imas_ambix/agent/router.py:2913, 2936 and 2962 pass run_id and session from _request_identity at router.py:3161 into gate.acquire, so a session-only request is keyed in production, and release(busy) at router.py:2993 and 3083 carries the same identity back.",
+    "diff": "Read the single commit 09a8ed4a by file: router.py replaces the FIFO head test with a two-tenant chooser, types the waiter tuple with its session, counts session-only requests as keyed in the ledger, releases an unready head while another tenant borrows, and validates untagged_width against 1..width; the two test files supply the arms and replace the superseded rigid-ceiling tests.",
+    "done_when": "The done_when names tests/test_agent_router_gate_tenants.py plus no-added-failure on four router test files and whole-tree ruff; both suite arms and the red control are recorded, and the capacity and published-field arms are delegated in the done_when to a delivered peer node and are absent from this diff.",
+    "goal": "The node goal is a tenant-sharing generation gate that holds unkeyed traffic to its share only while keyed requests wait; imas_ambix/agent/router.py:1912 _next_admissible builds a keyed and an unkeyed head, returns the lone head when the other tenant has nothing waiting, and otherwise admits unkeyed only below the working-session share and the optional ceiling, which is that rule.",
+    "manifest": "The manifest records committed-head.log (104 passed, EXIT=0), baseline-direct.log (79 passed, EXIT=0), negative-control.log (1 failed, EXIT=1) and lint.log, with the revision pair 53f830c1..09a8ed4a and the per-tenant identity evidence.",
+    "write_paths": "The declared paths are imas_ambix/agent/router.py, three tests/ files, an evidence fragment and a figures directory; every path in commit 09a8ed4a is one of the three source and test paths and nothing outside them is touched."
+  },
+  "justifications": {
+    "durability": "Replacing _next_admissible with arrival order reddens test_keyed_arrival_passes_the_unkeyed_backlog_on_next_release (negative-control.log, EXIT=1), and the contested-share test asserts against an externally parameterised share rather than a value the test itself passes in.",
+    "evidence": "tests/test_agent_router_gate_tenants.py collects 25 cases at 09a8ed4a and the after arm records 104 passed against the 79-pass base, both logs carrying EXIT=0 and the revision header.",
+    "fit": "The new code follows the surrounding docstring and comment idiom of imas_ambix/agent/router.py:1897-1938 and introduces no plan, stage or ticket identifier in any name or comment.",
+    "goal_fidelity": "imas_ambix/agent/router.py:1924-1933 returns the single waiting tenant's head and otherwise compares _untagged_in_flight against the share, which is the section's rule; the published admission fields are delegated by the done_when and are not in this diff.",
+    "reuse": "imas_ambix/agent/router.py:441 adds _AdmissionLedger.working_sessions, which re-derives the session set that _AdmissionLedger.snapshot already computes inline at router.py:621-676; no named owner of that query exists, but the derivation is repeated rather than shared.",
+    "scope_discipline": "git show --stat 09a8ed4a names only imas_ambix/agent/router.py, tests/test_agent_router_gate_tenants.py and tests/test_agent_router_untagged_width.py, all inside the declared write paths."
+  },
+  "plan_slug": "local-lane-admission-control",
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node goal is a tenant-sharing generation gate that holds unkeyed traffic to its share only while keyed requests wait; imas_ambix/agent/router.py:1912 _next_admissible builds a keyed and an unkeyed head, returns the lone head when the other tenant has nothing waiting, and otherwise admits unkeyed only below the working-session share and the optional ceiling.\nVERDICT done_when: the done_when names tests/test_agent_router_gate_tenants.py plus no-added-failure on four router test files and whole-tree ruff; both suite arms and the red control are recorded, and the capacity and published-field arms are delegated in the done_when to a delivered peer node and are absent from this diff.\nVERDICT write_paths: the declared paths are imas_ambix/agent/router.py, three tests/ files, an evidence fragment and a figures directory; every path in commit 09a8ed4a is one of the three source and test paths.\nVERDICT manifest: the manifest records committed-head.log (104 passed, EXIT=0), baseline-direct.log (79 passed, EXIT=0), negative-control.log (1 failed, EXIT=1) and lint.log against revision pair 53f830c1..09a8ed4a.\nVERDICT diff: read commit 09a8ed4a by file; router.py replaces the FIFO head test with a two-tenant chooser, types the waiter tuple with its session, counts session-only requests as keyed, releases an unready head while another tenant borrows, and validates untagged_width against 1..width; the test files supply the arms and replace the superseded rigid-ceiling tests.\nCALL_SITES: imas_ambix/agent/router.py:2913, imas_ambix/agent/router.py:2936, imas_ambix/agent/router.py:2962, imas_ambix/agent/router.py:2993, imas_ambix/agent/router.py:3083\nSCORE goal_fidelity: 18\nJUSTIFICATION goal_fidelity: imas_ambix/agent/router.py:1924-1933 returns the single waiting tenant's head and otherwise compares _untagged_in_flight against the share; the published admission fields are delegated by the done_when.\nSCORE evidence: 18\nJUSTIFICATION evidence: tests/test_agent_router_gate_tenants.py collects 25 cases at 09a8ed4a and the after arm records 104 passed against the 79-pass base, both logs carrying EXIT=0.\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: git show --stat 09a8ed4a names only imas_ambix/agent/router.py and two tests/ files, all inside the declared write paths.\nSCORE durability: 18\nJUSTIFICATION durability: replacing _next_admissible with arrival order reddens test_keyed_arrival_passes_the_unkeyed_backlog_on_next_release (negative-control.log, EXIT=1).\nSCORE fit: 18\nJUSTIFICATION fit: the new code follows the docstring and comment idiom of imas_ambix/agent/router.py:1897-1938 and adds no plan or ticket identifier.\nSCORE reuse: 17\nJUSTIFICATION reuse: imas_ambix/agent/router.py:441 adds _AdmissionLedger.working_sessions, which re-derives the session set snapshot already computes inline at router.py:621-676 rather than sharing it.\nFINDING imas_ambix/agent/router.py:1919 non-blocking: _next_admissible counts queued keyed sessions toward K, computing a tighter unkeyed share than the rule defines.\nFINDING imas_ambix/agent/router.py:1421 non-blocking: an auto-width ceiling accepted at load can later invalidate the whole gate file and fall back to defaults, losing its pause and wait settings.",
+  "review_run_id": "r-20261201T122236265112-review-of-llac-gate-bounds-unkeyed-traffic-09a8ed4a612b",
+  "reviewed_base_sha": "53f830c1edc9f2b3bb037764a13f8de2b2457c9e",
+  "reviewed_head_sha": "09a8ed4a612b6d4a155d7ef51bb9b1f2f67172a7",
+  "reviewed_run_id": "r-20261201T114310027910-llac-gate-bounds-unkeyed-traffic",
+  "rubric": {
+    "durability": "answered",
+    "evidence": "answered",
+    "fit": "answered",
+    "goal_fidelity": "answered",
+    "reuse": "answered",
+    "scope_discipline": "answered"
+  },
+  "scores": {
+    "durability": 18,
+    "evidence": 18,
+    "fit": 18,
+    "goal_fidelity": 18,
+    "reuse": 17,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-01T12:43:30.097221+00:00",
+  "total": 109
+}

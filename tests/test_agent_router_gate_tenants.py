@@ -219,12 +219,13 @@ def test_untagged_width_outside_one_to_gate_width_is_refused(value):
         gate._settings_from_payload({"width": 12, "untagged_width": value})
 
 
-def test_session_only_busy_time_and_wait_are_keyed():
+def test_session_only_wait_is_keyed_and_busy_time_has_no_run_id():
     ledger = router_mod._AdmissionLedger()
     busy = ledger.admit(None, session="session-only", now=1000.0, arrived=999.0)
     ledger.release(busy, now=1010.0)
     figures = ledger.snapshot(now=1011.0, effective_width=12, verdict="open")
-    assert figures["unkeyed_share"] == 0.0
+    # The published busy-time diagnostic measures requests without a run id.
+    assert figures["unkeyed_share"] == 1.0
     assert figures["gate_wait_p90_seconds"] == 1.0
 
 

@@ -1,0 +1,54 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/agent/llm_watch.py:build_document",
+    "imas_ambix/agent/llm_watch.py:1337",
+    "imas_ambix/agent/gpu_watch/app.py:64",
+    "imas_ambix/agent/gpu_watch/panels.py:287",
+    "imas_ambix/agent/llm_watch.py:649"
+  ],
+  "completed_at": "2026-12-01T12:24:52.361Z",
+  "dispatched_at": "2026-12-01T12:07:05Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/llm_watch.py",
+      "line": 541,
+      "severity": "non-blocking",
+      "text": "the queue-band panel lives in llm_watch.py, not in the plan's declared live_panel.py, so the panel reason and its notes were added outside the node's declared write paths (with tests/test_llm_watch.py updated for the new counts); the change is required by the plan's own done_when and the manifest records it under outside_scope, so this is a scope deviation to ratify rather than a defect."
+    }
+  ],
+  "justifications": {
+    "durability": "tests/test_ready_means_admissible.py:121 asserts ready == 1 over three pointers the test itself stamps with held-on-plan-review, held-on-retry-backoff and held-for-allowance, so a regression that counts every queued pointer ready reads 3 and reddens; the base arm reproduces exactly that failure at 1722ee57, and tests/test_ready_means_admissible.py:140-143 pins the oldest-ready age to the admissible request's 15 min.",
+    "evidence": "the four logs under the reviewed run directory carry their revision, their literal command and a closing EXIT= line: arm-head-gate.log reads 6 passed EXIT=0, arm-base-gate.log reads 6 failed EXIT=1 with 'assert 3 == 1' at tests/test_ready_means_admissible.py:121, and the two suite arms read 86 passed EXIT=0 each.",
+    "fit": "the additions follow work_queue.py's existing idiom of a module-level frozenset and a counts dict, extend its docstring blocks at work_queue.py:16-32, and match llm_watch.py's Text.from_markup note style at llm_watch.py:410-420; no plan, ticket or version label appears in any added name or comment.",
+    "goal_fidelity": "imas_ambix/agent/work_queue.py:189 counts a queued request ready only when its latest verdict is in SEAT_VERDICTS, and :199.  The held count, the commonest reason and the ready-only oldest age are returned at work_queue.py:216-219; the plan's three cases, the reason naming and the unread case are each asserted in tests/test_ready_means_admissible.py:118-160. Minor: the reason is named on a note line, not in the band row itself.",
+    "reuse": "the change extends the two owners of its capability rather than forking them \u2014 work_queue.read owns the queue counts and llm_watch.bands owns the panel rows; a search of imas_ambix/agent for an existing admission-verdict reader (live_panel.ADMISSION_FIELDS at live_panel.py:75) and for a text-truncation helper found only an inline 1-line truncation at imas_ambix/agent/cli.py:3755, so the new _abbrev helper at llm_watch.py:541 has no existing owner to extend.",
+    "scope_discipline": "every declared path in the diff is inside the declared set (work_queue.py, tests/test_llm_watch.py's sibling new test, the docs fragment), but imas_ambix/agent/llm_watch.py and tests/test_llm_watch.py lie outside it; live_panel.py, which was declared, carries no queue band and needed no change (live_panel.py:675 copies the lane admission block, not the queue counts)."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node's goal is that the lane panel count as ready only the queued requests admission would launch; imas_ambix/agent/work_queue.py:189 gates the ready count on SEAT_VERDICTS and imas_ambix/agent/llm_watch.py:549 renders the admission notes.\nVERDICT done_when: the done_when names tests/test_ready_means_admissible.py plus four arm logs; the manifest records the run and the logs carry revision, literal command and closing EXIT= lines.\nVERDICT write_paths: declared work_queue.py, live_panel.py, the new test, the evidence fragment and a figure directory; the diff touches work_queue.py, the new test and the fragment as declared, and llm_watch.py plus tests/test_llm_watch.py outside them, both recorded under outside_scope.\n\nVERDICT manifest: read; it states the six gate tests passing and the two suites at 86 passed both arms, names all four logs, records the scope deviation and fills every rubric line.\nVERDICT diff: read commit by commit from 1722ee57 to 5fb8542a: ef455252 changes work_queue.py, llm_watch.py and both test files, 04db0369 and 5fb8542a change only the evidence fragment.\nCALL_SITES: imas_ambix/agent/llm_watch.py:build_document, imas_ambix/agent/llm_watch.py:1337, imas_ambix/agent/gpu_watch/app.py:64, imas_ambix/agent/gpu_watch/panels.py:287, imas_ambix/agent/llm_watch.py:649\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: imas_ambix/agent/work_queue.py:189 counts a queued request ready only when its latest verdict is in SEAT_VERDICTS; the held count, the commonest reason and the ready-only oldest age are returned at work_queue.py:216-219, with the plan's three cases, the reason naming and the unread case each asserted at tests/test_ready_means_admissible.py:118-160.\nSCORE evidence: 19\nJUSTIFICATION evidence: arm-head-gate.log reads 6 passed EXIT=0, arm-base-gate.log reads 6 failed EXIT=1 with 'assert 3 == 1' at tests/test_ready_means_admissible.py:121, and the two suite arms read 86 passed EXIT=0 each, all under the reviewed run directory.\nSCORE scope_discipline: 15\nJUSTIFICATION scope_discipline: imas_ambix/agent/llm_watch.py and tests/test_llm_watch.py lie outside the declared write paths, while the two files that do need the change are llm_watch.py (the patch is in the sheet) and work_queue.py, and live_panel.py:675 copies only the lane admission block.\nSCORE durability: 19\nJUSTIFICATION durability: tests/test_ready_means_admissible.py:121 asserts ready == 1 over three pointers the test stamps with a plan-review hold, a retry back-off and an admissible verdict, so counting every queued pointer ready reads 3 and reddens, as the base arm at 1722ee57 shows.\nSCORE fit: 18\nJUSTIFICATION fit: the additions follow work_queue.py's frozenset-and-counts idiom and extend its docstring blocks at work_queue.py:16-32, matching the fix's surrounding style.\nSCORE reuse: 18\nJUSTIFICATION reuse: the change extends work_queue.read and llm_watch.bands, and a search of imas_ambix/agent for an admission-verdict reader and a truncation helper found only live_panel.ADMISSION_FIELDS at live_panel.py:75 and an inline truncation at cli.py:3755, so no owner was forked.\nFINDING imas_ambix/agent/llm_watch.py:541 non-blocking: the queue band lives in llm_watch.py rather than the declared live_panel.py, so the panel notes were added outside the node's declared write paths (with tests/test_llm_watch.py updated for the new counts); the plan's own done_when requires it and the manifest records it under outside_scope, so it is a scope deviation to ratify rather than a defect.",
+  "review_run_id": "r-20261201T120643181894-review-of-llac-ready-means-admissible-5fb8542a60cf",
+  "reviewed_base_sha": "1722ee57dba1e20401b19f9d16dad3c8b6bb8e7f",
+  "reviewed_head_sha": "5fb8542a60cf0c73e440d070d09e65ed1505b70e",
+  "reviewed_run_id": "r-20261122T200421513259-llac-ready-means-admissible",
+  "scores": {
+    "durability": 19,
+    "evidence": 19,
+    "fit": 18,
+    "goal_fidelity": 19,
+    "reuse": 18,
+    "scope_discipline": 15
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-01T12:27:15.265628+00:00",
+  "total": 108,
+  "verdicts": {
+    "diff": "read commit by commit from 1722ee57 to 5fb8542a: ef455252 changes work_queue.py, llm_watch.py and both test files, 04db0369 and 5fb8542a change only the evidence fragment.",
+    "done_when": "the done_when names tests/test_ready_means_admissible.py plus four arm logs; the manifest records the run and the logs carry revision, literal command and closing EXIT= lines.",
+    "goal": "the node goal is that the lane panel count as ready only the queued requests admission would launch; imas_ambix/agent/work_queue.py:189 gates the ready count on SEAT_VERDICTS (held-for-allowance, held-by-gate, stalled) and imas_ambix/agent/llm_watch.py:549 renders the admission notes.",
+    "manifest": "read; it states the six gate tests passing and the two suites at 86 passed both arms, names all four logs, records the scope deviation and fills every rubric line.",
+    "write_paths": "declared work_queue.py, live_panel.py, the new test, the evidence fragment and a figure directory; the diff touches work_queue.py, the new test and the fragment as declared, and llm_watch.py plus tests/test_llm_watch.py outside them, both recorded under outside_scope."
+  }
+}

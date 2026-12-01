@@ -549,6 +549,9 @@ class _AdmissionLedger:
         waiting_runs: Iterable[str] = (),
         waiting_count: int = 0,
         waiting_sessions: Iterable[str] = (),
+        waiting_keyed_sessions: Iterable[str] = (),
+        waiting_run_sessions: Mapping[str, str | None] | None = None,
+        untagged_width: int | None = None,
         duty_includes_wait: bool = False,
         claim_seconds: float | None = None,
         wait_bound_seconds: float | None = DEFAULT_WAIT_BOUND_SECONDS,
@@ -559,7 +562,7 @@ class _AdmissionLedger:
         made a request within the working horizon. Its service and its gate wait
         come from that same record, so the load one run offers is its service
         time over its live span less its gate wait. Capacity is the margin times
-        the gate's width over that load: the count whose average demand fills
+        the keyed width over that load: the count whose average demand fills
         the gate when none of them waits. A run that waits longer does not read
         as a lighter run, so the fuller lane cannot buy itself more workers.
 
@@ -573,6 +576,11 @@ class _AdmissionLedger:
         names the sessions of those unnamed runs, when the caller knows them, so
         the per-session block counts the same runs ``waiting_count`` adds to the
         lane-wide figure.
+        ``waiting_run_sessions`` names queued runs' declared sessions, and
+        ``waiting_keyed_sessions`` includes tenants whose queued requests carry
+        only a session. Together with the working ledger they define the keyed
+        tenants sharing with unkeyed traffic. The keyed width reserves the
+        unkeyed mean in service, bounded by its equal share and ``untagged_width``.
         ``duty_includes_wait`` states the failing rule the simulation's negative
         control measures itself against; the lane never sets it.
 
@@ -616,10 +624,15 @@ class _AdmissionLedger:
         live_runs_seen: set[str] = set()
         keyed_busy = 0.0
         unkeyed_busy = 0.0
+        unkeyed_tenant_busy = 0.0
+        unkeyed_in_flight = 0
+        working_keyed_sessions = set(waiting_keyed_sessions)
         total_busy = 0.0
         samples = 0
         for interval in self._intervals:
             end = now if interval.ended is None else interval.ended
+            if interval.ended is None and not interval.run_id and not interval.session:
+                unkeyed_in_flight += 1
             if claim_start is None:
                 claimed = interval.started >= horizon_start
             else:
@@ -629,15 +642,19 @@ class _AdmissionLedger:
                 live_sessions.setdefault(
                     interval.session or UNATTRIBUTED_SESSION, set()
                 ).add(interval.run_id)
+            if interval.session and (interval.ended is None or claimed):
+                working_keyed_sessions.add(interval.session)
             start = max(interval.started, window_start)
             if start >= end:
                 continue
             busy = end - start
             samples += 1
-            if interval.run_id or interval.session:
+            if interval.run_id:
                 keyed_busy += busy
             else:
                 unkeyed_busy += busy
+                if not interval.session:
+                    unkeyed_tenant_busy += busy
             total_busy += busy
         # A live run's load is its whole record over its whole span, not only
         # the requests that happened to fall inside the averaging window: the
@@ -666,6 +683,7 @@ class _AdmissionLedger:
             for interval in self._intervals
             if interval.run_id
         }
+        known_session.update(waiting_run_sessions or {})
         for run in {run for run in waiting_runs if run} - live_runs_seen:
             live_sessions.setdefault(
                 known_session.get(run) or UNATTRIBUTED_SESSION, set()
@@ -683,6 +701,18 @@ class _AdmissionLedger:
             + len({run for run in waiting_runs if run} - live_run_ids)
             + max(0, waiting_count)
         )
+        # Unkeyed traffic can borrow every idle slot, but keeps only its equal
+        # share under keyed demand. Reserve its measured mean, rounded up,
+        # bounded by that share and the optional operator ceiling. Session-only
+        # requests are keyed tenants even though they cannot name a live run.
+        working_keyed_sessions.update(live_sessions)
+        unkeyed_reserve = min(
+            math.ceil(unkeyed_tenant_busy / observed) if observed > 0 else 0,
+            max(0, effective_width) // (max(1, len(working_keyed_sessions)) + 1),
+        )
+        if untagged_width is not None:
+            unkeyed_reserve = min(unkeyed_reserve, untagged_width)
+        keyed_width = max(0, effective_width - unkeyed_reserve)
         # The wait bound reads the same record the slots are sized from: a
         # request's wait is the time it waited at the gate, and the window is
         # the last five minutes so a wait that has already eased does not keep
@@ -697,6 +727,16 @@ class _AdmissionLedger:
                 for interval in self._intervals
                 if interval.started >= now - WAIT_BOUND_WINDOW_SECONDS
                 and (interval.run_id or interval.session)
+            ),
+            0.9,
+        )
+        unkeyed_gate_wait_p90 = percentile_or_none(
+            (
+                max(0.0, interval.started - interval.arrived)
+                for interval in self._intervals
+                if interval.started >= now - WAIT_BOUND_WINDOW_SECONDS
+                and not interval.run_id
+                and not interval.session
             ),
             0.9,
         )
@@ -728,8 +768,14 @@ class _AdmissionLedger:
             "gate_wait_p90_seconds": (
                 None if gate_wait_p90 is None else round(gate_wait_p90, 1)
             ),
+            "unkeyed_gate_wait_p90_seconds": (
+                None
+                if unkeyed_gate_wait_p90 is None
+                else round(unkeyed_gate_wait_p90, 1)
+            ),
             "worker_slots_reason": closed_reason,
             "unkeyed_share": (unkeyed_busy / total_busy) if total_busy > 0 else None,
+            "unkeyed_in_flight": unkeyed_in_flight,
         }
         history_ready = (
             self._first_admission is not None
@@ -737,7 +783,7 @@ class _AdmissionLedger:
         )
         capacity = capacity_from_offered_load(
             live_intervals,
-            width=effective_width,
+            width=keyed_width,
             margin=margin,
             include_gate_wait=duty_includes_wait,
         )
@@ -762,7 +808,7 @@ class _AdmissionLedger:
             span = sum(spans) / len(spans) if spans else 0.0
             if span > 0.0:
                 implied = int(
-                    math.floor(effective_width * (1.0 + wait_bound_seconds / span))
+                    math.floor(keyed_width * (1.0 + wait_bound_seconds / span))
                 )
                 capacity = min(capacity, max(0, implied))
             if (
@@ -788,7 +834,7 @@ class _AdmissionLedger:
         ):
             return self._assume_one_request_per_run(
                 fields,
-                effective_width=effective_width,
+                effective_width=keyed_width,
                 verdict=verdict,
                 live_runs=live_runs,
                 live_sessions=live_sessions,
@@ -820,12 +866,12 @@ class _AdmissionLedger:
         live_sessions: dict[str, set[str]],
         closed_reason: str | None,
     ) -> dict[str, object]:
-        """Publish slots from the gate's own width when the load is unstated.
+        """Publish slots from the keyed width when the load is unstated.
 
         Capacity needs a load, and a thin record cannot state one: fewer than
         the minimum live runs, less than the minimum history, no keyed busy
         time, or live runs offering no span at all. Rather than guess a load,
-        the ledger takes the gate's width as the capacity, which is the bound a
+        the ledger takes the keyed width as the capacity, which is the bound a
         run holding one request continuously in service would impose with no
         margin. The margin multiplies a measurement, and there is none here, so
         it is published beside the figure and not applied to it. The ratio stays
@@ -1058,7 +1104,8 @@ class _GenerationGate:
         self._next_config_refresh_at = 0.0
         self._condition = asyncio.Condition()
         # Filtering by identity gives each tenant its own arrival-order queue.
-        self._waiters: deque[tuple[object, float, str | None, str | None]] = deque()
+        self._waiters: deque[tuple[object, float, str | None]] = deque()
+        self._waiter_sessions: dict[object, str] = {}
         self._unready_waiters: set[object] = set()
         self._in_flight = 0
         # Only requests carrying neither identity count against this tenant.
@@ -1197,14 +1244,22 @@ class _GenerationGate:
         dispatcher works in: how many runs share it, how many requests one of
         them holds, and how many more it can take. The slot count is derived
         from the width in force so it and the headroom describe the same gate,
-        and both derived figures are withheld rather than guessed when the
-        window is too thin to support them.
+        and a thin history publishes the keyed width as an assumed capacity.
         """
         queue, settings, verdict = self._queue_snapshot()
         now = time.monotonic()
         # A request waiting at the gate has not been admitted, so the ledger
         # holds no interval for it; the queue is the only record of its run.
         waiting_runs = {entry[2] for entry in self._waiters if entry[2]}
+        keyed_waiting = sum(
+            bool(entry[2] or self._waiter_sessions.get(entry[0]))
+            for entry in self._waiters
+        )
+        queue.update(
+            untagged_width=settings.untagged_width,
+            keyed_waiting=keyed_waiting,
+            unkeyed_waiting=self.waiting - keyed_waiting,
+        )
         queue.update(
             self._admissions.snapshot(
                 now=now,
@@ -1212,6 +1267,13 @@ class _GenerationGate:
                 verdict=verdict,
                 margin=settings.margin,
                 waiting_runs=waiting_runs,
+                waiting_keyed_sessions=self._waiter_sessions.values(),
+                waiting_run_sessions={
+                    entry[2]: self._waiter_sessions.get(entry[0])
+                    for entry in self._waiters
+                    if entry[2]
+                },
+                untagged_width=settings.untagged_width,
                 wait_bound_seconds=settings.wait_bound_seconds,
             )
         )
@@ -1912,7 +1974,8 @@ class _GenerationGate:
         """
         heads: dict[bool, object] = {}
         sessions = self._admissions.working_sessions(now=time.monotonic())
-        for token, _arrived, run_id, session in self._waiters:
+        for token, _arrived, run_id in self._waiters:
+            session = self._waiter_sessions.get(token)
             keyed = bool(run_id or session)
             heads.setdefault(keyed, token)
             if keyed:
@@ -1998,7 +2061,9 @@ class _GenerationGate:
         disconnect_task = asyncio.create_task(RouterApp._wait_for_disconnect(receive))
         carry_disconnect = False
         async with self._condition:
-            self._waiters.append((token, arrived_at, run_id, session))
+            self._waiters.append((token, arrived_at, run_id))
+            if session:
+                self._waiter_sessions[token] = session
             self._condition.notify_all()
         try:
             while True:
@@ -2104,6 +2169,7 @@ class _GenerationGate:
         finally:
             async with self._condition:
                 self._unready_waiters.discard(token)
+                self._waiter_sessions.pop(token, None)
                 with suppress(ValueError, StopIteration):
                     self._waiters.remove(
                         next(item for item in self._waiters if item[0] is token)
