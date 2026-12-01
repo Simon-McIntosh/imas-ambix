@@ -553,7 +553,7 @@ class _AdmissionLedger:
         made a request within the working horizon. Its service and its gate wait
         come from that same record, so the load one run offers is its service
         time over its live span less its gate wait. Capacity is the margin times
-        the gate's width over that load: the count whose average demand fills
+        the keyed width over that load: the count whose average demand fills
         the gate when none of them waits. A run that waits longer does not read
         as a lighter run, so the fuller lane cannot buy itself more workers.
 
@@ -567,6 +567,11 @@ class _AdmissionLedger:
         names the sessions of those unnamed runs, when the caller knows them, so
         the per-session block counts the same runs ``waiting_count`` adds to the
         lane-wide figure.
+        ``waiting_run_sessions`` names queued runs' declared sessions, and
+        ``waiting_keyed_sessions`` includes tenants whose queued requests carry
+        only a session. Together with the working ledger they define the keyed
+        tenants sharing with unkeyed traffic. The keyed width reserves the
+        unkeyed mean in service, bounded by its equal share and ``untagged_width``.
         ``duty_includes_wait`` states the failing rule the simulation's negative
         control measures itself against; the lane never sets it.
 
@@ -700,8 +705,8 @@ class _AdmissionLedger:
         # request's wait is the time it waited at the gate, and the window is
         # the last five minutes so a wait that has already eased does not keep
         # the gate shut. A closure caused by the wait is named in the one field
-        # that also names a pause. Only requests carrying a run id are read:
-        # an untagged request waits behind its own bound, so its wait says
+        # that also names a pause. Only keyed tenants contribute to closure:
+        # an unkeyed request waits behind its own bound, so its wait says
         # nothing about the attributed work the slots are offered to, and a
         # window holding no attributed request closes nothing.
         gate_wait_p90 = percentile_or_none(
@@ -848,12 +853,12 @@ class _AdmissionLedger:
         live_sessions: dict[str, set[str]],
         closed_reason: str | None,
     ) -> dict[str, object]:
-        """Publish slots from the gate's own width when the load is unstated.
+        """Publish slots from the keyed width when the load is unstated.
 
         Capacity needs a load, and a thin record cannot state one: fewer than
         the minimum live runs, less than the minimum history, no keyed busy
         time, or live runs offering no span at all. Rather than guess a load,
-        the ledger takes the gate's width as the capacity, which is the bound a
+        the ledger takes the keyed width as the capacity, which is the bound a
         run holding one request continuously in service would impose with no
         margin. The margin multiplies a measurement, and there is none here, so
         it is published beside the figure and not applied to it. The ratio stays
@@ -1225,8 +1230,7 @@ class _GenerationGate:
         dispatcher works in: how many runs share it, how many requests one of
         them holds, and how many more it can take. The slot count is derived
         from the width in force so it and the headroom describe the same gate,
-        and both derived figures are withheld rather than guessed when the
-        window is too thin to support them.
+        and a thin history publishes the keyed width as an assumed capacity.
         """
         queue, settings, verdict = self._queue_snapshot()
         now = time.monotonic()
@@ -1234,8 +1238,8 @@ class _GenerationGate:
         # holds no interval for it; the queue is the only record of its run.
         waiting_runs = {entry[2] for entry in self._waiters if entry[2]}
         keyed_waiting = sum(
-            bool(run_id or self._waiter_sessions.get(token))
-            for token, _arrived, run_id in self._waiters
+            bool(entry[2] or self._waiter_sessions.get(entry[0]))
+            for entry in self._waiters
         )
         queue.update(
             untagged_width=settings.untagged_width,
@@ -1255,9 +1259,9 @@ class _GenerationGate:
                 waiting_runs=waiting_runs,
                 waiting_keyed_sessions=self._waiter_sessions.values(),
                 waiting_run_sessions={
-                    run_id: self._waiter_sessions.get(token)
-                    for token, _arrived, run_id in self._waiters
-                    if run_id
+                    entry[2]: self._waiter_sessions.get(entry[0])
+                    for entry in self._waiters
+                    if entry[2]
                 },
                 untagged_width=settings.untagged_width,
                 wait_bound_seconds=settings.wait_bound_seconds,
