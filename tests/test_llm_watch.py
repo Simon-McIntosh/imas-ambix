@@ -1235,8 +1235,14 @@ def test_the_work_queue_counts_local_requests_by_what_they_wait_for(tmp_path) ->
         {"phase": "working", "local": True},
         {"phase": "starting", "backend": "omp-local"},
         {"phase": "working", "local": False, "backend": "codex"},
-        {"phase": "queued", "local": True, "queued_at": "2026-11-15T10:00:00Z"},
-        {"phase": "queued", "local": True, "queued_at": "2026-11-15T11:30:00Z"},
+        {
+            "phase": "queued", "local": True, "queued_at": "2026-11-15T10:00:00Z",
+            "last_admission": {"verdict": "held-for-allowance"},
+        },
+        {
+            "phase": "queued", "local": True, "queued_at": "2026-11-15T11:30:00Z",
+            "last_admission": {"verdict": "held-by-gate"},
+        },
         {"phase": "queued", "local": True, "queue_hold": {"reason": "lead"}},
         {"phase": "queued", "local": False, "backend": "codex"},
         {"phase": "awaiting-upstream", "local": True},
@@ -1247,8 +1253,10 @@ def test_the_work_queue_counts_local_requests_by_what_they_wait_for(tmp_path) ->
         (tmp_path / f"r-{at}.json").write_text(json.dumps(pointer), encoding="utf-8")
     (tmp_path / "r-torn.json").write_text("{", encoding="utf-8")
     now = dt.datetime(2026, 11, 15, 12, 0, tzinfo=dt.UTC)
-    assert work_queue.read(tmp_path, now) == {
-        "workers": 2, "ready": 2, "waiting": 1, "paused": 2,
+    counts = work_queue.read(tmp_path, now)
+    assert counts == {
+        "workers": 2, "ready": 2, "held_by_admission": 0, "unread": 0,
+        "waiting": 1, "paused": 2, "admission_reason": None,
         "oldest_ready_seconds": 7200.0,
     }
     (tmp_path / "r-3.json").unlink()
