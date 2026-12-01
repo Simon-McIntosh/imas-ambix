@@ -71,6 +71,16 @@
       "note": "s31 now applies the priority only to requests that carry a session. Requests in the shared unattributed tenant ignore the header like unkeyed ones, with a done-when arm for it.",
       "reason": "",
       "when": "2026-12-01T11:14:42.444119+00:00"
+    },
+    {
+      "action": "acted",
+      "by": "",
+      "commit": "92b573d68e20cb4d506a19b83abb02439cfda38e",
+      "commit_basis": "edit",
+      "finding": "reasoning-2",
+      "note": "The s31 problem paragraph no longer attributes the measured waits to same-session ordering; it states only that the gate has no way to order a session's own requests and cites the measurement as the size of the waits.",
+      "reason": "",
+      "when": "2026-12-01T11:14:45.074956+00:00"
     }
   ],
   "responses": {
@@ -82,6 +92,15 @@
       "note": "s31 now applies the priority only to requests that carry a session. Requests in the shared unattributed tenant ignore the header like unkeyed ones, with a done-when arm for it.",
       "reason": "",
       "when": "2026-12-01T11:14:42.444119+00:00"
+    },
+    "reasoning-2": {
+      "action": "acted",
+      "by": "",
+      "commit": "92b573d68e20cb4d506a19b83abb02439cfda38e",
+      "commit_basis": "edit",
+      "note": "The s31 problem paragraph no longer attributes the measured waits to same-session ordering; it states only that the gate has no way to order a session's own requests and cites the measurement as the size of the waits.",
+      "reason": "",
+      "when": "2026-12-01T11:14:45.074956+00:00"
     },
     "wiring-1": {
       "action": "acted",
