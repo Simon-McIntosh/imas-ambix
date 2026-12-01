@@ -1,0 +1,53 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/agent/router.py:3444 (gate.admission_document() published into the lane document)",
+    "imas_ambix/agent/router.py:3477 (relay path publishes self._generation_gate.admission_document())",
+    "imas_ambix/agent/live_panel.py:726 (read_lane_block wraps lane_block over the lane document)",
+    "imas_ambix/agent/live_panel.py:970 (panel document renders lane_block into the lane block)"
+  ],
+  "completed_at": "2026-12-01T12:26:16.012Z",
+  "dispatched_at": "2026-12-01T12:10:38Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/router.py",
+      "line": 1966,
+      "severity": "non-blocking",
+      "text": "_next_admissible treats a request as untagged whenever it carries no run id, so a session-only request, which this change classifies and publishes as keyed (counted in keyed_waiting at router.py:1245 and excluded from unkeyed_in_flight at router.py:626), still consumes the untagged_width ceiling. The published tenant classification therefore disagrees with the selector the ceiling enforces; the tenant-choice sibling node llac-gate-bounds-unkeyed-traffic owns that selector, so this is recorded rather than modified."
+    }
+  ],
+  "item_verdicts": {
+    "diff": "Read commit by commit against 8083e99e: bd9d030b adds the unkeyed reservation, the split wait percentiles and the tenant counters, c88fe212 adds the waiter-session map, and e77aa884 moves unkeyed_in_flight from the gate's private interval walk into _AdmissionLedger.snapshot; 3 files, +305 -12, all inside the declared paths.",
+    "done_when": "The done-when names the section's two ledger arms in tests/test_agent_router_keyed_capacity.py and the four counters copied by the live panel, plus no added failure in the admission and worker-slot files and whole-tree ruff; tests/test_agent_router_keyed_capacity.py:30-125 asserts widths 6/9/10/12 and the 1 s/40 s keyed-wait split, lines 176-214 assert the four counters and the panel copy, review-head.log records 132 passed at e77aa884 against baseline.log 73 passed at 8083e99e (0 added), and review-lint.log is EXIT=0 at e77aa884.",
+    "goal": "The goal is the admission-ledger arm of the gate-sharing section: capacity and worker slots sized from the width keyed work can get, with the tenant counts published beside it; router.py:704-705 sizes keyed_width = effective_width - unkeyed_reserve from min(ceil(unkeyed mean), floor(width/(K+1)), untagged_width), and router.py:619-626/769 publish unkeyed_in_flight from the ledger owner.",
+    "manifest": "Read; it records status complete, commits bd9d030b/c88fe212/e77aa884, baseline_suite 0 failures and after_suite 0 failures from baseline.log and review-head.log, and now names capacity-negative-control.log (9 failed, EXIT=1) as the negative control, which is the mutation that bypasses the reservation.",
+    "write_paths": "The delivered diff 8083e99e..e77aa884 touches imas_ambix/agent/router.py, imas_ambix/agent/live_panel.py and tests/test_agent_router_keyed_capacity.py, all three inside the declared write paths; the declared evidence fragment and figure directory were not written, which the done_when does not require."
+  },
+  "justifications": {
+    "durability": "tests/test_agent_router_keyed_capacity.py fails if the reservation regresses: the capacity-negative-control.log mutation rewrites keyed_width = effective_width and records 9 failed, 6 passed with EXIT=1, and the gained commit's unkeyed_in_flight move is observed by test_admission_publishes_tenant_counts_and_live_panel_copies_them, which asserts 1 then 0.",
+    "evidence": "review-head.log and baseline.log are readable arms of 132 and 73 passed with EXIT=0 at their own revisions, review-lint.log is EXIT=0 at e77aa884, and review-lint.log/review-head.log both name e77aa884, so the gained commit is covered by its own fresh gate.",
+    "fit": "The gained commit keeps unkeyed_in_flight beside the sibling tenant fields in the ledger's fields dict (router.py:769) and reuses the same interval walk and predicate style as router.py:615-700; no plan, ticket or version label appears.",
+    "goal_fidelity": "router.py:704-705 sizes keyed_width from the three-way bound the section states and router.py:619-626/769 publishes unkeyed_in_flight from the owner that also produces the other tenant fields.",
+    "reuse": "The gained commit removes the duplicated in-flight walk from _GenerationGate (previously re-deriving the ledger's private interval test at router.py:1246) and extends _AdmissionLedger.snapshot, which already owns that bookkeeping.",
+    "scope_discipline": "Every path in 8083e99e..e77aa884 is one of the three declared source and test paths, and the gained commit changes only imas_ambix/agent/router.py with no plan, evidence or state file touched."
+  },
+  "outside_scope": "The session-only request's consumption of untagged_width at router.py:1966 belongs to the sibling selector node; recorded as a finding and left unmodified.",
+  "project": "imas-ambix",
+  "review_run_id": "r-20261201T121001971893-review-of-llac-keyed-capacity-and-tenant-counts-e77aa884b8c7",
+  "reviewed_base_sha": "8083e99e976f155e1ca8592439c17e1467a8892c",
+  "reviewed_head_sha": "e77aa884b8c76560bbe5c8a69215e9a7e01987ae",
+  "reviewed_run_id": "r-20261130T233343518482-llac-keyed-capacity-and-tenant-counts",
+  "scores": {
+    "durability": 18,
+    "evidence": 18,
+    "fit": 18,
+    "goal_fidelity": 19,
+    "reuse": 19,
+    "scope_discipline": 19
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-01T12:26:40.331362+00:00",
+  "total": 111
+}
