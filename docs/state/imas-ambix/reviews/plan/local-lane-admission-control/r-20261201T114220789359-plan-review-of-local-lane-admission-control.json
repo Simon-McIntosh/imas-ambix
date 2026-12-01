@@ -1,0 +1,94 @@
+{
+  "absent_items": [],
+  "completed_at": "2026-12-01T12:05:39.603Z",
+  "dispatched_at": "2026-12-01T11:42:53Z",
+  "findings": [
+    {
+      "anchor": "/home/ITER/mcintos/Code/imas-ambix/docs/plans/local-lane-admission-control.html:983",
+      "id": "done_when-1",
+      "reason": "a worker writing that arm's test would assert unkeyed traffic may fill all 12 slots with a keyed session working, which the rule and arms 2\u20133 forbid, so the arm either fails against the implementation or encodes the old bounded-by-width-only behaviour.",
+      "text": "the arm \"a file without the field leaves unkeyed traffic bounded by the width alone\" contradicts the same section's `Unkeyed share` definition, floor(width \u00f7 (K + 1)) and at least 1 (snapshot line 968), under which unkeyed is held below the width whenever a keyed session works; the \"Unkeyed ceiling\" definition at line 968 (\"`unkeyed` is then a tenant like any other\") carries the same pre-change model",
+      "type": "done_when",
+      "would_change": true
+    }
+  ],
+  "plan_commit": "92c6cb8c305021dc4028be259f4256ced35f1fb9",
+  "plan_fingerprint": "b61b6b0342ea2132fef01a969f6952f2ef7f1780bf3dd50492568fb5003fd586",
+  "plan_slug": "local-lane-admission-control",
+  "plan_version": 198,
+  "project": "imas-ambix",
+  "response_events": [
+    {
+      "action": "acted",
+      "by": "",
+      "commit": "9d8a0887c298dc84f1df33c73ed75f176b09821e",
+      "commit_basis": "edit",
+      "finding": "done_when-1",
+      "note": "The arm now says a gate file without untagged_width sets no ceiling, so only the unkeyed share bounds unkeyed traffic, and the ceiling definition says the same in place of calling unkeyed a tenant like any other.",
+      "reason": "",
+      "when": "2026-12-01T12:07:25.986083+00:00"
+    }
+  ],
+  "responses": {
+    "done_when-1": {
+      "action": "acted",
+      "by": "",
+      "commit": "9d8a0887c298dc84f1df33c73ed75f176b09821e",
+      "commit_basis": "edit",
+      "note": "The arm now says a gate file without untagged_width sets no ceiling, so only the unkeyed share bounds unkeyed traffic, and the ceiling definition says the same in place of calling unkeyed a tenant like any other.",
+      "reason": "",
+      "when": "2026-12-01T12:07:25.986083+00:00"
+    }
+  },
+  "review_path": "/home/ITER/mcintos/.config/reckon/crew/reviews/imas-ambix/plan-local-lane-admission-control.v198.json",
+  "review_run_id": "r-20261201T114220789359-plan-review-of-local-lane-admission-control",
+  "reviewed_blob_sha": "2f11823c83c05ef05983d4cf200d7eb1c6c5a0eb",
+  "rubric": "content",
+  "rubric_items": {
+    "anchors_resolve": "pass \u2014 every cited target resolves: `tests/test_agent_router_{gate,admission,worker_slots,absent_upstream,cut}.py`, `ops/lane-cycle/AGENTS.md`, and commit `e25a0b00` (`git cat-file -t` returns `commit`).",
+    "done_when": "a finding \u2014 the arm at snapshot line 983 (\"a file without the field leaves unkeyed traffic bounded by the width alone\") contradicts the unkeyed share the same section defines.",
+    "evidence_paths": "pass \u2014 the done-when names repository test files and the live panel, and no gate or evidence path in the section is a scratchpad or node-local temporary directory.",
+    "naming": "pass \u2014 the new field names (`untagged_width`, `unkeyed_in_flight`, `keyed_waiting`, `unkeyed_waiting`) describe what they hold; no plan label, ticket number or version tag reaches a symbol or comment.",
+    "reasoning": "pass \u2014 the stated root cause (one arrival-order queue admitting by connection count) matches the cited measurement (`admission.unkeyed_share` 0.98\u20130.99 held by one unkeyed caller), and the arms are fail-able, including the declared negative control at arm 12.",
+    "single_goal": "pass \u2014 `s30` carries one deliverable, the two-tenant gate rule; the keyed capacity figures were split into a second node per the earlier answer and the section text was not re-bundled.",
+    "wiring": "pass \u2014 `s30` declares no `depends-on`, and the relationships it leans on (\u00a722 for the working-session count, \u00a727 for reckon dividing sessions) are references in prose, not build edges; `s31`'s emptied `depends-on` matches its descoped declaration (snapshot line 31, 987)."
+  },
+  "section_digests": {
+    "_document": "d1bd77204e6c055e84020d051b5f9d7b882c7a49395b627ea010648030548c6c",
+    "s1": "1b1d1b4500b53c57897447c9a177dece179e88e753686121fc2b84b09e1c760c",
+    "s10": "e458403d24604404f8f0b0d532c7ab2ed558456be0e6eb0b0a8c9eb89cc84b7c",
+    "s11": "0e0c45e067609b58693c36afc6a9d2cbaf3fe5a14c434241dc15c77c058680e4",
+    "s12": "eb93b318f4f4d1cda5651527a949745199b1bf2b5ab0a0983d88259cd206fa36",
+    "s13": "f2fdec5caaa675f5cc049e44561c6c919f0686083509e568cfe1b7f76f348235",
+    "s14": "003d2055d94b7d42122b5ea822c0278e4d20d24fdaef92a0f28710625210a25e",
+    "s15": "4268180cd95ebb2d676fb7f65f75d8111042ab3937c9814dbd2d30214f10f8ea",
+    "s16": "a84afe91c80937fe01f5f5bacf7f4ec231c01ed155d54299f6fb0b0f009b8573",
+    "s17": "38d113a1441a6259b71f33dbfe2ef408a48e7972d188a9704df834066421da39",
+    "s18": "0a8c9f9402c222f13e020bf34faeb9c742726ccba504ab9541cefb04dbb3f2f7",
+    "s19": "ec9128e383534b85c1b86d3e36018d19f6cf34b5fca068a5d6ca21446eb65ce8",
+    "s2": "d9c810c33b810d6ff8b74cadde08242bd6060fbe49bf942a04eb1562e846a941",
+    "s20": "31ae010e68bd00cded83689b140d051c9319dae7e5aa5bc63279634bbed94ff0",
+    "s21": "c7c4d31f97836375364a72929628e0c326b7ae6a94d5fed37c9fa45c9a832909",
+    "s22": "152a8709b3717d309769a09b46355a4b29072424d968cedd493306ea7c0ad5cd",
+    "s23": "2ab2549ef0bf50eb6f108886db1d720a0860b4a9281902bbec968c1eeefd74d4",
+    "s24": "cab191e2f792e15924162d475c033e6c40469d9cf818a3ddf256ff8407419c0c",
+    "s25": "d581582900c354fdc11b8c2325b6b86449b56647e003557128eb54a5a5ba6cc0",
+    "s26": "dcb8c8554d76effe4a922df5640b94c7f3c1da7d772dde105870d201e4c7974a",
+    "s27": "a0c6c3c8f363e4194083ecb0e2f7db84030261a3aacb2c32696ca90cf001cef3",
+    "s29": "bbe3933f98a35c55f525459a9342bc476950b02f67e34f13c5ebe2009077d982",
+    "s3": "564dc8bf433bd514e5844908120075b7971e91522576425e376c55cc5364aa95",
+    "s30": "3ab7745022d2fe0dc6199dbf76367ddc993c74a966e11bdacb9cc122c76608e4",
+    "s31": "acb0690597b46d66806495643e0006db55913fc50470a849a93daedb348aead5",
+    "s32": "387f8aa986111095001b74ae26e424d3a1b5dc8a48b81dbb4003060a83dbbfeb",
+    "s4": "c39d3c5235419d0e7d55b9a2815cac98ee3df28cb9d93f392d232b3ed324f0ed",
+    "s5": "9470b9366625e7be8e7b66eac5505aecf8ecfbf7cbd24d62136af5e308784a00",
+    "s6": "0234e45f5118a54e635718d640af5ffe33e9bcc1cd6ad8990469320f2f9365df",
+    "s7": "2cd5b5f631eb986e90526fb5dcd8ab69ddb24d1715c8a384e465db5f7b607cab",
+    "s8": "76158fd44f36a4ab25033c54573c6f38645750c3d460b4994f3a3c1b6b012c9b",
+    "s9": "62fa9c6e7189e9a66ec92c0c3fe0506ed147f89b172415959b846ca83f8fe212"
+  },
+  "status": "ready",
+  "times_source": "run-record",
+  "timestamp": "2026-12-01T12:00:47.053905+00:00",
+  "total": null
+}
