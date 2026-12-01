@@ -42,17 +42,21 @@
       "note": "The lane document now has one writer: the standing lane-refresher generator the finding cites is no longer in imas_ambix/agent/slurm.py or cli.py at main, no refresher job is running, and the router's own lane loop is the single publisher.",
       "reason": "",
       "when": "2026-12-01T10:57:37.322936+00:00"
+    },
+    {
+      "action": "declined",
+      "by": "",
+      "finding": "duplicate_owner-1",
+      "reason": "Correction of an answer recorded in error on 2026-12-01: that note described the lane-document writers, which is a different review's finding. This finding stands unmet: LaneCapacity.budget_for in lane.py and the gate's _memory_width in router.py are still two implementations of the pool arithmetic at main. Section s21 is landed and the work now being built (gate sharing and request priority) does not touch that arithmetic, so it is not fixed here.",
+      "when": "2026-12-01T11:02:16.881793+00:00"
     }
   ],
   "responses": {
     "duplicate_owner-1": {
-      "action": "acted",
+      "action": "declined",
       "by": "",
-      "commit": "5d61d7c179045ee3802e48fb182e0667f82ebd36",
-      "commit_basis": "edit",
-      "note": "The lane document now has one writer: the standing lane-refresher generator the finding cites is no longer in imas_ambix/agent/slurm.py or cli.py at main, no refresher job is running, and the router's own lane loop is the single publisher.",
-      "reason": "",
-      "when": "2026-12-01T10:57:37.322936+00:00"
+      "reason": "Correction of an answer recorded in error on 2026-12-01: that note described the lane-document writers, which is a different review's finding. This finding stands unmet: LaneCapacity.budget_for in lane.py and the gate's _memory_width in router.py are still two implementations of the pool arithmetic at main. Section s21 is landed and the work now being built (gate sharing and request priority) does not touch that arithmetic, so it is not fixed here.",
+      "when": "2026-12-01T11:02:16.881793+00:00"
     }
   },
   "review_path": "/home/ITER/mcintos/Code/imas-ambix/docs/state/imas-ambix/reviews/plan/local-lane-admission-control/r-20261005T055510504987-plan-review-of-local-lane-admission-control.json",
