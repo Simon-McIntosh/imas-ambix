@@ -1,11 +1,4 @@
-"""Requests carrying no run id hold at most ``untagged_width`` of the gate.
-
-A caller outside every session's share is bounded only by this setting, so a
-client holding many connections open cannot take the whole width. A waiting
-untagged request past the bound keeps its place without holding back the
-attributed requests queued behind it, and its wait does not close the gate to
-attributed work.
-"""
+"""An unkeyed ceiling applies to contested slots, and idle slots are borrowed."""
 
 from __future__ import annotations
 
@@ -52,60 +45,33 @@ async def _release_all(gate, admissions) -> None:
         await gate.release(admission.busy)
 
 
-def test_untagged_requests_hold_no_more_than_their_width(tmp_path) -> None:
+def test_untagged_requests_borrow_idle_slots_beyond_the_ceiling(tmp_path) -> None:
     async def exercise() -> None:
         gate_file = tmp_path / "router-gate.json"
         _write_gate(gate_file, width=4, untagged_width=2)
         gate = router_mod._GenerationGate(gate_file)
-
-        untagged = await _admit_all(gate, [None, None, None])
-        await _settle(lambda: gate.in_flight == 2)
-        assert gate.in_flight == 2
-        assert gate.waiting == 1
-
-        # A run's request arriving after the waiting untagged one is admitted.
-        tagged = asyncio.create_task(gate.acquire(_never_disconnects, run_id="r-a"))
-        await _settle(lambda: gate.in_flight == 3)
-        assert gate.in_flight == 3
-        assert gate.waiting == 1
-        tagged_admission = await tagged
-        assert tagged_admission.outcome == "acquired"
-
-        admitted = [task.result() for task in untagged if task.done()]
-        assert len(admitted) == 2
-        waiting = next(task for task in untagged if not task.done())
-
-        # Releasing an untagged slot lets the waiting untagged request in.
-        await _release_all(gate, admitted[:1])
-        third = await asyncio.wait_for(waiting, timeout=2.0)
-        assert third.outcome == "acquired"
-
-        await _release_all(gate, [admitted[1], third, tagged_admission])
-        assert gate.in_flight == 0
+        untagged = await _admit_all(gate, [None, None, None, None])
+        await _settle(lambda: gate.in_flight == 4)
+        assert gate.in_flight == 4
+        assert gate.waiting == 0
+        await _release_all(gate, [task.result() for task in untagged])
+        assert gate._untagged_in_flight == 0
 
     asyncio.run(exercise())
 
 
-def test_a_released_tagged_slot_does_not_free_the_untagged_bound(tmp_path) -> None:
+def test_a_released_keyed_slot_does_not_change_unkeyed_occupancy(tmp_path) -> None:
     async def exercise() -> None:
         gate_file = tmp_path / "router-gate.json"
         _write_gate(gate_file, width=4, untagged_width=1)
         gate = router_mod._GenerationGate(gate_file)
-
-        tagged = await gate.acquire(_never_disconnects, run_id="r-a")
-        first, second = await _admit_all(gate, [None, None])
-        await _settle(lambda: gate.in_flight == 2)
-        held = first.result() if first.done() else second.result()
-        waiting = second if first.done() else first
-
-        await _release_all(gate, [tagged])
-        await asyncio.sleep(0.05)
-        assert not waiting.done()
-
-        await _release_all(gate, [held])
-        late = await asyncio.wait_for(waiting, timeout=2.0)
-        assert late.outcome == "acquired"
-        await _release_all(gate, [late])
+        keyed = await gate.acquire(_never_disconnects, run_id="run")
+        unkeyed = await _admit_all(gate, [None, None])
+        assert gate._untagged_in_flight == 2
+        await _release_all(gate, [keyed])
+        assert gate._untagged_in_flight == 2
+        await _release_all(gate, [task.result() for task in unkeyed])
+        assert gate._untagged_in_flight == 0
 
     asyncio.run(exercise())
 

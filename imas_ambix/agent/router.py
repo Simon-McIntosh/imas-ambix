@@ -255,11 +255,9 @@ GATE_CONTROLLER_WIDTH_FLOOR = 4
 # window long enough to hold a fleet's turn cadence.
 DEFAULT_WAIT_BOUND_SECONDS = 30.0
 WAIT_BOUND_WINDOW_SECONDS = 300.0
-# How many slots requests carrying no run id may hold at once. Such a caller is
-# outside every session's share, so nothing else bounds it: a client holding
-# many connections open would otherwise take the whole width and admit no
-# attributed work at all. Set in the gate file as ``untagged_width``; absent,
-# untagged requests are bounded by the width alone.
+# An optional ceiling on requests carrying neither a run id nor a session.
+# It limits their equal share only while keyed requests wait; either tenant
+# borrows every idle slot when the other has no eligible request waiting.
 DEFAULT_UNTAGGED_WIDTH: int | None = None
 # The gate re-opens only when the windowed wait has fallen to this fraction of
 # the bound. The window remembers a burst for five minutes, so a gate that
@@ -307,9 +305,8 @@ class _GateSettings:
     # own record, above which the gate offers no new runs. Read at publication
     # like the width, so moving the bound moves the gate without a restart.
     wait_bound_seconds: float = DEFAULT_WAIT_BOUND_SECONDS
-    # The most slots requests with no run id may hold at once. A waiting
-    # untagged request past this bound stays queued without blocking the
-    # attributed requests behind it.
+    # The unkeyed tenant's optional ceiling while keyed requests wait.
+    # Without contention, either tenant may use the whole width.
     untagged_width: int | None = DEFAULT_UNTAGGED_WIDTH
 
 
@@ -440,6 +437,18 @@ class _AdmissionLedger:
         self._intervals.append(interval)
         self._prune(now)
         return interval
+
+    def working_sessions(self, *, now: float) -> set[str]:
+        """The keyed sessions still in service or admitted within the horizon."""
+        return {
+            interval.session or UNATTRIBUTED_SESSION
+            for interval in self._intervals
+            if (interval.run_id or interval.session)
+            and (
+                interval.ended is None
+                or interval.started >= now - WORKING_HORIZON_SECONDS
+            )
+        }
 
     def release(
         self,
@@ -708,8 +717,8 @@ class _AdmissionLedger:
         # request's wait is the time it waited at the gate, and the window is
         # the last five minutes so a wait that has already eased does not keep
         # the gate shut. A closure caused by the wait is named in the one field
-        # that also names a pause. Only keyed tenants contribute to closure:
-        # an unkeyed request waits behind its own bound, so its wait says
+        # that also names a pause. A run id or session keys the request:
+        # an unkeyed request waits behind its own share, so its wait says
         # nothing about the attributed work the slots are offered to, and a
         # window holding no attributed request closes nothing.
         gate_wait_p90 = percentile_or_none(
@@ -1065,7 +1074,7 @@ def _site_gate_control_path() -> Path | None:
 
 
 class _GenerationGate:
-    """Admit post-catalog generation relays in FIFO order up to a live width."""
+    """Share a live generation width between keyed and unkeyed FIFO queues."""
 
     def __init__(
         self,
@@ -1094,11 +1103,12 @@ class _GenerationGate:
         self._last_logged_settings: _GateSettings | None = None
         self._next_config_refresh_at = 0.0
         self._condition = asyncio.Condition()
+        # Filtering by identity gives each tenant its own arrival-order queue.
         self._waiters: deque[tuple[object, float, str | None]] = deque()
         self._waiter_sessions: dict[object, str] = {}
+        self._unready_waiters: set[object] = set()
         self._in_flight = 0
-        # The admitted requests that carried no run id, bounded by the
-        # settings' ``untagged_width``.
+        # Only requests carrying neither identity count against this tenant.
         self._untagged_in_flight = 0
         # Set by the shutdown signal, which arrives on the process's main thread
         # and outside the event loop. The flag is therefore the state, and the
@@ -1432,9 +1442,9 @@ class _GenerationGate:
             raise ValueError("wait_bound_seconds must be a finite positive number")
         untagged_width = payload.get("untagged_width", self._defaults.untagged_width)
         if untagged_width is not None and (
-            type(untagged_width) is not int or untagged_width < 0
+            type(untagged_width) is not int or untagged_width < 1
         ):
-            raise ValueError("untagged_width must be a non-negative integer")
+            raise ValueError("untagged_width must be an integer from 1 to width")
         target = payload.get("occupancy_target", DEFAULT_AUTO_OCCUPANCY_TARGET)
         raw_width = payload.get("width", self._defaults.width)
         if raw_width == GATE_AUTO_WIDTH:
@@ -1469,9 +1479,14 @@ class _GenerationGate:
                 wait_bound_seconds=float(wait_bound_seconds),
                 untagged_width=untagged_width,
             )
-            return replace(settings, width=self._auto_width(settings))
+            width = self._auto_width(settings)
+            if untagged_width is not None and untagged_width > width:
+                raise ValueError("untagged_width must be an integer from 1 to width")
+            return replace(settings, width=width)
         if type(raw_width) is not int or raw_width < 0:
             raise ValueError('width must be a non-negative integer or "auto"')
+        if untagged_width is not None and untagged_width > raw_width:
+            raise ValueError("untagged_width must be an integer from 1 to width")
         return _GateSettings(
             raw_width,
             float(wait_seconds),
@@ -1950,23 +1965,35 @@ class _GenerationGate:
         return self._effective_width
 
     def _next_admissible(self, settings: _GateSettings) -> object | None:
-        """The token of the first waiter the gate may admit now, or None.
+        """Choose an eligible tenant head, sharing only when both can run.
 
-        Waiters are admitted in arrival order, except that a request carrying no
-        run id is passed over while untagged requests already hold
-        ``untagged_width`` slots. It keeps its place for when one is released,
-        and the attributed requests behind it are not held by it. Width and
-        pause are judged by the caller.
+        Each tenant keeps arrival order even when its head has no engine.
+        Such a head holds its own queue, while the other tenant can borrow
+        every free slot. Keyed sessions share one queue: their dispatcher owns
+        the allocation between sessions.
         """
-        untagged_full = (
-            settings.untagged_width is not None
-            and self._untagged_in_flight >= settings.untagged_width
-        )
+        heads: dict[bool, object] = {}
+        sessions = self._admissions.working_sessions(now=time.monotonic())
         for token, _arrived, run_id in self._waiters:
-            if not run_id and untagged_full:
-                continue
-            return token
-        return None
+            session = self._waiter_sessions.get(token)
+            keyed = bool(run_id or session)
+            heads.setdefault(keyed, token)
+            if keyed:
+                sessions.add(session or UNATTRIBUTED_SESSION)
+        keyed_head = heads.get(True)
+        unkeyed_head = heads.get(False)
+        if keyed_head in self._unready_waiters:
+            keyed_head = None
+        if unkeyed_head in self._unready_waiters:
+            unkeyed_head = None
+        if keyed_head is None:
+            return unkeyed_head
+        if unkeyed_head is None:
+            return keyed_head
+        share = max(1, settings.width // (max(1, len(sessions)) + 1))
+        if settings.untagged_width is not None:
+            share = min(share, settings.untagged_width)
+        return unkeyed_head if self._untagged_in_flight < share else keyed_head
 
     def _remove_waiter(self, token: object) -> None:
         """Drop one waiter, wherever it stands in the queue."""
@@ -1975,10 +2002,10 @@ class _GenerationGate:
                 del self._waiters[index]
                 return
 
-    def _take_slot(self, run_id: str | None) -> None:
-        """Count one admission against the width and, untagged, its own bound."""
+    def _take_slot(self, run_id: str | None, session: str | None) -> None:
+        """Count occupancy globally and for requests carrying neither identity."""
         self._in_flight += 1
-        if not run_id:
+        if not (run_id or session):
             self._untagged_in_flight += 1
 
     async def acquire(
@@ -1990,17 +2017,16 @@ class _GenerationGate:
         ready: Callable[[], Awaitable[bool]] | None = None,
         max_wait_seconds: float | None = None,
     ) -> _Admission:
-        """Wait in FIFO order, or report timeout/departure without a relay.
+        """Wait in tenant arrival order, or report timeout/departure.
 
-        A paused gate admits nobody: the width is ignored while the pause holds,
-        so an in-flight relay is left to finish and every later caller stays in
-        the FIFO. Clearing the pause releases them in arrival order through the
-        same head-of-queue test, so a pause needs no separate queue.
+        A paused gate admits nobody: an in-flight relay finishes and every
+        later caller stays in its tenant queue. Clearing the pause admits the
+        tenant heads under the same sharing rule.
 
         ``ready`` lets a caller reach the head of the queue without being
         admitted: the predicate is re-evaluated on every admission attempt and
         only a truthy answer starts the relay. It is how a request whose model
-        is known but whose engine is absent holds its FIFO position, re-resolving
+        is known but whose engine is absent holds its tenant position, re-resolving
         the owner each time it would otherwise start, so the caller already
         waiting is the one that reaches an engine when one appears. It is awaited
         outside the lock, because resolving an owner talks to the engines and
@@ -2058,12 +2084,17 @@ class _GenerationGate:
                         )
                     at_head = bool(
                         not settings.paused
-                        and self._in_flight < settings.width
-                        and self._next_admissible(settings) is token
+                        and (
+                            (
+                                self._in_flight < settings.width
+                                and self._next_admissible(settings) is token
+                            )
+                            or token in self._unready_waiters
+                        )
                     )
                     if at_head and ready is None:
                         self._remove_waiter(token)
-                        self._take_slot(run_id)
+                        self._take_slot(run_id, session)
                         self._condition.notify_all()
                         carry_disconnect = True
                         return _Admission(
@@ -2093,6 +2124,8 @@ class _GenerationGate:
                     # nothing, and a resolution talks to the engines.
                     if await ready():
                         async with self._condition:
+                            self._unready_waiters.discard(token)
+                            self._condition.notify_all()
                             if self._shutdown_requested:
                                 return self._shutdown_admission(
                                     time.monotonic() - arrived_at
@@ -2104,7 +2137,7 @@ class _GenerationGate:
                                 and self._next_admissible(current) is token
                             ):
                                 self._remove_waiter(token)
-                                self._take_slot(run_id)
+                                self._take_slot(run_id, session)
                                 self._condition.notify_all()
                                 carry_disconnect = True
                                 return _Admission(
@@ -2119,6 +2152,9 @@ class _GenerationGate:
                                     ),
                                 )
                     else:
+                        async with self._condition:
+                            self._unready_waiters.add(token)
+                            self._condition.notify_all()
                         # An owner appearing is an external event nothing here
                         # signals, so a wakeup has to be produced rather than
                         # waited on.
@@ -2132,6 +2168,7 @@ class _GenerationGate:
                         )
         finally:
             async with self._condition:
+                self._unready_waiters.discard(token)
                 self._waiter_sessions.pop(token, None)
                 with suppress(ValueError, StopIteration):
                     self._waiters.remove(
@@ -2148,7 +2185,7 @@ class _GenerationGate:
         *,
         completion_tokens: int | None = None,
     ) -> None:
-        """Return one acquired slot and wake the FIFO head.
+        """Return one acquired slot and wake the tenant heads.
 
         ``busy`` is the occupancy the matching admission opened, if any, so the
         released request's time is attributed to its run rather than to the
@@ -2167,9 +2204,13 @@ class _GenerationGate:
             if self._in_flight <= 0:
                 raise RuntimeError("generation gate released without an acquired slot")
             self._in_flight -= 1
-            # The occupancy names the run the slot was admitted for; a slot
-            # admitted with none returns to the untagged bound as well.
-            if busy is not None and not busy.run_id and self._untagged_in_flight > 0:
+            # A session alone is keyed too, so its release cannot return an
+            # unkeyed slot.
+            if (
+                busy is not None
+                and not (busy.run_id or busy.session)
+                and self._untagged_in_flight > 0
+            ):
                 self._untagged_in_flight -= 1
             self._condition.notify_all()
 
