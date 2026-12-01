@@ -72,9 +72,18 @@ GATE_FIELDS = (
     "reason",
 )
 
-#: The admission fields the lane block copies. These four are the queue's
+#: The admission fields the lane block copies. These are the queue's
 #: demand signal; the verdict and the oldest wait are published nowhere else.
 ADMISSION_FIELDS = ("headroom", "verdict", "waiting", "oldest_wait_seconds")
+
+#: Tenant demand is copied only when published, so a lane running without
+#: tenant counters does not appear to have measured an empty queue.
+TENANT_ADMISSION_FIELDS = (
+    "untagged_width",
+    "unkeyed_in_flight",
+    "keyed_waiting",
+    "unkeyed_waiting",
+)
 
 #: The worker-slot fields the lane block copies when the lane publishes them.
 #: A lane that has not published them leaves them absent, which is a different
@@ -100,6 +109,7 @@ WORKER_SLOT_FIELDS = (
     "worker_slots",
     "worker_slots_basis",
     "unkeyed_share",
+    "unkeyed_gate_wait_p90_seconds",
 )
 
 #: The per-session share fields the lane block copies when the lane publishes
@@ -675,6 +685,9 @@ def lane_block(
     admission = document.get("admission")
     if isinstance(admission, dict):
         block["admission"] = {key: admission.get(key) for key in ADMISSION_FIELDS}
+        block["admission"].update(
+            {key: admission[key] for key in TENANT_ADMISSION_FIELDS if key in admission}
+        )
         # The utilisation block is one gate's own record of its own intervals,
         # so it is copied whole, and only when the lane published one: a lane
         # that published no window has none to show, which is a different fact
