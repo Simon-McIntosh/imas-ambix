@@ -827,8 +827,14 @@ def test_shutdown_cancels_and_republishes_removing_the_release(tmp_path, monkeyp
         "beta",
     }
 
+    stopped = []
+
     def fake_subprocess(command, *args, **kwargs):
+        if command[0] == "squeue":
+            stdout = "" if stopped else "41|RUNNING\n"
+            return subprocess.CompletedProcess(command, 0, stdout, "")
         if command[0] == "scancel":
+            stopped.extend(arg for arg in command[1:] if not arg.startswith("--"))
             return subprocess.CompletedProcess(command, 0, "", "")
         raise AssertionError(f"unexpected subprocess call: {command}")
 
@@ -837,7 +843,7 @@ def test_shutdown_cancels_and_republishes_removing_the_release(tmp_path, monkeyp
     result = CliRunner().invoke(main, ["agent", "shutdown", "alpha", "--yes"])
 
     assert result.exit_code == 0
-    assert "Cancelled 1 job(s)" in result.output
+    assert "Stopped 1 job(s)" in result.output
     endpoints = read_endpoint_document(target)
     assert [endpoint.model_id for endpoint in endpoints] == ["beta"]
     remaining = registry_mod.read_registrations(

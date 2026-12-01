@@ -1098,16 +1098,134 @@ def logs(selector: str | None, follow: bool, lines: int) -> None:
     _print_job_log(job, path, lines=lines, follow=follow)
 
 
+# How long a signalled serve is given to leave the queue on its own. Slurm's
+# UnkillableStepTimeout is 60 s, and a serve that has to be killed outright can
+# outlast it, which drains the node. The wait is bounded well past the engine's
+# own teardown so a clean stop never needs the plain cancel.
+STOP_SIGNAL_WAIT_SECONDS = 60.0
+
+
+def _queued_job_states(job_ids: Sequence[str]) -> dict[str, str]:
+    """Map each of ``job_ids`` still in the queue to its scheduler state.
+
+    Queried over the user's whole queue rather than ``squeue -j <id>``: a
+    finished id can make ``-j`` exit non-zero; a completed job is simply absent
+    from the listing, so a missing id means it has left the queue. A query
+    failure raises instead of reading as a disappearance.
+    """
+    user = os.environ.get("USER") or getpass.getuser()
+    result = subprocess.run(
+        ["squeue", "-h", "-u", user, "-o", "%i|%T"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise click.ClickException(result.stderr.strip() or "Failed to query squeue")
+    wanted = set(job_ids)
+    states: dict[str, str] = {}
+    for line in result.stdout.splitlines():
+        job_id, _, state = line.partition("|")
+        job_id = job_id.strip()
+        if job_id in wanted:
+            states[job_id] = state.strip()
+    return states
+
+
+def _scancel(argv: list[str]) -> None:
+    result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise click.ClickException(result.stderr.strip() or "scancel failed")
+
+
+def _stop_serve_jobs(
+    job_ids: Sequence[str],
+    *,
+    force: bool = False,
+    wait_seconds: float | None = None,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+    states: Callable[[Sequence[str]], dict[str, str]] = _queued_job_states,
+) -> list[str]:
+    """Stop serve jobs by signalling the engine, then waiting for the queue to clear.
+
+    A plain ``scancel`` kills the batch step, and an engine tearing down device
+    memory can outlast ``UnkillableStepTimeout``; the node then drains, and on a
+    single-node partition the partition has no engine until an administrator
+    resumes it. ``--signal=TERM`` reaches the serve script's own TERM trap,
+    which closes the engine inside the job, so the job leaves the queue on its
+    own. The wait is bounded and reported. The plain cancel is available only
+    through ``force``, because it is the form that can drain the node.
+
+    A job that is not RUNNING has no engine to signal and no device memory to
+    tear down, so cancelling it outright cannot drain the node; signalling it
+    would leave it queued until it started. Those ids are plain cancelled, and
+    only the running ones are signalled and waited for.
+
+    Returns the ids still queued when the bounded wait expired, so a caller
+    can refuse to claim a stop that did not happen.
+    """
+    ids = list(dict.fromkeys(job_ids))
+    if not ids:
+        return []
+    wait = STOP_SIGNAL_WAIT_SECONDS if wait_seconds is None else wait_seconds
+    if force:
+        _scancel(["scancel", *ids])
+        return []
+    present = states(ids)
+    running = [job for job in ids if present.get(job) == "RUNNING"]
+    not_running = [job for job in ids if job in present and present[job] != "RUNNING"]
+    if not_running:
+        _scancel(["scancel", *not_running])
+    if not running:
+        return []
+    _scancel(["scancel", "--signal=TERM", *running])
+    console.print(
+        f"Signalled TERM to {len(running)} job(s); waiting up to "
+        f"{wait:.0f}s for them to leave the queue.",
+        markup=False,
+    )
+    deadline = clock() + wait
+    while True:
+        still_present = states(running)
+        remaining = [job for job in running if job in still_present]
+        if not remaining:
+            console.print(
+                f"All {len(running)} job(s) left the queue.", markup=False
+            )
+            return []
+        left = deadline - clock()
+        if left <= 0:
+            console.print(
+                f"{len(remaining)} job(s) still queued after "
+                f"{wait:.0f}s: {', '.join(sorted(remaining))}. "
+                "Use --force to cancel outright; that can drain the node.",
+                markup=False,
+            )
+            return sorted(remaining)
+        sleep(min(2.0, left))
+
+
 @agent.command()
 @click.argument("slug", required=False, default=None)
 @click.option("--all", "cancel_all", is_flag=True, help="Cancel ALL ambix jobs.")
 @click.option("--yes", "-y", is_flag=True, help="Skip confirmation prompt.")
-def shutdown(slug: str | None, cancel_all: bool, yes: bool) -> None:
+@click.option(
+    "--force",
+    is_flag=True,
+    help="Cancel outright without signalling the engine first. This is the "
+    "form that can outlast UnkillableStepTimeout and drain the node, so it is "
+    "opt-in.",
+)
+def shutdown(slug: str | None, cancel_all: bool, yes: bool, force: bool) -> None:
     """Cancel active Ambix agent SLURM jobs.
 
     Without arguments, cancels serve jobs for the default profile.
     With SLUG, cancels serve jobs for that profile.
     With --all, cancels all ambix jobs (serve, download, setup).
+
+    Each serve is stopped by signalling TERM to its engine inside the job and
+    waiting for the job to leave the queue, so the stop cannot drain the node.
     """
     from imas_ambix.agent.profile import SiteConfig
 
@@ -1171,17 +1289,17 @@ def shutdown(slug: str | None, cancel_all: bool, yes: bool) -> None:
         console.print("Aborted.")
         return
 
-    # Cancel jobs
+    # Stop jobs by signalling the engine inside the job and waiting for it to
+    # leave the queue; a plain cancel is opt-in because it can drain the node.
     job_ids = [jid for jid, _ in targets]
-    cancel_result = subprocess.run(
-        ["scancel"] + job_ids,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if cancel_result.returncode != 0:
-        raise click.ClickException(cancel_result.stderr.strip() or "scancel failed")
-    console.print(f"[green]Cancelled {len(job_ids)} job(s).[/]")
+    still_queued = _stop_serve_jobs(job_ids, force=force)
+    if still_queued:
+        raise click.ClickException(
+            f"not stopped: {', '.join(still_queued)} still queued after "
+            f"{STOP_SIGNAL_WAIT_SECONDS:.0f}s; re-run with --force to cancel "
+            "outright (this can drain the node)"
+        )
+    console.print(f"[green]Stopped {len(job_ids)} job(s).[/]")
     _remove_cancelled_registrations(site, job_ids)
     _republish_endpoint_document(site, released_jobs=job_ids)
 
@@ -2427,6 +2545,13 @@ def _serving_validator(
     required=True,
     help="Why the serving lane is being paused.",
 )
+@click.option(
+    "--force",
+    is_flag=True,
+    help="Cancel the running serve outright instead of signalling its engine "
+    "and waiting for the job to leave the queue. This is the form that can "
+    "outlast UnkillableStepTimeout and drain the node, so it is opt-in.",
+)
 @click.argument("slug", required=False, default=None)
 @click.option(
     "--dry-run",
@@ -2511,6 +2636,7 @@ def restart(
     time_limit: str | None,
     reason: str,
     mode: str = "auto",
+    force: bool = False,
 ) -> None:
     """Replace a serving engine by validated overlap or a bounded router pause."""
     from imas_ambix.agent.slurm import generate_serve_script
@@ -2647,6 +2773,7 @@ def restart(
         mode=selected_mode,
         router_origin=router_origin,
         fallback_script=pause_script if mode == "auto" else None,
+        force=force,
     )
 
 
@@ -2761,6 +2888,7 @@ def _execute_restart_cycle(
     mode: str = "pause",
     router_origin: str | None = None,
     fallback_script: str | None = None,
+    force: bool = False,
 ) -> None:
     """Bind scheduler, gate, lane and completion interfaces for one reload."""
     import json
@@ -2796,12 +2924,11 @@ def _execute_restart_cycle(
             return _profile_jobs(site, profile.slug)
 
         def do_cancel(job_id: str) -> None:
-            result = subprocess.run(
-                ["scancel", job_id], capture_output=True, text=True, check=False
-            )
-            if result.returncode:
+            still_queued = _stop_serve_jobs([job_id], force=force)
+            if still_queued:
                 raise RuntimeError(
-                    result.stderr.strip() or f"scancel failed for {job_id}"
+                    f"job {job_id} is still queued after "
+                    f"{STOP_SIGNAL_WAIT_SECONDS:.0f}s"
                 )
 
         def do_submit(batch: str) -> str:
