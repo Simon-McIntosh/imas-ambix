@@ -23,7 +23,7 @@
   <title>Local Lane Admission Control | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="204">
+<meta name="plan-version" content="205">
 <meta name="plan-modified" content="2026-12-01">
 <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s14&quot;:&quot;implementable&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;implementable&quot;,&quot;s18&quot;:&quot;implementable&quot;,&quot;s19&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;implementable&quot;,&quot;s22&quot;:&quot;implementable&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;implementable&quot;,&quot;s26&quot;:&quot;implementable&quot;,&quot;s27&quot;:&quot;implementable&quot;,&quot;s29&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s30&quot;:&quot;done&quot;,&quot;s31&quot;:&quot;descoped&quot;,&quot;s32&quot;:&quot;deferred&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;}">
 <meta name="plan-artifacts" content="docs/evidence/archive/local-lane-admission-control-landed.html">
@@ -1392,6 +1392,9 @@
 <div class="r-comment" data-section="s24" data-id="c-20261005T1440-s24-router-cycle" data-who="reckon-build" data-when="2026-10-05T14:40:00Z">
     <div class="r-comment-body">Deployed by a router cycle, run as an inline coordinator exception under ops/lane-cycle. Pause start 14:31:54Z, pause end 14:33:04Z (70 s). The engine drained to a measured zero by 14:32:14Z. Peak held at the gate: 2. Old router job 1280997 was cancelled at 14:32:21Z; new router job 1281014 was RUNNING at 14:32:52Z and read paused=True. Final failures: none observed. The new router log has no 529 or error lines, and a 153-token /v1/messages completion through it succeeded. The 2 requests held at the swap received dropped connections, and their retries were not traced. While paused, fresh and unsized, the new router published headroom 0, availability 0.0 and worker_slots 0 with basis assumed: numbers rather than nulls. After resume it published headroom 14 (engine 29, gate 14), availability 87.5 and worker_slots 14, basis assumed at 2 live runs. The dispatching coordinator, session a663ef24, held its dispatches across the pause. The user-global AGENTS.md (dotfiles 9ad0559) now describes the assumed basis and the numeric headroom through do-not-size.</div>
 </div>
+<div class="r-comment" data-section="s29" data-id="c-run-r-20261201T120643181894-review-of-llac-ready-means-admissible-5fb8542a60cf" data-who="reckon-build" data-when="2026-12-01T12:24:52.361Z">
+    <div class="r-comment-body"><p>independent review of r-20261122T200421513259-llac-ready-means-admissible at head 5fb8542a against base 1722ee57 scores goal_fidelity 19, evidence 19, scope_discipline 15, durability 19, fit 18, reuse 18, records zero added failures against the base arm, and carries one non-blocking finding that the queue-band panel work landed in llm_watch.py outside the plan's declared live_panel.py.</p></div>
+</div>
 <div class="r-comment" data-section="s3" data-id="c-20260923-knee-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
     <div class="r-comment-body">knee-remeasure landed (merge 7bd803e4): per-step engine decode throughput is flat or rising to the cap of 36 on both jobs (five-day job 1273253: 436.7 tok/s at 36, 379.1 at 29-31; live 1276246: 426.7 at 35); planted-peak control recovers widths 12 and 25. The ~22 knee is not a decode property; the binding variable is KV occupancy. Evidence: /imas-ambix/evidence/archive/local-lane-admission-control-landed#s3</div>
 </div>
@@ -1415,6 +1418,9 @@
 </div>
 <div class="r-comment" data-section="s30" data-id="c-close-s30" data-who="reckon-build" data-when="2026-12-01T12:27:16.451675+00:00">
     <div class="r-comment-body"><p>Landed r-20261130T233343518482-llac-keyed-capacity-and-tenant-counts on the measured suite pair; <a href="/imas-ambix/evidence/archive/local-lane-admission-control-landed.html#llac-keyed-capacity-and-tenant-counts">evidence</a></p></div>
+</div>
+<div class="r-comment" data-section="s30" data-id="c-run-r-20261201T122236265112-review-of-llac-gate-bounds-unkeyed-traffic-09a8ed4a612b" data-who="reckon-build" data-when="2026-12-01T12:43:05.416Z">
+    <div class="r-comment-body"><p>Reviewed r-20261201T114310027910-llac-gate-bounds-unkeyed-traffic at head 09a8ed4a: the two-tenant gate chooser matches §30 and its done-when arms are recorded, with the arrival-order control red and no added failure; two non-blocking findings recorded (queued sessions inflate K at router.py:1919, and an auto-width ceiling can invalidate the whole gate file at router.py:1421)</p></div>
 </div>
 <div class="r-comment" data-section="s4" data-id="c-20260923-scheduler-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
     <div class="r-comment-body">engine-scheduler-levers answered 7 of 7 against SGLang da64c5cbb in the serve container: waiting requests hold no KV and no prefix-cache lock; lpm and dfs-weight reorder the waiting queue by cached prefix (lpm falls back to fcfs above 128 waiting); priority cannot reach the engine through /v1/messages; max_queued_requests and SGLANG_REQ_WAITING_TIMEOUT both refuse with 503, surfacing as an SSE error event on streams; the Anthropic path sends 200 headers before admission; max_running_requests changes only at relaunch. Report: ~/.config/reckon/crew/reports/imas-ambix/llac-20260923/engine-scheduler-levers.md</div>
@@ -1505,9 +1511,6 @@
 </div>
 <div class="r-comment" data-section="s9" data-id="c-20260923-bypass-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
     <div class="r-comment-body">engine-bypass-trace landed: engine binds 0.0.0.0:18810; the deployed clive launcher is legacy mode with the router origin compiled in and never dials the engine; document-mode clive falls back to the engine port when routing_origins is empty or unreachable (measured with doctored fixtures against a live control); the agent lane reader dials endpoints[0] directly, so a loopback bind needs that reader on the GPU node; the single writer is registry.write_endpoint_document.</div>
-</div>
-<div class="r-comment" data-section="s29" data-id="c-run-r-20261201T120643181894-review-of-llac-ready-means-admissible-5fb8542a60cf" data-who="reckon-build" data-when="2026-12-01T12:24:52.361Z">
-    <div class="r-comment-body"><p>independent review of r-20261122T200421513259-llac-ready-means-admissible at head 5fb8542a against base 1722ee57 scores goal_fidelity 19, evidence 19, scope_discipline 15, durability 19, fit 18, reuse 18, records zero added failures against the base arm, and carries one non-blocking finding that the queue-band panel work landed in llm_watch.py outside the plan's declared live_panel.py.</p></div>
 </div>
 </section>
 </main>
