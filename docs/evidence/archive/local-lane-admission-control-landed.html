@@ -1977,6 +1977,11 @@
     <p><code>lane.engine_headroom</code> returns the engine's figure, published or withheld. <code>lane.lane_headroom</code> bounds it by the gate's <code>admission.headroom</code>, and with no numeric engine figure the gate's figure stands alone. One qualifier: that fallback applies only to a document that carries a headroom, a withheld block or a sizing verdict, so an unreadable lane still yields nothing. The router publishes the result as the top-level <code>headroom</code>, records the engine figure it used as <code>engine_headroom</code>, and leaves <code>withheld</code> and <code>sizing_verdict</code> unchanged. <code>availability_percent</code> follows from it.</p><p>When the measured requests-per-run ratio cannot be formed, <code>_AdmissionLedger</code> now assumes one request per run. Slots are then the effective width minus live runs, or 0 under a congested, full or paused verdict, and the per-session figures come from the same capacity. <code>worker_slots_basis</code> reads <code>assumed</code> or <code>measured</code>, and <code>live_panel</code> copies it.</p><p>Run <code>r-20261005T140651565133</code>, worker commit <code>47ff0541</code>, merged <code>c5f1a9c4</code>. 187 tests pass across the lane, router and live-panel files, and the serving parse guard passes. The negative control, restoring the withholding, fails the three withheld cases. The independent review scored 113/120 with no added failures (base 177, head 187).</p>
   </section>
 
+  <section id="llac-keyed-capacity-and-tenant-counts" data-evidence-origin="append">
+    <h2>s30 landed</h2>
+    <p>Run <code>r-20261130T233343518482-llac-keyed-capacity-and-tenant-counts</code> landed after the landing pass measured its suite at base and head.</p>
+  </section>
+
 </main>
 </body>
 </html>
