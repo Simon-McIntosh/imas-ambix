@@ -1,0 +1,64 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/agent/router.py:3509 (RouterApp publishes gate.admission_document() into the lane document)",
+    "imas_ambix/agent/router.py:3542 (relay publish path publishes self._generation_gate.admission_document())",
+    "imas_ambix/agent/live_panel.py:983 (panel document renders lane_block over the lane document)"
+  ],
+  "completed_at": "2026-12-01T11:54:09.465Z",
+  "dispatched_at": "2026-12-01T11:34:40Z",
+  "findings": [
+    {
+      "file": "r-20261130T233343518482-llac-keyed-capacity-and-tenant-counts/manifest.md",
+      "line": 18,
+      "severity": "blocking",
+      "text": "negative_control_log names arrival-order-control.log, which shows 15 passed and EXIT=0. The declared string ('with the tenant choice replaced by plain arrival order, the first test fails') is not falsifiable here: mutation_runner.py 'arrival-order' swaps _GenerationGate._next_admissible for arrival order (router.py:1952), but no test in tests/test_agent_router_keyed_capacity.py observes tenant choice at the gate, so the green log records that the control could not fail rather than that the guard was exercised. The manifest's own checkpoint line 10 ('coordinator must reassign or amend that control before this node can claim completion') and blockers line 26 say so, contradicting status: complete on line 5. The change's real negative control is capacity-negative-control.log (9 failed, EXIT=1), where mutation_runner.py 'capacity' rewrites keyed_width = effective_width; the record should name that log, and the declared string belongs to the sibling tenant-choice node."
+    },
+    {
+      "file": "imas_ambix/agent/router.py",
+      "line": 1963,
+      "severity": "non-blocking",
+      "text": "_next_admissible treats a request as untagged whenever it carries no run id, so a session-only request \u2014 which this change classifies and publishes as a keyed tenant, counted in keyed_waiting and excluded from unkeyed_in_flight (router.py:1239-1250) \u2014 still consumes the untagged_width ceiling. The published counters therefore say that request is not unkeyed while the ceiling counts it as untagged, and the capacity reservation derived from untagged_width describes a set the ceiling does not enforce. The tenant-choice node replaces this selector; recorded here because this change is the first to publish the tenant classification that disagrees with it."
+    },
+    {
+      "file": "imas_ambix/agent/router.py",
+      "line": 1246,
+      "severity": "non-blocking",
+      "text": "admission_document derives unkeyed_in_flight by walking self._admissions._intervals, reading the ledger's private list and re-deriving its in-flight test from the gate, while _AdmissionLedger owns that bookkeeping and already returns the tenant fields in the same snapshot. A change to interval retention in the ledger would silently change what the published counter means with nothing reddening; the count belongs beside the other fields in _AdmissionLedger.snapshot."
+    }
+  ],
+  "item_verdicts": {
+    "diff": "Read both commits against 8083e99e; bd9d030b adds the unkeyed reservation, the split wait percentiles and the tenant counters, and c88fe212 adds the waiter-session map, reads waiter identity through stable positions, and rewords the thin-history docstring; 3 files, +305 -12, all inside the declared paths.",
+    "done_when": "The done_when names the section's two ledger arms in tests/test_agent_router_keyed_capacity.py and the four published counters copied by the live panel, plus no added failure in the admission and worker-slot files and whole-tree ruff; tests/test_agent_router_keyed_capacity.py:30-125 asserts widths 6/9/10/12 and the 1 s/40 s keyed-wait split, tests/test_agent_router_keyed_capacity.py:176-214 asserts the four counters and the panel copy, final-head.log records 132 passed against baseline.log 73 passed (0 added), and lint.log is EXIT=0.",
+    "goal": "The node's goal is the admission-ledger arm of the gate-sharing section: wait closure from keyed waits, capacity and worker slots sized from the width keyed work can get, and four tenant counters published through the live panel; router.py:701-703 and 742-745 size keyed_width as min(round-up unkeyed mean, floor(width/(K+1)), untagged_width), router.py:712-728 splits keyed and unkeyed wait percentiles, and router.py:1239-1268 publishes untagged_width, unkeyed_in_flight, keyed_waiting and unkeyed_waiting.",
+    "manifest": "Read; it records status complete, both commits, baseline_suite 0 failures and after_suite 0 failures from baseline.log and final-head.log, and a supplementary capacity mutation with 9 failures; line 18 nonetheless names arrival-order-control.log, whose tail reads 15 passed and EXIT=0, as the negative control, while lines 10 and 26 say the declared control does not fail and the node cannot claim completion.",
+    "write_paths": "The delivered diff touches imas_ambix/agent/router.py, imas_ambix/agent/live_panel.py and tests/test_agent_router_keyed_capacity.py, all three inside the declared write paths; the declared docs/evidence fragment and figure directory were not written, which the done_when does not require."
+  },
+  "justifications": {
+    "durability": "tests/test_agent_router_keyed_capacity.py fails if the reservation regresses: mutation_runner.py 'capacity' rewrites keyed_width = effective_width and capacity-negative-control.log records 9 failed, 6 passed with EXIT=1, and the pre-change reproduction.log records test_capacity_reserves_the_unkeyed_tenants_equal_share failing with EXIT=1.",
+    "evidence": "final-head.log and baseline.log are readable arms of 132 and 73 passed with EXIT=0 and lint.log is EXIT=0, but the declared negative control records 15 passed and EXIT=0 in arrival-order-control.log, so the recorded control does not falsify the behaviour it names.",
+    "fit": "The added code follows the ledger's existing shape at router.py:615-700 (same interval walk, same percentile_or_none helper) and names its 0.9 constant at the call site, matching the surrounding gate_wait_p90 block; no plan, ticket or version label appears in the added lines.",
+    "goal_fidelity": "router.py:742-745 sizes capacity and worker slots from keyed_width = effective_width - unkeyed_reserve with the three-way bound the section states, and router.py:1245-1268 publishes all four counters from the gate.",
+    "reuse": "The change extends _AdmissionLedger.snapshot rather than adding a parallel mechanism, reuses percentile_or_none for both percentiles, and extends the live panel's existing ADMISSION_FIELDS/WORKER_SLOT_FIELDS lists; the one duplication is the gate-side in-flight walk at router.py:1246, which the ledger already owns.",
+    "scope_discipline": "Every path in 8083e99e..c88fe212 is one of the three declared source and test paths, and no plan, evidence or state file is touched."
+  },
+  "outside_scope": "The untagged ceiling at router.py:1963 caps every request without a run id, including a session-only request that this change counts and publishes as keyed; the tenant-choice node owns that selector, so it is recorded as a finding and left unmodified.",
+  "project": "imas-ambix",
+  "review_run_id": "r-20261201T113303823055-review-of-llac-keyed-capacity-and-tenant-counts-c88fe2123285",
+  "reviewed_base_sha": "8083e99e976f155e1ca8592439c17e1467a8892c",
+  "reviewed_head_sha": "c88fe212328558821d023882cf1c0b0f6688e740",
+  "reviewed_run_id": "r-20261130T233343518482-llac-keyed-capacity-and-tenant-counts",
+  "scores": {
+    "durability": 17,
+    "evidence": 15,
+    "fit": 17,
+    "goal_fidelity": 19,
+    "reuse": 17,
+    "scope_discipline": 18
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-01T11:54:20.336964+00:00",
+  "total": 103
+}
