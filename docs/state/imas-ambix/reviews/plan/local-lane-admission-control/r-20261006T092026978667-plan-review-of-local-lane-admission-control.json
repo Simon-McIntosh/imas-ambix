@@ -24,7 +24,24 @@
   "plan_slug": "local-lane-admission-control",
   "plan_version": 182,
   "project": "imas-ambix",
-  "responses": {},
+  "response_events": [
+    {
+      "action": "declined",
+      "by": "",
+      "finding": "duplicate_owner-1",
+      "reason": "Partly met, the rest not fixed here. The two-writer part is resolved: the lane-refresher generator is gone from slurm.py and cli.py at main and the router's lane loop is the single publisher. The duplicated rate arithmetic (the width controller in router.py and LaneWindow.throughput in lane.py) and the forked headroom computation remain. Section s21 is landed and the work now being built does not touch them.",
+      "when": "2026-12-01T11:02:20.962198+00:00"
+    }
+  ],
+  "responses": {
+    "duplicate_owner-1": {
+      "action": "declined",
+      "by": "",
+      "reason": "Partly met, the rest not fixed here. The two-writer part is resolved: the lane-refresher generator is gone from slurm.py and cli.py at main and the router's lane loop is the single publisher. The duplicated rate arithmetic (the width controller in router.py and LaneWindow.throughput in lane.py) and the forked headroom computation remain. Section s21 is landed and the work now being built does not touch them.",
+      "when": "2026-12-01T11:02:20.962198+00:00"
+    }
+  },
+  "review_path": "/home/ITER/mcintos/Code/imas-ambix/docs/state/imas-ambix/reviews/plan/local-lane-admission-control/r-20261006T092026978667-plan-review-of-local-lane-admission-control.json",
   "review_run_id": "r-20261006T092026978667-plan-review-of-local-lane-admission-control",
   "reviewed_blob_sha": "0b1fd6ab09981584c657ea82f5dd91222c050145",
   "rubric": "design",
