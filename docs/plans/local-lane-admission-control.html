@@ -23,7 +23,7 @@
   <title>Local Lane Admission Control | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="206">
+<meta name="plan-version" content="207">
 <meta name="plan-modified" content="2026-12-01">
 <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s14&quot;:&quot;implementable&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;implementable&quot;,&quot;s18&quot;:&quot;implementable&quot;,&quot;s19&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;implementable&quot;,&quot;s22&quot;:&quot;implementable&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;implementable&quot;,&quot;s26&quot;:&quot;implementable&quot;,&quot;s27&quot;:&quot;implementable&quot;,&quot;s29&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s30&quot;:&quot;done&quot;,&quot;s31&quot;:&quot;descoped&quot;,&quot;s32&quot;:&quot;deferred&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;}">
 <meta name="plan-artifacts" content="docs/evidence/archive/local-lane-admission-control-landed.html">
@@ -1394,6 +1394,9 @@
 </div>
 <div class="r-comment" data-section="s29" data-id="c-run-r-20261201T120643181894-review-of-llac-ready-means-admissible-5fb8542a60cf" data-who="reckon-build" data-when="2026-12-01T12:24:52.361Z">
     <div class="r-comment-body"><p>independent review of r-20261122T200421513259-llac-ready-means-admissible at head 5fb8542a against base 1722ee57 scores goal_fidelity 19, evidence 19, scope_discipline 15, durability 19, fit 18, reuse 18, records zero added failures against the base arm, and carries one non-blocking finding that the queue-band panel work landed in llm_watch.py outside the plan's declared live_panel.py.</p></div>
+</div>
+<div class="r-comment" data-section="s29" data-id="c-run-r-20261122T200421513259-llac-ready-means-admissible" data-who="reckon-build" data-when="2026-12-01T12:05:29.474Z">
+    <div class="r-comment-body"><p>the lane panel&#x27;s queue band counts as ready only a queued request whose latest admission verdict leaves a free lane seat, so three queued pointers whose verdicts are a plan review, a retry back-off and an admissible request read ready 1 and held by admission 2 with the plan-review reason named beneath the row, and a queue with no stored verdicts reads admission verdicts unread with 0 ready rather than counting every queued pointer as ready</p></div>
 </div>
 <div class="r-comment" data-section="s3" data-id="c-20260923-knee-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
     <div class="r-comment-body">knee-remeasure landed (merge 7bd803e4): per-step engine decode throughput is flat or rising to the cap of 36 on both jobs (five-day job 1273253: 436.7 tok/s at 36, 379.1 at 29-31; live 1276246: 426.7 at 35); planted-peak control recovers widths 12 and 25. The ~22 knee is not a decode property; the binding variable is KV occupancy. Evidence: /imas-ambix/evidence/archive/local-lane-admission-control-landed#s3</div>
