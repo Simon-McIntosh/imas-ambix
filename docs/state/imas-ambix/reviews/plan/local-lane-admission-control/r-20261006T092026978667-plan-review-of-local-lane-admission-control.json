@@ -31,6 +31,13 @@
       "finding": "duplicate_owner-1",
       "reason": "Partly met, the rest not fixed here. The two-writer part is resolved: the lane-refresher generator is gone from slurm.py and cli.py at main and the router's lane loop is the single publisher. The duplicated rate arithmetic (the width controller in router.py and LaneWindow.throughput in lane.py) and the forked headroom computation remain. Section s21 is landed and the work now being built does not touch them.",
       "when": "2026-12-01T11:02:20.962198+00:00"
+    },
+    {
+      "action": "declined",
+      "by": "",
+      "finding": "interface_budget-1",
+      "reason": "The sections it names (s15, s17, s21, s22) are landed and their published fields and options are in use by the live panel and reckon's dispatcher; no retirement was made for them and none is part of the gate sharing and request priority work now being built.",
+      "when": "2026-12-01T11:02:32.806604+00:00"
     }
   ],
   "responses": {
@@ -39,6 +46,12 @@
       "by": "",
       "reason": "Partly met, the rest not fixed here. The two-writer part is resolved: the lane-refresher generator is gone from slurm.py and cli.py at main and the router's lane loop is the single publisher. The duplicated rate arithmetic (the width controller in router.py and LaneWindow.throughput in lane.py) and the forked headroom computation remain. Section s21 is landed and the work now being built does not touch them.",
       "when": "2026-12-01T11:02:20.962198+00:00"
+    },
+    "interface_budget-1": {
+      "action": "declined",
+      "by": "",
+      "reason": "The sections it names (s15, s17, s21, s22) are landed and their published fields and options are in use by the live panel and reckon's dispatcher; no retirement was made for them and none is part of the gate sharing and request priority work now being built.",
+      "when": "2026-12-01T11:02:32.806604+00:00"
     }
   },
   "review_path": "/home/ITER/mcintos/Code/imas-ambix/docs/state/imas-ambix/reviews/plan/local-lane-admission-control/r-20261006T092026978667-plan-review-of-local-lane-admission-control.json",
