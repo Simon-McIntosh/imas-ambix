@@ -41,7 +41,30 @@
   "plan_slug": "local-lane-admission-control",
   "plan_version": 193,
   "project": "imas-ambix",
-  "responses": {},
+  "response_events": [
+    {
+      "action": "acted",
+      "by": "",
+      "commit": "92b573d68e20cb4d506a19b83abb02439cfda38e",
+      "commit_basis": "edit",
+      "finding": "wiring-1",
+      "note": "Section s31 now declares a wait on s30 in plan-section-depends-on, so its node is not launched until the tenant queues it orders have landed.",
+      "reason": "",
+      "when": "2026-12-01T11:14:37.477751+00:00"
+    }
+  ],
+  "responses": {
+    "wiring-1": {
+      "action": "acted",
+      "by": "",
+      "commit": "92b573d68e20cb4d506a19b83abb02439cfda38e",
+      "commit_basis": "edit",
+      "note": "Section s31 now declares a wait on s30 in plan-section-depends-on, so its node is not launched until the tenant queues it orders have landed.",
+      "reason": "",
+      "when": "2026-12-01T11:14:37.477751+00:00"
+    }
+  },
+  "review_path": "/home/ITER/mcintos/Code/imas-ambix/docs/state/imas-ambix/reviews/plan/local-lane-admission-control/r-20261201T105917452733-plan-review-of-local-lane-admission-control.json",
   "review_run_id": "r-20261201T105917452733-plan-review-of-local-lane-admission-control",
   "reviewed_blob_sha": "8acb05bacdff9990b49e7c7574a1935e5aca22b5",
   "rubric": "content",
