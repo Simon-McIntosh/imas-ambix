@@ -670,6 +670,8 @@ def serve(
             f"{holder['name']} (job {holder['jobid']})."
         )
 
+    _refuse_when_partition_cannot_host(placement.partition, cancelling=False)
+
     try:
         job_id = submit_script(script)
     except RuntimeError as exc:
@@ -686,6 +688,30 @@ def serve(
     )
     console.print(message)
     _republish_endpoint_document(site)
+
+
+def _refuse_when_partition_cannot_host(partition: str, *, cancelling: bool) -> None:
+    """Stop a replacement whose partition has no node able to start it.
+
+    A cancel is only safe while the replacement has somewhere to run. Where no
+    node is schedulable the command refuses and names each node with its
+    scheduler reason, rather than taking the running serve down and leaving the
+    lane with no engine until an administrator resumes a node.
+    """
+    from imas_ambix.agent.slurm import partition_replacement_refusal
+
+    refusal = partition_replacement_refusal(partition)
+    if refusal is None:
+        return
+    if cancelling:
+        raise click.ClickException(
+            f"Refusing to cancel the running serve, because {refusal}. "
+            "The lane would be left with no engine; resume a node first."
+        )
+    raise click.ClickException(
+        f"Refusing to submit a serve that could not start, because {refusal}. "
+        "Resume a node first."
+    )
 
 
 def _job_node(job: dict[str, str]) -> str | None:
@@ -2622,6 +2648,13 @@ def restart(
         )
         console.print(pause_script, markup=False, highlight=False, soft_wrap=True)
         return
+
+    # Before any cancel: a restart whose replacement has nowhere to run must
+    # leave the running serve serving.
+    target_partition = (
+        placement.partition if placement else site.resolve_server(None).partition
+    )
+    _refuse_when_partition_cannot_host(target_partition, cancelling=True)
 
     selected_mode, router_origin = _restart_mode(profile, site, mode, resolved_key)
     script = pause_script

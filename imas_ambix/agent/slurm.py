@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING
 from imas_ambix.agent.vllm_catalog import validate_catalog_metadata
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from imas_ambix.agent.profile import ModelProfile, SiteConfig, SiteServerConfig
 
 # Drain-forensics sidecar (scripts/slurm/drain_sidecar.sh): a SIGTERM-immune
@@ -118,6 +120,91 @@ def overlap_room(profile: ModelProfile, site: SiteConfig) -> tuple[bool, str]:
         return not deficits, ", ".join(deficits) or "cards, cores and memory available"
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
         return False, f"cannot establish overlap room: {error}"
+
+
+# A node in one of these states can accept a new allocation. Everything else --
+# DRAINING, DRAINED, DOWN, FAIL, MAINT, NOT_RESPONDING -- cannot, and a
+# single-node partition where every node is in one of them would leave a
+# cancelled serve with nowhere to be replaced.
+_HOSTING_NODE_STATES = frozenset(
+    {"idle", "mixed", "allocated", "completing", "planned"}
+)
+
+
+def _scheduler_query(args: list[str]) -> str:
+    """Run one scheduler query and return its stdout, or raise ``ValueError``."""
+    result = subprocess.run(
+        args, capture_output=True, text=True, check=False, timeout=15
+    )
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or f"{args[0]} query failed")
+    return result.stdout
+
+
+def _node_is_hostable(state: str) -> bool:
+    """Whether a node in *state* can take a new allocation.
+
+    ``sinfo`` reports a node as ``draining``, ``idle*`` or ``allocated``;
+    ``scontrol`` reports ``State=DRAINING`` or ``IDLE+DRAIN``. A base state
+    that can run work is not enough on its own: a node carrying a drain flag,
+    or the ``*`` marker that means it is not responding, cannot start anything
+    whatever its base state says.
+    """
+    raw = state.strip()
+    if raw.endswith("*"):
+        return False
+    words = [re.sub(r"[^a-z]", "", part.lower()) for part in raw.split("+")]
+    if any(word.startswith("drain") for word in words):
+        return False
+    return bool(words) and words[0] in _HOSTING_NODE_STATES
+
+
+def partition_replacement_refusal(
+    partition: str, *, query: Callable[[list[str]], str] = _scheduler_query
+) -> str | None:
+    """Refuse a replacement when no node of *partition* could start it.
+
+    Cancelling a serve is only safe while its replacement has somewhere to run.
+    A partition whose every node is drained, down or failing has nowhere, and on
+    a single-node partition one drain is enough: the lane would sit with no
+    engine until an administrator resumes the node, which for a standing service
+    is worse than the restart not happening.
+
+    Returns a message naming each unusable node and its scheduler reason, or
+    ``None`` when at least one node could host the replacement. A partition
+    whose state cannot be read is not treated as drained: an unreadable answer
+    is not evidence of an unusable node, and refusing on it would block a
+    restart when the scheduler is briefly unreachable.
+    """
+    try:
+        listing = query(["sinfo", "-h", "-p", partition, "-N", "-o", "%N|%T"])
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    nodes = [
+        tuple(part.strip() for part in line.split("|", 1))
+        for line in listing.splitlines()
+        if line.strip()
+    ]
+    if not nodes:
+        return None
+    blocked: list[str] = []
+    for node, state in nodes:
+        if _node_is_hostable(state):
+            return None
+        reason = ""
+        try:
+            detail = query(["scontrol", "show", "node", node, "-o"])
+            # A reason is free text with spaces in it, so it cannot go through
+            # the whitespace-keyed field split. scontrol prints it last.
+            match = re.search(r"\bReason=(.*)$", detail)
+            reason = match.group(1).strip() if match is not None else ""
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            reason = ""
+        blocked.append(f"{node} {state.strip()}" + (f" ({reason})" if reason else ""))
+    return (
+        f"partition {partition} has no node that could host a replacement: "
+        + "; ".join(blocked)
+    )
 
 
 def slurm_log_path(output_name: str, *, ensure_directory: bool = False) -> Path:
