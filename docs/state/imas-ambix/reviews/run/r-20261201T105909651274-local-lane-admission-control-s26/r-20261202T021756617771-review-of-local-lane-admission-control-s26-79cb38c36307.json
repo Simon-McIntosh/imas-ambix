@@ -1,0 +1,63 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/agent/cli.py:673 (serve)",
+    "imas_ambix/agent/cli.py:2657 (restart)"
+  ],
+  "completed_at": "2026-12-02T02:36:18.295Z",
+  "dispatched_at": "2026-12-02T02:19:27Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/cli.py",
+      "line": 673,
+      "severity": "non-blocking",
+      "text": "The serve-side guard is never exercised by a test: the only test that reaches agent serve with the scheduler read stubbed (tests/test_agent_endpoint_discovery.py:704) stubs partition_replacement_refusal to None, so deleting cli.py:673 leaves the whole suite green and a regression that removed the serve refusal would be invisible. The restart half is covered by test_restart_refuses_before_it_cancels_anything; the serve guard should be shown to fire the same way."
+    },
+    {
+      "file": "imas_ambix/agent/slurm.py",
+      "line": 130,
+      "severity": "non-blocking",
+      "text": "_HOSTING_NODE_STATES counts planned (and completing) as able to host a replacement, but a PLANNED node cannot accept a new allocation (its usable state is deferred to next_state), so a single-node partition whose one node is PLANNED passes the guard and lets a restart cancel the running serve that the guard exists to protect."
+    },
+    {
+      "file": "imas_ambix/agent/slurm.py",
+      "line": 180,
+      "severity": "non-blocking",
+      "text": "The drain reason is recovered with a second scontrol show node call per node although sinfo already returns it in the %E field (verified live: sinfo -h -p betelgeuse -N -o '%N|%T|%E' printed '98dci4-clu-2019|draining|Kill task failed'), so the answer is split across two scheduler reads and _scheduler_query is invoked once per unusable node rather than once per partition."
+    }
+  ],
+  "item_verdicts": {
+    "diff": "Read commit by commit (single commit 79cb38c): +33 in cli.py, +87 in slurm.py, +3 in tests/test_agent_endpoint_discovery.py and +202 in the new tests/test_agent_restart_partition_drain.py, all inside the plan section's named files.",
+    "done_when": "The done_when asks for captured sinfo/scontrol in DRAINING to be refused naming the node and 'Kill task failed', with an IDLE partition proceeding; tests/test_agent_restart_partition_drain.py:46 and :56 assert exactly that pair, and the gate log at logs/gate.log records 10 passed EXIT=0.",
+    "goal": "The node goal is that a restart never cancels a serve whose replacement has nowhere to run; imas_ambix/agent/cli.py:2657 reads slurm.partition_replacement_refusal before _execute_restart_cycle cancels, and refuses while the serve keeps running.",
+    "manifest": "Read; it states status complete, commit 79cb38c, the focused gate 10 passed, whole-tree ruff EXIT=0, base/head arms 19 failed each with zero added ids, and a negative control of 4 failed EXIT=1, all of which I re-derived from logs/ rather than taking on the manifest's word.",
+    "write_paths": "The manifest declares orientation_write_paths as the section's evidence and figure paths only, yet the diff touches imas_ambix/agent/cli.py, imas_ambix/agent/slurm.py and two test files, which are the files plan section 26 names; the declaration is a template artifact and the delivered set matches the section's expected scope."
+  },
+  "justifications": {
+    "durability": "tests/test_agent_restart_partition_drain.py:46/:88 fail on the recorded _node_is_hostable mutation, but the serve guard at imas_ambix/agent/cli.py:673 has no test that fails if it is removed.",
+    "evidence": "The done_when's two-arm test is tests/test_agent_restart_partition_drain.py:46/:56, its result is recorded at logs/gate.log as 10 passed EXIT=0, and the negative control at logs/negative_control.log is 4 failed EXIT=1 with ids the head arm does not fail.",
+    "fit": "imas_ambix/agent/slurm.py:126-159 follows the module's existing comment-and-helper style and the names partition_replacement_refusal and _node_is_hostable carry no plan or ticket label.",
+    "goal_fidelity": "imas_ambix/agent/cli.py:2657 refuses before the cancel path and names the node and its Reason, and live sinfo shows a MIXED+DRAIN node as 'draining' so the guard fires on the real scheduler.",
+    "reuse": "The decision helper has no existing owner (overlap_room at imas_ambix/agent/slurm.py:70 checks room, and gpu_watch/fleet.py:219 parse_nodes is a display parser filtered to GPU nodes), so nothing is forking an existing helper.",
+    "scope_discipline": "Every changed path (imas_ambix/agent/cli.py, imas_ambix/agent/slurm.py, tests/test_agent_restart_partition_drain.py, tests/test_agent_endpoint_discovery.py) is one plan section 26 names, though the manifest's declared orientation paths do not cover them."
+  },
+  "project": "imas-ambix",
+  "review_run_id": "r-20261202T021756617771-review-of-local-lane-admission-control-s26-79cb38c36307",
+  "reviewed_base_sha": "dc839043940a8d2c139a5a37b0119f9305771b4f",
+  "reviewed_head_sha": "79cb38c36307af33ddbb18b8446cb900d5ae2c9d",
+  "reviewed_run_id": "r-20261201T105909651274-local-lane-admission-control-s26",
+  "rubric": "landed",
+  "scores": {
+    "durability": 15,
+    "evidence": 19,
+    "fit": 18,
+    "goal_fidelity": 19,
+    "reuse": 17,
+    "scope_discipline": 16
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-02T02:36:35.789858+00:00",
+  "total": 104
+}
