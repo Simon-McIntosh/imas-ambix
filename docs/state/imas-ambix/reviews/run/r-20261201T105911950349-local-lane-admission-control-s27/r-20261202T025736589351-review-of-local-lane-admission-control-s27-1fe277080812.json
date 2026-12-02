@@ -1,0 +1,72 @@
+{
+  "absent": [],
+  "absent_items": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failure_note": "the reviewed run recorded no baseline_suite/after_suite blocks; its after logs gate-final.log and gate-sweep.log both end EXIT=0 with 0 failures, so no failure id was added.",
+  "call_site_count": 5,
+  "call_sites": [
+    "imas_ambix/agent/router.py:3469",
+    "imas_ambix/agent/router.py:3502",
+    "imas_ambix/agent/live_panel.py:967",
+    "imas_ambix/agent/lane_sim.py:522",
+    "reckon/crew/dispatch_plan.py:1730"
+  ],
+  "completed_at": "2026-12-02T03:12:42.261Z",
+  "dispatched_at": "2026-12-02T02:57:59Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/router.py",
+      "line": "723",
+      "severity": "non-blocking",
+      "text": "non-blocking: snapshot walks _intervals to build live_runs_seen and working_keyed_sessions, then live_session_runs walks it again with a duplicated liveness predicate, so the lane-wide count and the keyed width can describe different live sets if one predicate changes and no test pins their agreement."
+    },
+    {
+      "file": "/home/ITER/mcintos/.config/reckon/crew/runs/r-20261201T105911950349-local-lane-admission-control-s27/manifest.md",
+      "line": "12",
+      "severity": "non-blocking",
+      "text": "non-blocking: the tests line lists suite names, counts and results as prose instead of the literal command a shell ran, so promotion cannot re-run the gate from it, and the serving-interpreter guard result it claims has no log in test_logs."
+    },
+    {
+      "file": "/home/ITER/mcintos/.config/reckon/crew/runs/r-20261201T105911950349-local-lane-admission-control-s27/manifest.md",
+      "line": "3",
+      "severity": "non-blocking",
+      "text": "non-blocking: both declared write paths were left unwritten and every changed file lies outside them, which is a delivery-scope mismatch the coordinator reconciles at landing."
+    }
+  ],
+  "item_aggregate": 6,
+  "item_verdicts": {
+    "call_sites": "verified 5 production call site(s)",
+    "diff": "read commit 1fe27708 against dc83904 \u2014 router.py loses the five published fields and three helpers, live_panel.py drops SESSION_SLOT_FIELDS, lane_sim.py gains _borrowed_slots and session_offers reading live_session_runs so the simulation reproduces the offer rule from the ledger, and the three test files are rewritten to assert field absence, all as the section requires.",
+    "done_when": "four of the five clauses are asserted by the gate \u2014 per-session fields absent (tests/test_agent_router_worker_slots.py:535-539), global worker-slot tests green (100 passed, gate-final.log), the same-worker_slots test present (tests/test_agent_router_worker_slots.py:604), lint exit 0 \u2014 while the reckon grep clause is measured and NOT met, with live readers recorded in reckon-readers.txt and reported in manifest.md:17 under outside_scope.",
+    "goal": "the reviewed record carries no goal field, so I read it from plan section 27 at docs/plans/local-lane-admission-control.html:958-960 \u2014 drop the router's and the live panel's per-session admission fields and leave one lane-wide worker_slots \u2014 and the landed diff does that by deleting _session_figures, _borrowed_slots and _new_session_slots from imas_ambix/agent/router.py.",
+    "manifest": "read in full; it records lint exit 0 and 100 focused tests in gate-final.log plus a 319-passed, 1-skipped sweep in gate-sweep.log, both ending EXIT=0, but its tests line states suite names and counts rather than the literal command, and the serving-interpreter guard it claims has no log among the two test_logs.",
+    "write_paths": "the node declared docs/evidence/fragments/local-lane-admission-control/local-lane-admission-control-s27.html and docs/figures/local-lane-admission-control/local-lane-admission-control-s27, and the diff contains neither path, changing six source and test files instead."
+  },
+  "justifications": {
+    "durability": "tests/test_agent_router_worker_slots.py:534-539 reddens if any per-session key is republished and tests/test_live_panel.py:791-798 reddens if the lane block copies one; the same-worker_slots assertion at line 604 also held before the change, so the absence assertions are what guard it.",
+    "evidence": "gate-final.log and gate-sweep.log both end EXIT=0 with 0 failures, but the reckon grep clause is unmet and only reported in prose in manifest.md:17, and the tests line at manifest.md:12 is not a re-runnable command.",
+    "fit": "imas_ambix/agent/router.py:436-485 adds a keyword-only method in the surrounding idiom with mechanism comments, and ruff passes whole-tree.",
+    "goal_fidelity": "imas_ambix/agent/router.py:929-1030 deletes the per-session arithmetic and imas_ambix/agent/live_panel.py:676-686 copies only WORKER_SLOT_FIELDS, so neither artefact carries a per-session field; the plan's stated precondition that reckon no longer read admission.sessions was not true, which is why this is not 20.",
+    "reuse": "imas_ambix/agent/router.py:436 live_session_runs is shared by the router and imas_ambix/agent/lane_sim.py:522 rather than duplicated, but lane_sim.py:730-812 now holds both session_offers and per_session_reserve_offers with near-identical arithmetic, and live_session_runs repeats the interval walk snapshot already does at router.py:673-698.",
+    "scope_discipline": "every changed file is in the section's expected source scope (imas_ambix/agent/router.py, imas_ambix/agent/live_panel.py, the forced imas_ambix/agent/lane_sim.py and three tests), but both declared write paths are untouched."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the reviewed record carries no goal field, so I read it from plan section 27 at docs/plans/local-lane-admission-control.html:958-960 \u2014 drop the router's and the live panel's per-session admission fields and leave one lane-wide worker_slots \u2014 and the landed diff does that by deleting _session_figures, _borrowed_slots and _new_session_slots from imas_ambix/agent/router.py.\nVERDICT done_when: four of the five clauses are asserted by the gate \u2014 per-session fields absent (tests/test_agent_router_worker_slots.py:535-539), global worker-slot tests green (100 passed, gate-final.log), the same-worker_slots test present (tests/test_agent_router_worker_slots.py:604), lint exit 0 \u2014 while the reckon grep clause is measured and NOT met, with live readers recorded in reckon-readers.txt and reported in manifest.md:17 under outside_scope.\nVERDICT write_paths: the node declared docs/evidence/fragments/local-lane-admission-control/local-lane-admission-control-s27.html and docs/figures/local-lane-admission-control/local-lane-admission-control-s27, and the diff contains neither path, changing six source and test files instead.\nVERDICT manifest: read in full; it records lint exit 0 and 100 focused tests in gate-final.log plus a 319-passed, 1-skipped sweep in gate-sweep.log, both ending EXIT=0, but its tests line states suite names and counts rather than the literal command, and the serving-interpreter guard it claims has no log among the two test_logs.\nVERDICT diff: read commit 1fe27708 against dc83904 \u2014 router.py loses the five published fields and three helpers, live_panel.py drops SESSION_SLOT_FIELDS, lane_sim.py gains _borrowed_slots and session_offers reading live_session_runs so the simulation reproduces the offer rule from the ledger, and the three test files are rewritten to assert field absence, all as the section requires.\nCALL_SITES: imas_ambix/agent/router.py:3469, imas_ambix/agent/router.py:3502, imas_ambix/agent/live_panel.py:967, imas_ambix/agent/lane_sim.py:522, reckon/crew/dispatch_plan.py:1730\nSCORE goal_fidelity: 16\nJUSTIFICATION goal_fidelity: imas_ambix/agent/router.py:929-1030 deletes the per-session arithmetic and imas_ambix/agent/live_panel.py:676-686 copies only WORKER_SLOT_FIELDS, so neither artefact carries a per-session field; the plan's stated precondition that reckon no longer read admission.sessions was not true, which is why this is not 20.\nSCORE evidence: 12\nJUSTIFICATION evidence: gate-final.log and gate-sweep.log both end EXIT=0 with 0 failures, but the reckon grep clause is unmet and only reported in prose in manifest.md:17, and the tests line at manifest.md:12 is not a re-runnable command.\nSCORE scope_discipline: 14\nJUSTIFICATION scope_discipline: every changed file is in the section's expected source scope (imas_ambix/agent/router.py, imas_ambix/agent/live_panel.py, the forced imas_ambix/agent/lane_sim.py and three tests), but both declared write paths are untouched.\nSCORE durability: 17\nJUSTIFICATION durability: tests/test_agent_router_worker_slots.py:534-539 reddens if any per-session key is republished and tests/test_live_panel.py:791-798 reddens if the lane block copies one; the same-worker_slots assertion at line 604 also held before the change, so the absence assertions are what guard it.\nSCORE fit: 17\nJUSTIFICATION fit: imas_ambix/agent/router.py:436-485 adds a keyword-only method in the surrounding idiom with mechanism comments, and ruff passes whole-tree.\nSCORE reuse: 15\nJUSTIFICATION reuse: imas_ambix/agent/router.py:436 live_session_runs is shared by the router and imas_ambix/agent/lane_sim.py:522 rather than duplicated, but lane_sim.py:730-812 now holds both session_offers and per_session_reserve_offers with near-identical arithmetic, and live_session_runs repeats the interval walk snapshot already does at router.py:673-698.\nFINDING imas_ambix/agent/router.py:723 non-blocking: snapshot walks _intervals to build live_runs_seen and working_keyed_sessions, then live_session_runs walks it again with a duplicated liveness predicate, so the lane-wide count and the keyed width can describe different live sets if one predicate changes and no test pins their agreement.\nFINDING /home/ITER/mcintos/.config/reckon/crew/runs/r-20261201T105911950349-local-lane-admission-control-s27/manifest.md:12 non-blocking: the tests line lists suite names, counts and results as prose instead of the literal command a shell ran, so promotion cannot re-run the gate from it, and the serving-interpreter guard result it claims has no log in test_logs.\nFINDING /home/ITER/mcintos/.config/reckon/crew/runs/r-20261201T105911950349-local-lane-admission-control-s27/manifest.md:3 non-blocking: both declared write paths were left unwritten and every changed file lies outside them, which is a delivery-scope mismatch the coordinator reconciles at landing.\nreviewed_base_sha: dc839043940a8d2c139a5a37b0119f9305771b4f\nreviewed_head_sha: 1fe27708081261af11b5b8009b31c6d7ec34abf8",
+  "review_run_id": "r-20261202T025736589351-review-of-local-lane-admission-control-s27-1fe277080812",
+  "reviewed_base_sha": "dc839043940a8d2c139a5a37b0119f9305771b4f",
+  "reviewed_head_sha": "1fe27708081261af11b5b8009b31c6d7ec34abf8",
+  "reviewed_run_id": "r-20261201T105911950349-local-lane-admission-control-s27",
+  "scores": {
+    "durability": 17,
+    "evidence": 12,
+    "fit": 17,
+    "goal_fidelity": 16,
+    "reuse": 15,
+    "scope_discipline": 14
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-02T03:12:59.530661+00:00",
+  "total": 91
+}

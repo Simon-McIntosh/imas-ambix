@@ -23,7 +23,7 @@
   <title>Local Lane Admission Control | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="214">
+<meta name="plan-version" content="215">
 <meta name="plan-modified" content="2026-12-02">
 <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s14&quot;:&quot;implementable&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;implementable&quot;,&quot;s18&quot;:&quot;implementable&quot;,&quot;s19&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;implementable&quot;,&quot;s22&quot;:&quot;implementable&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;done&quot;,&quot;s26&quot;:&quot;implementable&quot;,&quot;s27&quot;:&quot;implementable&quot;,&quot;s29&quot;:&quot;done&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s30&quot;:&quot;done&quot;,&quot;s31&quot;:&quot;descoped&quot;,&quot;s32&quot;:&quot;deferred&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;}">
 <meta name="plan-artifacts" content="docs/evidence/archive/local-lane-admission-control-landed.html">
@@ -1538,6 +1538,9 @@
 </div>
 <div class="r-comment" data-section="s9" data-id="c-20260923-bypass-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
     <div class="r-comment-body">engine-bypass-trace landed: engine binds 0.0.0.0:18810; the deployed clive launcher is legacy mode with the router origin compiled in and never dials the engine; document-mode clive falls back to the engine port when routing_origins is empty or unreachable (measured with doctored fixtures against a live control); the agent lane reader dials endpoints[0] directly, so a loopback bind needs that reader on the GPU node; the single writer is registry.write_endpoint_document.</div>
+</div>
+<div class="r-comment" data-section="s27" data-id="c-run-r-20261202T025736589351-review-of-local-lane-admission-control-s27-1fe277080812" data-who="reckon-build" data-when="2026-12-02T03:12:42.261Z">
+    <div class="r-comment-body"><p>Reviewed the s27 node at 1fe27708 and stored a parsed record: goal_fidelity 16, evidence 12, scope_discipline 14, durability 17, fit 17, reuse 15 (total 91), with three non-blocking findings (a duplicated interval walk at router.py:723, the manifest&#x27;s prose tests line and unlogged guard claim at manifest.md:12, and the untouched declared write paths at manifest.md:3).</p></div>
 </div>
 </section>
 </main>
