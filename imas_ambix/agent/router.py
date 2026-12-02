@@ -324,26 +324,20 @@ MIN_LIVE_RUNS = 3
 # width will see. It runs from this process's first admission and is never read
 # from the receipts file, which outlives any one router process.
 MIN_HISTORY_SECONDS = 300.0
-# How long a session keeps claiming a share of the lane after its last request.
-# It is deliberately short of the window: a session whose wave has ended stops
-# counting within minutes, so the sessions still working are the same ones the
-# fair share is divided between.
+# How long a session keeps counting as working after its last request. It is
+# deliberately short of the window: a session whose wave has ended stops
+# counting within minutes, so the working-session count the keyed width is
+# sized against is the set of sessions actually sharing the lane.
 WORKING_HORIZON_SECONDS = 180.0
 # The session a run carrying a session-less identity is grouped under. Every run
 # with a run id but no declared session shares one group, because a dispatcher
 # working without a session identity still shares the lane with the sessions
 # that have one.
 UNATTRIBUTED_SESSION = "unattributed"
-# How many free slots the lane holds back in total, so a session that falls
-# behind recovers as the borrower's runs finish. It is held once across the lane
-# however many sessions are below their share: held once per such session, four
-# quiet sessions reserved 8 slots against 7 free on 2026-11-18 and left the
-# session holding 285 queued requests offered none.
-BORROW_RESERVE = 2
 # How long a session's engine pin stands after its last request. It is the same
-# horizon the per-session share uses, so a pin and a session's claim on the lane
-# lapse together: a session that has stopped working stops holding an engine,
-# and one that is still working keeps the prefix cache it is paying for.
+# horizon the working-session count uses, so a pin and a session's claim on the
+# lane lapse together: a session that has stopped working stops holding an
+# engine, and one that is still working keeps the prefix cache it is paying for.
 PIN_IDLE_SECONDS = WORKING_HORIZON_SECONDS
 
 
@@ -353,9 +347,10 @@ class _BusyInterval:
     ``ended`` is None while the request is still in flight, and publication
     treats such a request as released at the moment of publication, so its
     elapsed time within the window counts. ``session`` is the coordinator
-    session the request declared, or None when it declared none, and it is what
-    the per-session share divides between. It is carried as declared rather than
-    resolved here, so the share is computed from what the caller reported.
+    session the request declared, or None when it declared none, and it groups
+    runs into the working sessions the keyed width is sized from. It is carried
+    as declared rather than resolved here, so the keyed traffic is counted from
+    what the caller reported.
 
     ``arrived`` is when the caller reached the gate, so the time it spent
     waiting there is the difference from ``started``, and ``completion_tokens``
@@ -437,6 +432,57 @@ class _AdmissionLedger:
         self._intervals.append(interval)
         self._prune(now)
         return interval
+
+    def live_session_runs(
+        self,
+        *,
+        now: float,
+        claim_start: float | None = None,
+        waiting_runs: Iterable[str] = (),
+        waiting_run_sessions: Mapping[str, str | None] | None = None,
+        waiting_sessions: Iterable[str] = (),
+    ) -> dict[str, set[str]]:
+        """The distinct run ids each working session holds on the lane.
+
+        A run is working while it is in service or was admitted within the
+        working horizon, grouped under the session its request declared. Runs
+        still at the gate have no interval, so the caller names them and the
+        session each belongs to; a run whose session is unknown is grouped under
+        ``UNATTRIBUTED_SESSION``. The map sizes the keyed tenants sharing the
+        gate with unkeyed traffic; it is not published, because the split of
+        slots between sessions is reckoned elsewhere.
+        """
+        horizon_start = now - WORKING_HORIZON_SECONDS
+        live: dict[str, set[str]] = {}
+        seen: set[str] = set()
+        for interval in self._intervals:
+            if not interval.run_id:
+                continue
+            if claim_start is None:
+                claimed = interval.started >= horizon_start
+            else:
+                claimed = interval.ended is not None and interval.ended > claim_start
+            if not (interval.ended is None or claimed):
+                continue
+            seen.add(interval.run_id)
+            live.setdefault(interval.session or UNATTRIBUTED_SESSION, set()).add(
+                interval.run_id
+            )
+        known_session = {
+            interval.run_id: interval.session
+            for interval in self._intervals
+            if interval.run_id
+        }
+        known_session.update(waiting_run_sessions or {})
+        for run in {run for run in waiting_runs if run} - seen:
+            live.setdefault(known_session.get(run) or UNATTRIBUTED_SESSION, set()).add(
+                run
+            )
+        for index, session in enumerate(waiting_sessions):
+            live.setdefault(session or UNATTRIBUTED_SESSION, set()).add(
+                f"\0waiting-{index}"
+            )
+        return live
 
     def working_sessions(self, *, now: float) -> set[str]:
         """The keyed sessions still in service or admitted within the horizon."""
@@ -574,8 +620,8 @@ class _AdmissionLedger:
         asking yet -- and only the count can matter, because such a run holds a
         slot and offers the load nothing to the record. ``waiting_sessions``
         names the sessions of those unnamed runs, when the caller knows them, so
-        the per-session block counts the same runs ``waiting_count`` adds to the
-        lane-wide figure.
+        those sessions count toward the keyed tenants sharing the gate with
+        unkeyed traffic, exactly as the runs ``waiting_count`` adds do.
         ``waiting_run_sessions`` names queued runs' declared sessions, and
         ``waiting_keyed_sessions`` includes tenants whose queued requests carry
         only a session. Together with the working ledger they define the keyed
@@ -620,7 +666,6 @@ class _AdmissionLedger:
         # The reproduction claims a run for its window of 900 s; the lane claims
         # it for the working horizon from its last admission.
         claim_start = now - claim_seconds if claim_seconds is not None else None
-        live_sessions: dict[str, set[str]] = {}
         live_runs_seen: set[str] = set()
         keyed_busy = 0.0
         unkeyed_busy = 0.0
@@ -639,9 +684,6 @@ class _AdmissionLedger:
                 claimed = interval.ended is not None and interval.ended > claim_start
             if interval.run_id and (interval.ended is None or claimed):
                 live_runs_seen.add(interval.run_id)
-                live_sessions.setdefault(
-                    interval.session or UNATTRIBUTED_SESSION, set()
-                ).add(interval.run_id)
             if interval.session and (interval.ended is None or claimed):
                 working_keyed_sessions.add(interval.session)
             start = max(interval.started, window_start)
@@ -674,27 +716,20 @@ class _AdmissionLedger:
         ]
         # A run whose only request is still at the gate has no interval, so the
         # gate's queue is the only place it can be counted. It claims a slot,
-        # and the per-session block has to count it too or the two blocks
-        # disagree about which runs are live: it is grouped under the session
-        # its last admitted request declared. A run the record has never seen
-        # admitted names no session, and only the lane-wide count can hold it.
-        known_session = {
-            interval.run_id: interval.session
-            for interval in self._intervals
-            if interval.run_id
-        }
-        known_session.update(waiting_run_sessions or {})
-        for run in {run for run in waiting_runs if run} - live_runs_seen:
-            live_sessions.setdefault(
-                known_session.get(run) or UNATTRIBUTED_SESSION, set()
-            ).add(run)
+        # and it is grouped under the session its last admitted request
+        # declared so that session counts as working. A run the record has
+        # never seen admitted names no session, and only the lane-wide count
+        # can hold it.
+        live_sessions = self.live_session_runs(
+            now=now,
+            claim_start=claim_start,
+            waiting_runs=waiting_runs,
+            waiting_run_sessions=waiting_run_sessions,
+            waiting_sessions=waiting_sessions,
+        )
         # ``waiting_count`` is the same claim for runs the caller cannot name --
-        # a launched worker with no request yet -- so its sessions, when the
-        # caller knows them, are the sessions those runs belong to.
-        for index, session in enumerate(waiting_sessions):
-            live_sessions.setdefault(session or UNATTRIBUTED_SESSION, set()).add(
-                f"\0waiting-{index}"
-            )
+        # a launched worker with no request yet -- and only the lane-wide count
+        # can hold it, because it names no session.
         live_run_ids = live_runs_seen
         live_runs = (
             len(live_run_ids)
@@ -837,7 +872,6 @@ class _AdmissionLedger:
                 effective_width=keyed_width,
                 verdict=verdict,
                 live_runs=live_runs,
-                live_sessions=live_sessions,
                 closed_reason=closed_reason,
             )
         published_ratio = round(keyed_busy / observed / live_runs, 3)
@@ -846,13 +880,6 @@ class _AdmissionLedger:
         fields["capacity"] = capacity
         fields["worker_slots"] = self._slot_count(
             closed_reason=closed_reason, capacity=capacity, live_runs=live_runs
-        )
-        fields.update(
-            self._session_figures(
-                workers=live_sessions,
-                capacity=capacity,
-                global_slots=fields["worker_slots"],
-            )
         )
         return fields
 
@@ -863,7 +890,6 @@ class _AdmissionLedger:
         effective_width: int,
         verdict: str,
         live_runs: int,
-        live_sessions: dict[str, set[str]],
         closed_reason: str | None,
     ) -> dict[str, object]:
         """Publish slots from the keyed width when the load is unstated.
@@ -886,11 +912,6 @@ class _AdmissionLedger:
             closed_reason=closed_reason, capacity=capacity, live_runs=live_runs
         )
         fields["worker_slots"] = slots
-        fields.update(
-            self._session_figures(
-                workers=live_sessions, capacity=capacity, global_slots=slots
-            )
-        )
         return fields
 
     @staticmethod
@@ -908,108 +929,6 @@ class _AdmissionLedger:
             return 0
         return max(0, capacity - live_runs)
 
-    def _session_figures(
-        self,
-        *,
-        workers: dict[str, set[str]],
-        capacity: int,
-        global_slots: int,
-    ) -> dict[str, object]:
-        """Divide the lane's slots between the sessions still working.
-
-        ``workers`` is the live set ``snapshot`` already computed from the one
-        record: the distinct run ids each session holds in service or admitted
-        within ``WORKING_HORIZON_SECONDS``. Dividing from that same map is what
-        keeps the per-session block and the lane-wide count from disagreeing
-        about which runs are live. One session working alone takes the whole
-        server; two or more divide the capacity fairly, and a session below its
-        share recovers as the runs ahead of it finish.
-        """
-        active_sessions = len(workers)
-
-        if active_sessions <= 1:
-            fair_share = capacity
-            sessions = {
-                session: {"live_runs": len(runs), "worker_slots": global_slots}
-                for session, runs in workers.items()
-            }
-        else:
-            fair_share = capacity // active_sessions
-            sessions = {
-                session: {
-                    "live_runs": len(runs),
-                    "worker_slots": self._borrowed_slots(
-                        u=len(runs),
-                        fair_share=fair_share,
-                        others=(
-                            len(other)
-                            for name, other in workers.items()
-                            if name != session
-                        ),
-                        global_slots=global_slots,
-                    ),
-                }
-                for session, runs in workers.items()
-            }
-        return {
-            "active_sessions": active_sessions,
-            "fair_share": fair_share,
-            "borrow_reserve": BORROW_RESERVE,
-            "new_session_worker_slots": self._new_session_slots(
-                workers, capacity=capacity, global_slots=global_slots
-            ),
-            "sessions": sessions,
-        }
-
-    @staticmethod
-    def _borrowed_slots(
-        *,
-        u: int,
-        fair_share: int,
-        others: Iterable[int],
-        global_slots: int,
-    ) -> int:
-        """The slots one session is offered under a fair share.
-
-        A session below its share may grow to it while slots are free. A session
-        at or above its share may borrow free slots beyond it, but the lane
-        holds back one borrow reserve in total for the sessions below their
-        share -- held once however many of them there are, not once each.
-        Nothing is preempted, so the offer is bounded by the lane-wide slot
-        count and by zero.
-        """
-        # A session's own room already covers its growth to its share, so the
-        # reserve only has to stop a borrower taking the free slots before that
-        # room is used. Once every other session is at or above its share there
-        # is nobody to hold it back for, and the borrower takes the lot.
-        short = [max(0, fair_share - other) for other in others]
-        reserve = BORROW_RESERVE if any(short) else 0
-        own_room = max(0, fair_share - u)
-        return max(0, min(global_slots, max(own_room, global_slots - reserve)))
-
-    def _new_session_slots(
-        self,
-        workers: dict[str, set[str]],
-        *,
-        capacity: int,
-        global_slots: int,
-    ) -> int:
-        """The figure for a session the router has not yet seen working.
-
-        It is computed as one more working session with no workers of its own,
-        using the sessions in the share, and published separately because the
-        router cannot list a session it has not seen.
-        """
-        active_sessions = len(workers)
-        if active_sessions <= 0:
-            return global_slots
-        fair_share = capacity // (active_sessions + 1)
-        return self._borrowed_slots(
-            u=0,
-            fair_share=fair_share,
-            others=(len(runs) for runs in workers.values()),
-            global_slots=global_slots,
-        )
 
 
 @dataclass(frozen=True, slots=True)

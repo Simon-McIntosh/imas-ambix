@@ -125,8 +125,16 @@ def test_thin_history_sizes_assumed_capacity_from_keyed_width() -> None:
     assert snapshot["worker_slots"] == 5
 
 
-def test_waiting_run_keeps_its_session_when_sizing_the_equal_share() -> None:
-    snapshot = _ledger().snapshot(
+def test_a_waiting_run_keeps_its_session_when_sizing_the_keyed_width() -> None:
+    """A queued run counts as a keyed tenant when its session is declared.
+
+    A run with only a request at the gate has no interval, so the caller's
+    declared session is the only thing that shows the lane a keyed tenant
+    shares the gate with unkeyed traffic. That tenant reserves part of the
+    width, so the capacity is narrower than the 16 an unnamed queued run
+    leaves. The control differs in the session alone.
+    """
+    named = _ledger().snapshot(
         now=NOW,
         effective_width=12,
         verdict="congested",
@@ -135,11 +143,18 @@ def test_waiting_run_keeps_its_session_when_sizing_the_equal_share() -> None:
         waiting_keyed_sessions=["session-0"],
         wait_bound_seconds=None,
     )
+    unnamed = _ledger().snapshot(
+        now=NOW,
+        effective_width=12,
+        verdict="congested",
+        waiting_runs=["waiting-run"],
+        wait_bound_seconds=None,
+    )
 
-    assert snapshot["capacity"] == 12
-    assert snapshot["live_runs"] == 4
-    assert snapshot["active_sessions"] == 1
-    assert snapshot["sessions"]["session-0"]["live_runs"] == 4
+    assert named["capacity"] == 12
+    assert named["live_runs"] == 4
+    assert unnamed["capacity"] == 16
+    assert unnamed["live_runs"] == 4
 
 
 def test_session_without_run_id_is_keyed_for_waits_and_capacity() -> None:
