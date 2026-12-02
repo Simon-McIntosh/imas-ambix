@@ -23,7 +23,7 @@
   <title>Local Lane Admission Control | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="217">
+<meta name="plan-version" content="218">
 <meta name="plan-modified" content="2026-12-02">
 <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s14&quot;:&quot;implementable&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;implementable&quot;,&quot;s18&quot;:&quot;implementable&quot;,&quot;s19&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;implementable&quot;,&quot;s22&quot;:&quot;implementable&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;done&quot;,&quot;s26&quot;:&quot;done&quot;,&quot;s27&quot;:&quot;implementable&quot;,&quot;s29&quot;:&quot;done&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s30&quot;:&quot;done&quot;,&quot;s31&quot;:&quot;descoped&quot;,&quot;s32&quot;:&quot;deferred&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;}">
 <meta name="plan-artifacts" content="docs/evidence/archive/local-lane-admission-control-landed.html">
@@ -1403,6 +1403,9 @@
 </div>
 <div class="r-comment" data-section="s25" data-id="c-close-s25" data-who="reckon-build" data-when="2026-12-02T03:11:07.433659+00:00">
     <div class="r-comment-body"><p>Landed r-20261202T025705328939-review-of-local-lane-admission-control-s25-02110b9a1950 on the measured suite pair; <a href="/imas-ambix/evidence/archive/local-lane-admission-control-landed.html#review-of-local-lane-admission-control-s25-02110b9a1950">evidence</a></p></div>
+</div>
+<div class="r-comment" data-section="s25" data-id="c-run-r-20261201T105904538472-local-lane-admission-control-s25" data-who="reckon-build" data-when="2026-12-02T02:56:31Z">
+    <div class="r-comment-body"><p>The serve stop sends scancel --signal=TERM to RUNNING jobs and polls the queue under a bounded 60 s wait so the engine closes inside the job instead of draining the node; PENDING jobs are plain-cancelled without a wait, and the plain cancel survives only as shutdown/restart --force, whose recorded argv is [&quot;scancel&quot;, &quot;77&quot;] with no --signal; 9 new tests pass versus 0 at baseline, the five affected files hold exactly the same 17 pre-existing live-endpoint failures and zero added, and whole-tree Ruff is clean.</p></div>
 </div>
 <div class="r-comment" data-section="s26" data-id="c-run-r-20261202T021756617771-review-of-local-lane-admission-control-s26-79cb38c36307" data-who="reckon-build" data-when="2026-12-02T02:36:18.295Z">
     <div class="r-comment-body"><p>Reviewed run r-20261201T105909651274-local-lane-admission-control-s26 at base dc839043940a8d2c139a5a37b0119f9305771b4f and head 79cb38c36307af33ddbb18b8446cb900d5ae2c9d; recorded a parsed review with goal_fidelity 19, evidence 19, scope_discipline 16, durability 15, fit 18, reuse 17, added_failure_count 0 from that run's own base_arm/head_arm logs (19 failing ids each, sorted diff empty), and three non-blocking findings: the untested serve-side guard at imas_ambix/agent/cli.py:673, `planned` counted hostable at imas_ambix/agent/slurm.py:130, and the redundant per-node `scontrol` reason read beside sinfo `%E` at imas_ambix/agent/slurm.py:180.</p></div>
