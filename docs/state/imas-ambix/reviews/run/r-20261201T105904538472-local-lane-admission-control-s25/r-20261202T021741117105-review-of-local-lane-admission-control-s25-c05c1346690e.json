@@ -1,0 +1,70 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "2026-12-02T02:40:22.054Z",
+  "dimension_dispositions": {
+    "reuse": {
+      "kind": "folded",
+      "node": "repair-of-local-lane-admission-control-s25-c05c1346690e",
+      "recorded_at": "2026-12-02T03:00:10.571218+00:00"
+    }
+  },
+  "dispatched_at": "2026-12-02T02:18:02Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/cli.py",
+      "line": 1108,
+      "severity": "non-blocking",
+      "text": "non-blocking: `_queued_job_states` duplicates the scheduler job-state read the module already owns in `_running_jobs` (imas_ambix/agent/cli.py:1380), including the same \"query failure is distinct from an empty queue\" invariant stated in both docstrings; it is a narrower re-implementation rather than an extension or wrapper, and the two readers now disagree on the account filter (`-u` only here, `-u` plus `-A site.account` there), so a fix to one will not reach the other. The owner's `-j` form cannot report absence, but its no-id form can, so the primitive could have taken `site`."
+    },
+    {
+      "file": "imas_ambix/agent/cli.py",
+      "line": 1123,
+      "severity": "non-blocking",
+      "text": "non-blocking: the stop's failure path is claimed but unguarded \u2014 neither the `squeue` non-zero branch here nor `_scancel`'s non-zero branch (cli.py:1137) is exercised by any test, so the stated property that a failed query raises instead of reading as a disappearance has no assertion that reddens if it is removed."
+    },
+    {
+      "file": "imas_ambix/agent/AGENTS.md",
+      "line": 1828,
+      "severity": "non-blocking",
+      "text": "non-blocking: the section's prose requires \"The ops/lane-cycle procedure names the new stop\", and the operator runbook still says only that `shutdown` \"cancels them\", never the 60 s signal-then-wait or the new `--force` fallback; an operator whose stop now raises after the bounded wait has no documented next step. Neither `ops/lane-cycle/AGENTS.md` nor this file was updated."
+    },
+    {
+      "file": "/home/ITER/mcintos/.config/reckon/crew/runs/r-20261201T105904538472-local-lane-admission-control-s25/manifest.md",
+      "line": 17,
+      "severity": "non-blocking",
+      "text": "non-blocking: the recorded negative-control log collected only 8 tests (`2 failed, 6 deselected in 0.21s`) while the delivered `tests/test_agent_serve_stop.py` holds 9, so the log predates the final test file; I reproduced the same plain-cancel mutation against the delivered file in my own scratch copy and it reddens 4 of 9 (signal-before-wait, bounded-wait report, shutdown-by-default, shutdown-refusal), so the claim holds but the stored log is not the artefact it is cited for."
+    },
+    {
+      "file": "/home/ITER/mcintos/.config/reckon/crew/runs/r-20261201T105904538472-local-lane-admission-control-s25/manifest.md",
+      "line": 18,
+      "severity": "non-blocking",
+      "text": "non-blocking: the base arm ran in a scratch extraction (baseline.log says only \"tree: git archive extraction of the base revision\") but records neither `module.__file__` nor the resolved working directory, so its provenance is asserted rather than shown; had it imported the worktree's changed `imas_ambix` the identical-failure delta would be worthless. The identical 17-id failure set and the strictly +9 passed (92 to 101, exactly the new file) corroborate environment parity, but the header does not carry the check."
+    }
+  ],
+  "item_verdicts": {
+    "diff": "Read commit by commit against 1722ee57: 534eb830 adds the primitive, both CLI wirings and four test files plus the fragment, and c05c1346 rewrites the fragment's measure paragraph to name the revisions and the 9-test register; nothing in either commit is outside the section's subject.",
+    "done_when": "The done_when asks for unit tests over a stubbed scancel and squeue that record argv, plus the fallback flag as its own control; tests/test_agent_serve_stop.py provides the recording SchedulerStub and 9 tests, the manifest's gate command runs it with the four affected files, and the nine pass (verified independently at the reviewed head in a scratch extraction: 9 passed, EXIT=0).",
+    "goal": "The node's goal is plan section 25, a serve stopping inside its job: cli.py:1141 `_stop_serve_jobs` signals TERM and polls the queue under a bounded 60 s wait, `shutdown` (cli.py:1295) and `_execute_restart_cycle.do_cancel` (cli.py:2927) use it, and a plain cancel is reachable only through the new `--force` on both commands; the plan's closing requirement that the ops runbook name the new stop was not done.",
+    "manifest": "Read; it records status complete, 9 new tests, the five-file gate and its 17-failure identical set, the whole-tree lint, and a negative-control log, but its negative-control log predates the final 9-test file (8 collected) and its scratch-tree base arm records no module path or working directory.",
+    "write_paths": "The declared paths are the section's evidence fragment and figure directory; the fragment is written at its declared path and no figure was produced, which is right because the done-when states no measure, while the product and test edits are outside the declared expected paths but are exactly what the goal implies and the fence permits."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node's goal is plan section 25, a serve stopping inside its job; cli.py:1141 adds the stop, cli.py:1295 and cli.py:2927 are its two production callers, and the plan's own sentence requiring the ops runbook to name the signals-then-waits stop is unmet (imas_ambix/agent/AGENTS.md:1828 still says only \"cancels them\").\nVERDICT done_when: the done_when asks for tests over a stubbed scancel and squeue; tests/test_agent_serve_stop.py holds the SchedulerStub and 9 tests, the manifest's gate runs it, and I reproduced 9 passed at the reviewed head (review-head-verify.log).\nVERDICT write_paths: the declared evidence fragment is written at exactly docs/evidence/fragments/local-lane-admission-control/local-lane-admission-control-s25.html and no figure is produced, correctly, since the done_when states no measure; the cli.py and tests/ edits are outside the declared expected paths but are the goal itself and are permitted by the fence.\nVERDICT manifest: read; the manifest records the 101-passed gate with 17 identical pre-existing failures and a red negative-control log, but that log collected 8 tests against a delivered file of 9 and the scratch-tree base arm names no module or working directory.\nVERDICT diff: read commit by commit against 1722ee57; 534eb830 carries the primitive, the two wirings, three updated test files and one new one, and c05c1346 corrects the fragment's measure paragraph, with nothing outside the section's subject.\nCALL_SITES: imas_ambix/agent/cli.py:shutdown, imas_ambix/agent/cli.py:_execute_restart_cycle.do_cancel\nSCORE goal_fidelity: 16\nJUSTIFICATION goal_fidelity: cli.py:1141 implements the stop and both documented commands use it, but the plan's requirement that the ops/lane-cycle procedure name the new stop is absent and imas_ambix/agent/AGENTS.md:1828 still describes a bare cancel.\nSCORE evidence: 15\nJUSTIFICATION evidence: the gate (manifest tests line) runs tests/test_agent_serve_stop.py with the four affected files and records 9 new passes and an unchanged 17-failure set, while baseline.log:1 names only a generic scratch tree and no module path or cwd.\nSCORE scope_discipline: 18\nJUSTIFICATION scope_discipline: every path in 1722ee57..c05c1346 is the fragment at its declared path or code and tests the goal requires, and no figure was added because the done-when states no measure.\nSCORE durability: 17\nJUSTIFICATION durability: with the plain cancel reinstated in cli.py:1182 I reproduced 4 of the 9 new tests failing in my own scratch copy, so the signal-before-wait, bounded-wait, shutdown-default and shutdown-refusal assertions all guard the regression; the claimed squeue-failure path at cli.py:1123 has no such test.\nSCORE fit: 16\nJUSTIFICATION fit: the primitive follows the file's click/subprocess idiom at cli.py:1135 and its 60 s constant, naming nothing the repository naming rules forbid, though it becomes the fourth inline \"cancel then poll the queue\" loop in this module beside cli.py:2150 and cli.py:2901.\nSCORE reuse: 5\nJUSTIFICATION reuse: the stop-and-wait stop capability has no owner (searched cli.py's _running_jobs, _profile_jobs, job_running, the key-rotation wait and cancel_overlap, plus slurm.py and reload.py), but cli.py:1108 `_queued_job_states` re-implements the job-state read that _running_jobs (cli.py:1380) already owns without extending it.\nFINDING imas_ambix/agent/cli.py:1108 non-blocking: `_queued_job_states` duplicates `_running_jobs`'s scheduler-state read and its documented \"query failure distinct from empty queue\" invariant, with a different account filter, so the two readers can drift apart.\nFINDING imas_ambix/agent/cli.py:1123 non-blocking: the failure path that raises rather than reading a failed squeue as a disappearance is claimed in the docstring and the fragment but no test exercises it, so the guard's firing is unshown.\nFINDING imas_ambix/agent/AGENTS.md:1828 non-blocking: the runbook still says `shutdown` \"cancels them\" and never names the signal-then-wait bound or `--force`, though plan section 25 requires the ops/lane-cycle procedure to name the new stop.\nFINDING /home/ITER/mcintos/.config/reckon/crew/runs/r-20261201T105904538472-local-lane-admission-control-s25/manifest.md:17 non-blocking: the recorded negative-control log collected 8 tests while the delivered file has 9, so it predates the delivered artefact; the same mutation reddens 4 of the final 9 when I reproduce it.\nFINDING /home/ITER/mcintos/.config/reckon/crew/runs/r-20261201T105904538472-local-lane-admission-control-s25/manifest.md:18 non-blocking: the base arm ran in a scratch extraction but records no `module.__file__` or resolved cwd, so the arm's provenance is asserted rather than shown.\n",
+  "review_run_id": "r-20261202T021741117105-review-of-local-lane-admission-control-s25-c05c1346690e",
+  "reviewed_base_sha": "1722ee57dba1e20401b19f9d16dad3c8b6bb8e7f",
+  "reviewed_head_sha": "c05c1346690e8d89933644049e9358e65f23cb13",
+  "reviewed_run_id": "r-20261201T105904538472-local-lane-admission-control-s25",
+  "scores": {
+    "durability": 17,
+    "evidence": 15,
+    "fit": 16,
+    "goal_fidelity": 16,
+    "reuse": 5,
+    "scope_discipline": 18
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-02T02:58:49.664352+00:00",
+  "total": 87
+}
