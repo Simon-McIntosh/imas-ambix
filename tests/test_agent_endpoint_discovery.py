@@ -700,6 +700,9 @@ def test_serve_on_changed_port_republishes_document_naming_new_port_and_cards(
 
     monkeypatch.setattr(registry_mod, "_fetch_anonymous_catalog", fetch)
     monkeypatch.setattr(slurm_mod, "submit_script", lambda _script: "42")
+    monkeypatch.setattr(
+        slurm_mod, "partition_replacement_refusal", lambda _partition: None
+    )
 
     result = CliRunner().invoke(
         main,
