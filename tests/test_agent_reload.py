@@ -376,8 +376,17 @@ def test_real_validation_closure_enforces_completion_threshold(
             from pathlib import Path
 
             Path(args[-1]).write_text("saved batch")
+        elif args[0] == "squeue":
+            return SimpleNamespace(
+                returncode=0,
+                stdout="".join(f"{job}|RUNNING\n" for job in world.active),
+                stderr="",
+            )
         elif args[0] == "scancel":
-            world.cancel(args[1])
+            for job in args[1:]:
+                if job.startswith("--"):
+                    continue
+                world.cancel(job)
         else:
             pytest.fail(str(args))
         return SimpleNamespace(returncode=0, stderr="")

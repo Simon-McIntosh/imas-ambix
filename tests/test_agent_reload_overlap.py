@@ -31,7 +31,9 @@ def test_shutdown_refuses_overlap_unless_all(monkeypatch, cancel_all):
     )
     if cancel_all:
         assert result.exit_code == 0, result.output
-        assert ["scancel", "101", "102"] in calls
+        assert any(
+            args[0] == "scancel" and {"101", "102"} <= set(args[1:]) for args in calls
+        )
     else:
         assert result.exit_code != 0
         assert "101" in result.output and "102" in result.output
@@ -345,9 +347,18 @@ def bound_restart(tmp_path, monkeypatch):
     def command(args, **kwargs):
         if args[:3] == ["scontrol", "write", "batch_script"]:
             Path(args[-1]).write_text("saved batch")
+        elif args[0] == "squeue":
+            return SimpleNamespace(
+                returncode=0,
+                stdout="".join(f"{job}|RUNNING\n" for job in world.active),
+                stderr="",
+            )
         elif args[0] == "scancel":
-            world.events.append(("cancel", args[1]))
-            del world.active[args[1]]
+            for job in args[1:]:
+                if job.startswith("--"):
+                    continue
+                world.events.append(("cancel", job))
+                del world.active[job]
         else:
             pytest.fail(str(args))
         return SimpleNamespace(returncode=0, stderr="")
