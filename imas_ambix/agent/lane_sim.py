@@ -37,7 +37,6 @@ from typing import TYPE_CHECKING
 from imas_ambix.agent.lane_utilisation import DEFAULT_MARGIN, percentile_or_none
 from imas_ambix.agent.router import (
     ADMISSION_WINDOW_SECONDS,
-    BORROW_RESERVE,
     DEFAULT_WAIT_BOUND_SECONDS,
     _AdmissionLedger,
 )
@@ -45,7 +44,6 @@ from imas_ambix.agent.router import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
     from pathlib import Path
-    from typing import Any
 
 #: The step the simulation advances by. A gate wait is reported to this
 #: resolution and no finer, so a wait shorter than it reads as no wait.
@@ -72,9 +70,13 @@ LANE_MODEL = "deepseek-v4.1-flash"
 #: The session a lane run without declared sessions belongs to: one session
 #: holding every worker.
 DEFAULT_SESSION = "lane"
-#: The key the superseded rule's offers carry the figure for a session the
-#: document has not yet seen working.
+#: The key the offer rules carry the figure for a session the live map does not
+#: yet name.
 NEW_SESSION = "<new>"
+#: How many free slots the superseded rule held back for each working session
+#: below its share. It is kept here because only this simulation models that
+#: rule; the lane now divides nothing per session.
+BORROW_RESERVE = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,9 +296,11 @@ class Session:
     never end and nothing queued looks like: it holds its runs and takes none of
     the slots it is offered.
 
-    A session launches only from the offer the published document makes it, so
-    the rule's per-session figures are what the run is measured with rather
-    than an accounting the run keeps for itself.
+    A session launches only from the offer the rule makes it, so what the run
+    is measured with is the rule's own arithmetic rather than an accounting the
+    run keeps for itself. ``per_session_reserve`` selects the superseded rule
+    that held a reserve for each session below its share, so a run can be
+    measured against the rule the lane no longer applies.
     """
 
     workers: int
@@ -510,22 +514,26 @@ class LaneSim:
                 "worker_slots_reason": snapshot["worker_slots_reason"],
             }
         )
-        # Each session launches only from the offer the document makes it: the
-        # per-session figure when the document names the session, and the
-        # new-session figure when it does not yet see it working.
-        live = snapshot.get("sessions") or {}
-        unseen = int(snapshot.get("new_session_worker_slots") or 0)
-        if self.per_session_reserve:
-            counters = per_session_reserve_offers(snapshot)
-            self.offers = {
-                name: counters.get(name, counters[NEW_SESSION])
-                for name in self.sessions
-            }
-        else:
-            self.offers = {
-                name: int((live.get(name) or {}).get("worker_slots", unseen))
-                for name in self.sessions
-            }
+        # Each session launches only from the offer the rule made it. The lane no
+        # longer publishes those figures -- the split between sessions is
+        # reckon's -- so the simulation reproduces the rule from the ledger it
+        # drives: the working sessions and the runs each holds, then the pool and
+        # the lane-wide figure the document carries.
+        live = self.ledger.live_session_runs(
+            now=self.t,
+            waiting_runs={str(worker) for worker in self.gate},
+            waiting_sessions=[session for _, session in self.launching],
+        )
+        counters = (
+            per_session_reserve_offers(
+                live, capacity=self.capacity, global_slots=self.slots
+            )
+            if self.per_session_reserve
+            else session_offers(live, capacity=self.capacity, global_slots=self.slots)
+        )
+        self.offers = {
+            name: counters.get(name, counters[NEW_SESSION]) for name in self.sessions
+        }
         return self.slots
 
     def worker_ten_minute_means(self, *, first_hour: float = 3600.0) -> list[float]:
@@ -701,17 +709,68 @@ def simulate_fixed(
     )
 
 
+def _borrowed_slots(
+    *, u: int, fair_share: int, others: Iterable[int], global_slots: int
+) -> int:
+    """One session's offer under the lane-wide reserve rule.
+
+    A session below its share may grow to it while slots are free. A session at
+    or above its share may borrow free slots beyond it, but the lane holds one
+    borrow reserve back in total for the sessions below their share. The
+    simulation offers from this rule so a run is measured with the lane's own
+    arithmetic rather than with one kept beside it.
+    """
+    own_room = max(0, fair_share - u)
+    reserve = BORROW_RESERVE if any(
+        max(0, fair_share - other) for other in others
+    ) else 0
+    return max(0, min(global_slots, max(own_room, global_slots - reserve)))
+
+
+def session_offers(
+    live: Mapping[str, set[str]], *, capacity: int, global_slots: int
+) -> dict[str, int]:
+    """Each session's offer under the lane-wide reserve rule.
+
+    ``live`` maps each working session to the run ids it holds; ``capacity`` is
+    the pool the rule sized at the load, and ``global_slots`` the lane-wide
+    figure it published beside it. ``NEW_SESSION`` carries the figure for a
+    session the map does not yet name.
+    """
+    capacity = int(capacity)
+    if not live:
+        return {NEW_SESSION: global_slots}
+    offers: dict[str, int] = {}
+    if len(live) <= 1:
+        offers = {name: global_slots for name in live}
+    else:
+        fair_share = capacity // len(live)
+        for name, runs in live.items():
+            offers[name] = _borrowed_slots(
+                u=len(runs),
+                fair_share=fair_share,
+                others=[len(held) for holder, held in live.items() if holder != name],
+                global_slots=global_slots,
+            )
+    offers[NEW_SESSION] = _borrowed_slots(
+        u=0,
+        fair_share=capacity // (len(live) + 1),
+        others=[len(runs) for runs in live.values()],
+        global_slots=global_slots,
+    )
+    return offers
+
+
 def _borrowed_slots_per_session(
     *, u: int, fair_share: int, others: Iterable[int], global_slots: int
 ) -> int:
-    """One session's offer under the superseded reserve-per-session rule.
+    """One session's offer when every session below its share holds a reserve.
 
-    The lane used to hold ``BORROW_RESERVE`` slots for *each* working session
-    below its share, so four quiet sessions reserved 8 slots against 7 free and
-    left the session holding the queued work none. The rule has no
-    implementation left to call, because the router holds the reserve once; it
-    is stated here, where a superseded rule is kept so a check can be run
-    against it, and nowhere in the router.
+    Each such session holds ``BORROW_RESERVE`` slots, bounded by the room it
+    needs to reach its share, so the reserves add instead of being held once.
+    The offer is the larger of the session's own room and the free slots the
+    summed reserves leave. ``per_session_reserve`` selects this rule so a run
+    can be measured against it; the lane itself holds the reserve once.
     """
     own_room = max(0, fair_share - u)
     reserve = sum(
@@ -720,40 +779,35 @@ def _borrowed_slots_per_session(
     return max(0, min(global_slots, max(own_room, global_slots - reserve)))
 
 
-def per_session_reserve_offers(document: Mapping[str, Any]) -> dict[str, int]:
+def per_session_reserve_offers(
+    live: Mapping[str, set[str]], *, capacity: int, global_slots: int
+) -> dict[str, int]:
     """Each session's offer under the superseded reserve-per-session rule.
 
-    Read from a published admission document's own fields -- its capacity, its
-    lane-wide slots and each session's live runs -- so the check reads the same
-    figures a reader of the document does. ``NEW_SESSION`` carries the figure
-    for a session the document does not yet name. The offers of a paused
-    document are all zero, because its lane-wide figure is.
+    ``live`` maps each working session to the run ids it holds, so the check
+    reads the same runs the rule did. ``NEW_SESSION`` carries the figure for a
+    session the map does not yet name.
     """
-    capacity = int(document.get("capacity") or 0)
-    global_slots = int(document.get("worker_slots") or 0)
-    live = {
-        str(name): int((entry or {}).get("live_runs") or 0)
-        for name, entry in (document.get("sessions") or {}).items()
-    }
-    offers: dict[str, int] = {}
+    capacity = int(capacity)
+    global_slots = int(global_slots)
     if not live:
-        offers[NEW_SESSION] = global_slots
-        return offers
+        return {NEW_SESSION: global_slots}
+    offers: dict[str, int] = {}
     if len(live) <= 1:
         offers = {name: global_slots for name in live}
     else:
         fair_share = capacity // len(live)
         for name, runs in live.items():
             offers[name] = _borrowed_slots_per_session(
-                u=runs,
+                u=len(runs),
                 fair_share=fair_share,
-                others=[count for other, count in live.items() if other != name],
+                others=[len(held) for holder, held in live.items() if holder != name],
                 global_slots=global_slots,
             )
     offers[NEW_SESSION] = _borrowed_slots_per_session(
         u=0,
         fair_share=capacity // (len(live) + 1),
-        others=list(live.values()),
+        others=[len(runs) for runs in live.values()],
         global_slots=global_slots,
     )
     return offers

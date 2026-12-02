@@ -16,7 +16,6 @@ import asyncio
 import math
 from typing import Any
 
-from imas_ambix.agent.lane_sim import per_session_reserve_offers
 from imas_ambix.agent.request_receipts import (
     COORDINATOR_SESSION_HEADER,
     RUN_ID_HEADER,
@@ -503,13 +502,24 @@ def test_a_malformed_margin_does_not_leave_a_silently_different_gate(tmp_path) -
 
 
 # --- The per-session fair share -------------------------------------------
+# --- The lane-wide worker figure ------------------------------------------
 #
-# Slots are partitioned only when more than one session is working, so a session
-# working alone takes the whole global figure. Each session's runs are the steady
-# two-request runs of ``_live_ledger``: a 400 s span carrying 300 s of service,
-# so the offered load is 0.75 and the capacity at width 12 and the default
-# margin is exactly 24.
+# The admission block publishes one worker-slot figure for the lane, not one
+# per session: dividing it between sessions is the dispatcher's policy and is
+# applied where the queue is ordered. Each run these tests hold is the steady
+# two-request run of ``_session_ledger``: a 400 s span carrying 300 s of
+# service, so the offered load is 0.75 and the capacity at width 12 and the
+# default margin is exactly 24.
 _CAPACITY = 24
+
+#: The figures a per-session split used to add. None of them may appear.
+_PER_SESSION_FIELDS = (
+    "active_sessions",
+    "fair_share",
+    "borrow_reserve",
+    "new_session_worker_slots",
+    "sessions",
+)
 
 
 def _session_ledger(
@@ -522,8 +532,7 @@ def _session_ledger(
 
     The zero-duration filler admission 900 s before ``now`` starts the observed
     span at the full window. When ``idle`` is given, one extra run is admitted
-    and released ``idle`` seconds before ``now``, so its session claims a share
-    in proportion to the time its request was inside the working horizon.
+    and released ``idle`` seconds before ``now``.
     """
     ledger = _AdmissionLedger()
     filler = ledger.admit("r-intro", session="filler", now=now - 900.0)
@@ -542,124 +551,113 @@ def _session_ledger(
     return ledger
 
 
-def test_one_working_session_is_offered_the_whole_global_figure() -> None:
-    """A session working alone takes the server, and the fair share is capacity."""
-    ledger = _session_ledger(_NOW, workers={"A": 10})
-    snapshot = ledger.snapshot(
-        now=_NOW, effective_width=12, verdict="open", wait_bound_seconds=None
-    )
-    assert snapshot["capacity"] == _CAPACITY
-    assert snapshot["worker_slots"] == 14
-    assert snapshot["active_sessions"] == 1
-    assert snapshot["fair_share"] == _CAPACITY
-    assert snapshot["borrow_reserve"] == 2
-    assert snapshot["sessions"] == {"A": {"live_runs": 10, "worker_slots": 14}}
+def _assert_no_per_session_figures(document: dict[str, object]) -> None:
+    for field in _PER_SESSION_FIELDS:
+        assert field not in document, (field, sorted(document))
 
 
-def test_two_working_sessions_divide_the_capacity_and_borrow_around_it() -> None:
-    """With two sessions the fair share is floor(24 / 2) = 12.
+def test_the_admission_block_publishes_no_per_session_figure() -> None:
+    """Two working sessions share one lane-wide figure and nothing else.
 
-    Session A holds 3 workers and B holds 5, so the global figure is
-    24 - 8 = 16. The global figure less the one borrow reserve the lane holds
-    offers each of them 14. A new session is computed as a third with no
-    workers of its own, so its share is floor(24 / 3), and the global figure
-    less that one reserve offers it 14 -- not the 12 a reserve held for each
-    session short of its share would have counted.
+    The split between sessions happens in the dispatcher's queue, so the lane
+    publishes the count it can offer in total. A block carrying a per-session
+    share would invite a reader to size a dispatch from a figure the lane no
+    longer maintains.
     """
     ledger = _session_ledger(_NOW, workers={"A": 3, "B": 5})
     snapshot = ledger.snapshot(
         now=_NOW, effective_width=12, verdict="open", wait_bound_seconds=None
     )
+    _assert_no_per_session_figures(snapshot)
+    assert snapshot["capacity"] == _CAPACITY
+    assert snapshot["live_runs"] == 8
     assert snapshot["worker_slots"] == 16
-    assert snapshot["active_sessions"] == 2
-    assert snapshot["fair_share"] == 12
-    assert snapshot["borrow_reserve"] == 2
-    assert snapshot["sessions"]["A"] == {"live_runs": 3, "worker_slots": 14}
-    assert snapshot["sessions"]["B"] == {"live_runs": 5, "worker_slots": 14}
-    assert snapshot["new_session_worker_slots"] == 14
 
 
-def test_session_idle_past_the_horizon_stops_claiming_a_share() -> None:
-    """A session whose last admission was 200 s ago stops counting.
+def test_two_working_sessions_see_the_same_worker_slots_figure() -> None:
+    """The lane-wide figure does not depend on how the runs are attributed.
 
-    The idle session is 200 s old at the snapshot, and at 180 s the working
-    horizon is short of the window, so only B is working and it is offered the
-    global figure. The control at 100 s shows the same session inside the
-    horizon is counted, so the boundary is the horizon and not the request.
+    The same eight run records are declared under two sessions, then under one,
+    then under a third partition. Every reading is the same figure, because it
+    counts runs in service rather than dividing them between sessions.
     """
-    expired = _session_ledger(_NOW, workers={"B": 4}, idle=200.0)
-    snapshot = expired.snapshot(now=_NOW, effective_width=12, verdict="open")
-    assert snapshot["active_sessions"] == 1
-    assert set(snapshot["sessions"]) == {"B"}
-    assert snapshot["sessions"]["B"]["worker_slots"] == snapshot["worker_slots"]
+    readings = []
+    for workers in ({"A": 3, "B": 5}, {"A": 8}, {"A": 1, "B": 7}, {None: 8}):
+        snapshot = _session_ledger(_NOW, workers=workers).snapshot(
+            now=_NOW, effective_width=12, verdict="open", wait_bound_seconds=None
+        )
+        _assert_no_per_session_figures(snapshot)
+        readings.append((snapshot["live_runs"], snapshot["worker_slots"]))
+    assert readings == [(8, 16)] * 4, readings
 
-    live = _session_ledger(_NOW, workers={"B": 4}, idle=100.0)
-    assert (
-        live.snapshot(now=_NOW, effective_width=12, verdict="open")["active_sessions"]
-        == 2
+
+def test_an_idle_session_stops_counting_toward_the_live_runs() -> None:
+    """A run released past the working horizon holds no slot.
+
+    The idle run is 200 s old at the snapshot, and at 180 s the working horizon
+    is short of it, so only B's four runs are live. The control at 100 s shows
+    the same run inside the horizon is counted, so the boundary is the horizon
+    and not the request.
+    """
+    expired = _session_ledger(_NOW, workers={"B": 4}, idle=200.0).snapshot(
+        now=_NOW, effective_width=12, verdict="open"
     )
+    assert expired["live_runs"] == 4
+
+    live = _session_ledger(_NOW, workers={"B": 4}, idle=100.0).snapshot(
+        now=_NOW, effective_width=12, verdict="open"
+    )
+    assert live["live_runs"] == 5
 
 
-def test_session_less_runs_form_one_unattributed_session() -> None:
-    """Runs declared with no session are grouped under one session.
+def test_session_less_runs_count_toward_the_lane_wide_figure() -> None:
+    """Runs admitted with no session header are runs in service like any other.
 
-    Three runs with no session header still share the lane with any session
-    that has one, so they are grouped together as ``unattributed`` rather than
-    left out of the share. They are working alone here, so they take the whole
-    global figure of 24 - 3 = 21.
+    Three such runs working alone leave 21 slots at the measured capacity of
+    24. Their missing attribution changes nothing about the figure the lane
+    offers.
     """
     ledger = _session_ledger(_NOW, workers={None: 3})
     snapshot = ledger.snapshot(
         now=_NOW, effective_width=12, verdict="open", wait_bound_seconds=None
     )
-    assert snapshot["active_sessions"] == 1
-    assert snapshot["sessions"] == {
-        "unattributed": {"live_runs": 3, "worker_slots": 21}
-    }
+    _assert_no_per_session_figures(snapshot)
     assert snapshot["worker_slots"] == 21
 
 
-def test_paused_verdict_zeroes_every_per_session_figure() -> None:
-    """A paused verdict clamps the global figure, and each share with it."""
+def test_paused_verdict_zeroes_the_lane_wide_figure() -> None:
+    """A paused verdict admits nothing, whatever the sessions hold.
+    """
     ledger = _session_ledger(_NOW, workers={"A": 2, "B": 12})
     snapshot = ledger.snapshot(now=_NOW, effective_width=12, verdict="paused")
+    _assert_no_per_session_figures(snapshot)
     assert snapshot["worker_slots"] == 0
-    for session in snapshot["sessions"].values():
-        assert session["worker_slots"] == 0
-    assert snapshot["sessions"]["A"]["live_runs"] == 2
-    assert snapshot["new_session_worker_slots"] == 0
+    assert snapshot["worker_slots_reason"] == "paused"
 
 
-def test_session_figures_divide_the_assumed_capacity_when_the_load_is_unstated() -> (
-    None
-):
-    """A thin record still offers a session its share of the assumed capacity.
+def test_a_thin_record_offers_its_assumed_capacity_with_no_session_figure() -> None:
+    """Two live runs are below the minimum the load rests on.
 
-    Two live runs are below the minimum the load rests on, so capacity is the
-    gate's own width, 12, and the per-session figures divide that same capacity:
-    one session working alone takes the whole figure of 12 - 2 = 10.
+    The capacity is then the gate's own width, 12, and the lane-wide figure is
+    that less the two runs. Nothing is divided per session.
     """
     ledger = _session_ledger(_NOW, workers={"A": 2})
     assumed = ledger.snapshot(now=_NOW, effective_width=12, verdict="open")
+    _assert_no_per_session_figures(assumed)
     assert assumed["live_runs"] == 2
     assert assumed["requests_per_run"] is None
     assert assumed["worker_slots_basis"] == "assumed"
     assert assumed["capacity"] == 12
     assert assumed["worker_slots"] == 10
-    assert assumed["active_sessions"] == 1
-    assert assumed["fair_share"] == 12
-    assert assumed["borrow_reserve"] == 2
-    assert assumed["new_session_worker_slots"] == 8
-    assert assumed["sessions"] == {"A": {"live_runs": 2, "worker_slots": 10}}
 
 
-def test_session_share_is_keyed_from_the_caller_declared_headers() -> None:
-    """The session a request declared is the session its run is grouped under.
+def test_session_identity_is_keyed_from_the_caller_declared_headers() -> None:
+    """The session a request declared is grouped under the session its header named.
 
     The request path reads both identities from the caller's own headers, so
-    the session that shares the lane is the one the caller named rather than
+    the session the lane counts is the one the caller named rather than
     anything the router infers from the connection. The history floor is
-    lowered only so a router a second old still publishes a share to read.
+    lowered only so a router a second old still publishes a measured figure.
     """
 
     async def exercise() -> None:
@@ -680,78 +678,31 @@ def test_session_share_is_keyed_from_the_caller_declared_headers() -> None:
                         (COORDINATOR_SESSION_HEADER.encode(), b"s-alpha"),
                     ],
                 )
-                assert _status(response) == 200
+            assert _status(response) == 200
             app._generation_gate._admissions._min_history = 0.0
             snapshot: dict[str, Any] = app._generation_gate.admission_document()
 
+        _assert_no_per_session_figures(snapshot)
         assert snapshot["requests_per_run"] is not None
-        assert set(snapshot["sessions"]) == {"s-alpha"}
-        assert snapshot["sessions"]["s-alpha"]["live_runs"] == 3
-        assert snapshot["active_sessions"] == 1
+        assert snapshot["live_runs"] == 3
 
     asyncio.run(exercise())
 
 
-def test_a_session_with_the_work_is_offered_the_slots_idle_sessions_leave() -> None:
-    """Five sessions, 11 live runs and 5 free slots: the busy session gets 3.
-
-    At capacity 16 the fair share is floor(16 / 5) = 3. Four of the five
-    sessions are below the share, and the lane holds one reserve of 2 for them
-    in total, so the session already past its share is offered the 3 slots left
-    beyond that reserve rather than the 0 a reserve per session left it. Each
-    session below its share is still offered its room to grow to its share: B,
-    D and E hold 1 run and need 2 more, C holds 2 and needs 1.
+def test_a_busy_session_is_not_published_a_share_of_the_free_slots() -> None:
+    """Five sessions, 11 live runs and 5 free slots: the lane publishes 5.
 
     The capacity is 16 at width 8 because the steady runs offer the load 0.75
-    the default margin sizes against: floor(1.5 * 8 / 0.75) = 16.
+    the default margin sizes against. Which session may take those five is the
+    dispatcher's decision; the lane publishes only the total.
     """
-
-    ledger = _session_ledger(_NOW, workers={"A": 6, "B": 1, "C": 2, "D": 1, "E": 1})
+    ledger = _session_ledger(
+        _NOW, workers={"A": 6, "B": 1, "C": 2, "D": 1, "E": 1}
+    )
     document = ledger.snapshot(
         now=_NOW, effective_width=8, verdict="open", wait_bound_seconds=None
     )
-
+    _assert_no_per_session_figures(document)
     assert document["capacity"] == 16
     assert document["live_runs"] == 11
     assert document["worker_slots"] == 5
-    assert document["active_sessions"] == 5
-    assert document["fair_share"] == 3
-    assert document["sessions"]["A"]["live_runs"] == 6
-
-    offered = {
-        name: entry["worker_slots"] for name, entry in document["sessions"].items()
-    }
-    assert offered == {"A": 3, "B": 3, "C": 3, "D": 3, "E": 3}, offered
-    # B, D and E need 2 runs to reach the share and C needs 1; each is offered
-    # 3, so the reserve holds none of them below its room.
-    for name, runs in (("B", 1), ("C", 2), ("D", 1), ("E", 1)):
-        assert offered[name] >= 3 - runs, (name, offered)
-
-
-def test_a_reserve_per_session_leaving_nothing_for_the_queued_session() -> None:
-    """Negative control: the reserve held once per session starves the work.
-
-    The same document under the rule the lane ran, which held
-    ``BORROW_RESERVE`` slots for each session below its share: B, D and E each
-    reserve 2 and C reserves 1, 7 slots against the 5 that are free, so the
-    session holding the 6 runs is offered nothing. The two rules read the same
-    document's capacity, share and live runs, so a check that could only ever
-    see one offer is not measuring the reserve.
-    """
-    ledger = _session_ledger(_NOW, workers={"A": 6, "B": 1, "C": 2, "D": 1, "E": 1})
-    document = ledger.snapshot(
-        now=_NOW, effective_width=8, verdict="open", wait_bound_seconds=None
-    )
-    assert document["fair_share"] == 3
-    assert document["worker_slots"] == 5
-
-    per_session = per_session_reserve_offers(document)
-    # Hand arithmetic on the same runs: B and D and E reserve min(3-1, 2) = 2
-    # each and C reserves min(3-2, 2) = 1.
-    assert 3 * 2 + 1 == 7
-    assert document["worker_slots"] < 3 * 2 + 1
-    assert per_session["A"] == 0
-    # The lane's own rule offers what the reserves took: the offer is not an
-    # artefact of having been passed a different document.
-    assert document["sessions"]["A"]["worker_slots"] >= 3
-    assert per_session["A"] < document["sessions"]["A"]["worker_slots"]

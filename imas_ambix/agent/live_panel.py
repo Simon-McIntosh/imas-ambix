@@ -112,22 +112,6 @@ WORKER_SLOT_FIELDS = (
     "unkeyed_gate_wait_p90_seconds",
 )
 
-#: The per-session share fields the lane block copies when the lane publishes
-#: them. They answer a dispatcher's second question: not how many slots the lane
-#: has, but how many belong to the session dispatching. ``sessions`` maps each
-#: working session to its run count and its slot figure, and
-#: ``new_session_worker_slots`` is the figure for a session the router has not
-#: yet seen. They are copied beside the worker-slot fields rather than in place
-#: of them, and only when the lane published them, so a lane that has not
-#: published a share leaves it absent rather than null.
-SESSION_SLOT_FIELDS = (
-    "active_sessions",
-    "fair_share",
-    "borrow_reserve",
-    "new_session_worker_slots",
-    "sessions",
-)
-
 #: The engine's capacity figures the lane block copies when the lane publishes
 #: them. They describe the pool the engine holds and the load it carries --
 #: ``hicache_host`` carries ``used_fraction``, the share of the host-tier store
@@ -697,7 +681,7 @@ def lane_block(
             block["admission"]["utilisation"] = utilisation
         slots = {
             key: admission.get(key)
-            for key in (*WORKER_SLOT_FIELDS, *SESSION_SLOT_FIELDS)
+            for key in WORKER_SLOT_FIELDS
             if key in admission
         }
         if slots:
