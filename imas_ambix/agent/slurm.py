@@ -122,13 +122,14 @@ def overlap_room(profile: ModelProfile, site: SiteConfig) -> tuple[bool, str]:
         return False, f"cannot establish overlap room: {error}"
 
 
-# A node in one of these states can accept a new allocation. Everything else --
-# DRAINING, DRAINED, DOWN, FAIL, MAINT, NOT_RESPONDING -- cannot, and a
-# single-node partition where every node is in one of them would leave a
-# cancelled serve with nowhere to be replaced.
-_HOSTING_NODE_STATES = frozenset(
-    {"idle", "mixed", "allocated", "completing", "planned"}
-)
+# A node in one of these states can accept a new allocation. DRAINING, DRAINED,
+# DOWN, FAIL, MAINT and NOT_RESPONDING cannot, and neither can PLANNED: the
+# backfill scheduler has already promised that node to a higher-priority job,
+# so a new allocation there waits for that job rather than starting. COMPLETING
+# stays: it is a cleanup state that returns to idle by itself, like an
+# allocation about to start, whereas every excluded state here clears only on
+# an operator's action or on another job finishing first.
+_HOSTING_NODE_STATES = frozenset({"idle", "mixed", "allocated", "completing"})
 
 
 def _scheduler_query(args: list[str]) -> str:
@@ -177,28 +178,21 @@ def partition_replacement_refusal(
     restart when the scheduler is briefly unreachable.
     """
     try:
-        listing = query(["sinfo", "-h", "-p", partition, "-N", "-o", "%N|%T"])
+        listing = query(["sinfo", "-h", "-p", partition, "-N", "-o", "%N|%T|%E"])
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
     nodes = [
-        tuple(part.strip() for part in line.split("|", 1))
+        tuple(part.strip() for part in line.split("|", 2))
         for line in listing.splitlines()
         if line.strip()
     ]
     if not nodes:
         return None
     blocked: list[str] = []
-    for node, state in nodes:
+    for node, state, reason in nodes:
         if _node_is_hostable(state):
             return None
-        reason = ""
-        try:
-            detail = query(["scontrol", "show", "node", node, "-o"])
-            # A reason is free text with spaces in it, so it cannot go through
-            # the whitespace-keyed field split. scontrol prints it last.
-            match = re.search(r"\bReason=(.*)$", detail)
-            reason = match.group(1).strip() if match is not None else ""
-        except (OSError, ValueError, subprocess.TimeoutExpired):
+        if reason.strip() in {"", "(null)", "None"}:
             reason = ""
         blocked.append(f"{node} {state.strip()}" + (f" ({reason})" if reason else ""))
     return (

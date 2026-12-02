@@ -1,8 +1,10 @@
 """A restart must not cancel a serve whose replacement has nowhere to run.
 
 The scheduler state is read before anything is cancelled. A partition whose
-every node is drained, down or failing cannot start the replacement, so the
-commands refuse and name each node with the reason SLURM records for it.
+every node is drained, down, planned or failing cannot start the replacement,
+and on a single-node partition one drain is enough to leave the lane with no
+engine. Both commands refuse then, naming each node and the reason SLURM
+records for it.
 """
 
 from __future__ import annotations
@@ -17,36 +19,30 @@ from imas_ambix.cli import main
 
 # Captured from the single-node GPU partition after a serve was cancelled there
 # and its step outlived `UnkillableStepTimeout`, which drained the node.
-DRAINING_SINFO = "98dci4-gpu-0003|draining\n"
-DRAINING_SCONTROL = (
-    "NodeName=98dci4-gpu-0003 Arch=x86_64 CoresPerSocket=32 "
-    "CPUAlloc=0 CPUEfctv=64 CPUTot=64 CPULoad=0.00 "
-    "Gres=gpu:8 NodeAddr=98dci4-gpu-0003 NodeHostName=98dci4-gpu-0003 "
-    "RealMemory=1536000 AllocMem=0 FreeMem=1510000 State=DRAINING "
-    "ThreadsPerCore=1 Partitions=betelgeuse CfgTRES=cpu=64,mem=1536000M,"
-    "gres/gpu=8 AllocTRES= "
-    "Reason=Kill task failed [root@2026-10-17T07:40:32]"
+DRAINING_SINFO = (
+    "98dci4-gpu-0003|draining|Kill task failed [root@2026-10-17T07:40:32]\n"
 )
-IDLE_SINFO = "98dci4-gpu-0003|idle\n"
-IDLE_SCONTROL = DRAINING_SCONTROL.replace("State=DRAINING", "State=IDLE")
+IDLE_SINFO = "98dci4-gpu-0003|idle|(null)\n"
 
 
-def _captured(sinfo: str, scontrol: str):
-    """A scheduler query answering from captured output."""
+def _captured(sinfo: str):
+    """A scheduler query answering from one captured ``sinfo`` listing.
+
+    State and drain reason arrive in the same call, so no second query may be
+    made; asking for one fails the test.
+    """
 
     def query(args: list[str]) -> str:
-        if args[0] == "sinfo":
-            return sinfo
-        if args[0] == "scontrol":
-            return scontrol
-        raise AssertionError(f"unexpected scheduler query: {args}")
+        if args[0] != "sinfo":
+            raise AssertionError(f"unexpected scheduler query: {args}")
+        return sinfo
 
     return query
 
 
 def test_draining_single_node_partition_refuses_the_replacement():
     refusal = partition_replacement_refusal(
-        "betelgeuse", query=_captured(DRAINING_SINFO, DRAINING_SCONTROL)
+        "betelgeuse", query=_captured(DRAINING_SINFO)
     )
     assert refusal is not None
     assert "98dci4-gpu-0003" in refusal
@@ -55,56 +51,48 @@ def test_draining_single_node_partition_refuses_the_replacement():
 
 def test_idle_single_node_partition_allows_the_replacement():
     assert (
-        partition_replacement_refusal(
-            "betelgeuse", query=_captured(IDLE_SINFO, IDLE_SCONTROL)
-        )
-        is None
+        partition_replacement_refusal("betelgeuse", query=_captured(IDLE_SINFO)) is None
     )
 
 
 def test_one_schedulable_node_is_enough_on_a_multi_node_partition():
-    sinfo = "node-a|drained\nnode-b|mixed\n"
-    assert partition_replacement_refusal("p", query=_captured(sinfo, "")) is None
+    sinfo = "node-a|drained|Kill task failed\nnode-b|mixed|(null)\n"
+    assert partition_replacement_refusal("p", query=_captured(sinfo)) is None
 
 
 def test_every_unusable_node_is_named_with_its_reason():
-    sinfo = "node-a|drained\nnode-b|down\n"
-    reasons = {
-        "node-a": DRAINING_SCONTROL.replace(
-            "NodeName=98dci4-gpu-0003", "NodeName=node-a"
-        ).replace("State=DRAINING", "State=DRAINED"),
-        "node-b": DRAINING_SCONTROL.replace(
-            "NodeName=98dci4-gpu-0003", "NodeName=node-b"
-        )
-        .replace("State=DRAINING", "State=DOWN")
-        .replace("Kill task failed", "Not responding"),
-    }
-
-    def query(args: list[str]) -> str:
-        if args[0] == "sinfo":
-            return sinfo
-        return reasons[args[3]]
-
-    refusal = partition_replacement_refusal("p", query=query)
+    sinfo = "node-a|drained|Kill task failed\nnode-b|down|Not responding\n"
+    refusal = partition_replacement_refusal("p", query=_captured(sinfo))
     assert refusal is not None
     assert "node-a" in refusal and "node-b" in refusal
     assert "Kill task failed" in refusal
     assert "Not responding" in refusal
 
 
+def test_a_planned_node_is_not_a_host():
+    """The backfill scheduler has already promised a PLANNED node to another job."""
+    sinfo = "98dci4-gpu-0003|planned|ReqNodeNotAvail, Reserved for maintenance\n"
+    refusal = partition_replacement_refusal("p", query=_captured(sinfo))
+    assert refusal is not None
+    assert "98dci4-gpu-0003" in refusal
+    assert "Reserved for maintenance" in refusal
+
+
 def test_a_drain_flag_beside_a_runnable_state_is_not_a_host():
     """``IDLE+DRAIN`` cannot take work even though its base state is IDLE."""
-    assert (
-        partition_replacement_refusal("p", query=_captured("node-a|idle+drain\n", ""))
-        is not None
-    )
+    sinfo = "node-a|idle+drain|Kill task failed\n"
+    assert partition_replacement_refusal("p", query=_captured(sinfo)) is not None
 
 
 def test_a_not_responding_marker_is_not_a_host():
-    assert (
-        partition_replacement_refusal("p", query=_captured("node-a|idle*\n", ""))
-        is not None
-    )
+    sinfo = "node-a|idle*|Not responding\n"
+    assert partition_replacement_refusal("p", query=_captured(sinfo)) is not None
+
+
+def test_a_completing_node_is_a_host():
+    """COMPLETING is cleanup that returns to idle by itself, not a held node."""
+    sinfo = "node-a|completing|(null)\n"
+    assert partition_replacement_refusal("p", query=_captured(sinfo)) is None
 
 
 def test_an_unreadable_partition_is_not_treated_as_drained():
@@ -115,7 +103,7 @@ def test_an_unreadable_partition_is_not_treated_as_drained():
 
 
 def test_an_empty_partition_listing_is_not_evidence_of_a_drained_partition():
-    assert partition_replacement_refusal("p", query=_captured("", "")) is None
+    assert partition_replacement_refusal("p", query=_captured("")) is None
 
 
 def _restart_runner(monkeypatch, refusal):
@@ -200,3 +188,63 @@ def test_restart_proceeds_when_the_partition_can_host_the_replacement(monkeypatc
 
     assert result.exit_code == 0, result.output
     assert len(executed) == 1
+
+
+class _Placement:
+    name = "betelgeuse"
+    partition = "betelgeuse"
+
+
+class _Site:
+    default_port = 18810
+
+    def resolve_server(self, _server):
+        return _Placement()
+
+    @classmethod
+    def from_env(cls):
+        return cls()
+
+
+def _serve_runner(monkeypatch, refusal):
+    submitted: list[str] = []
+    monkeypatch.setattr(cli_mod, "SiteConfig", _Site)
+    monkeypatch.setattr(
+        cli_mod, "_load_profile", lambda _slug: load_profile("deepseek-v4-1-flash")
+    )
+    monkeypatch.setattr(cli_mod, "_resolve_serve_auth", lambda *_a: None)
+    monkeypatch.setattr(cli_mod, "_require_engine_environment", lambda *_a: None)
+    monkeypatch.setattr(cli_mod, "_running_ambix_job_on_port", lambda *_a: None)
+    monkeypatch.setattr(
+        slurm_mod, "generate_serve_script", lambda *a, **k: "#!/bin/bash\n"
+    )
+    monkeypatch.setattr(slurm_mod, "submit_script", submitted.append)
+    monkeypatch.setattr(cli_mod, "_republish_endpoint_document", lambda *_a: None)
+    monkeypatch.setattr(
+        slurm_mod, "partition_replacement_refusal", lambda _partition: refusal
+    )
+    return CliRunner(), submitted
+
+
+def test_serve_refuses_before_it_submits_when_no_node_could_host_it(monkeypatch):
+    runner, submitted = _serve_runner(
+        monkeypatch,
+        "partition betelgeuse has no node that could host a replacement: "
+        "98dci4-gpu-0003 draining (Kill task failed [root@2026-10-17T07:40:32])",
+    )
+
+    result = runner.invoke(main, ["agent", "serve", "deepseek-v4-1-flash"])
+
+    assert result.exit_code != 0, result.output
+    assert "Refusing to submit a serve" in result.output
+    assert "98dci4-gpu-0003" in result.output
+    assert submitted == []
+
+
+def test_serve_submits_when_the_partition_can_host_the_replacement(monkeypatch):
+    runner, submitted = _serve_runner(monkeypatch, None)
+
+    result = runner.invoke(main, ["agent", "serve", "deepseek-v4-1-flash"])
+
+    assert result.exit_code == 0, result.output
+    assert len(submitted) == 1
