@@ -2410,15 +2410,17 @@ def _deploy_openrouter_proxy(site: SiteConfig, native_release: str) -> None:
 
 
 def _deploy_launcher(name: str, path, content: str, mode: int = 0o755) -> None:
-    """Write a generated artifact to *path* (group-matched), or raise."""
-    import shutil
+    """Write a generated artifact to *path*, or raise.
 
+    Both the directory and the file are created without group or other write
+    so a deployed artifact cannot be replaced by another user. The group is
+    not remapped: every deploy target is under the operator's own home, where
+    only that account reads the file.
+    """
     try:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
         path.write_text(content, encoding="utf-8")
         path.chmod(mode)
-        # Match the parent dir's group so the storage group can use it.
-        shutil.chown(path, group=path.parent.stat().st_gid)
     except OSError as exc:
         raise click.ClickException(f"Failed to deploy {name} to {path}: {exc}") from exc
     console.print(f"[green]Deployed {name}[/] → {path}")
