@@ -1,0 +1,120 @@
+{
+  "absent_items": [],
+  "completed_at": "2026-12-03T11:44:42.467Z",
+  "dispatched_at": "2026-12-03T11:41:40Z",
+  "findings": [
+    {
+      "anchor": "imas_ambix/agent/registry.py:352",
+      "id": "reuse_search-1",
+      "reason": "the section must shrink to the rebuild and dated copy, and its negative control (\"at the base revision status with no registry reports no serve and exits zero\") must be re-checked against a base that already resolves the registry under home.",
+      "text": "\u00a74's deliverable \"the registry lives under home with a dated copy\" is already implemented: `state_home()` and `registration_directory()` pin the registry to the operator state home, and `tests/test_agent_registry_lives_under_home.py:1` pins that was the deliberate repair, so only the rebuild command and the dated copy are new work.",
+      "type": "reuse_search",
+      "would_change": true
+    },
+    {
+      "anchor": "tests/test_agent.py:461",
+      "id": "reuse_search-2",
+      "reason": "the write path `tests/test_agent.py` names the wrong file, so a node would edit tests that do not carry the defect and leave the real ones untouched.",
+      "text": "\u00a76 states the weights-reading restart cases live in `tests/test_agent.py`, but the two cases there (`test_restart_forwards_serve_walltime_and_speculative_override`, `test_restart_dry_run_cancels_nothing_when_a_serve_is_live`) run `--dry-run` and read no weights; the weights preflight cases are in `tests/test_agent_restart_validation.py:143` and `:151`, and `tests/test_agent_restart_partition_drain.py:137` monkeypatches `weights_preflight` away entirely.",
+      "type": "reuse_search",
+      "would_change": true
+    },
+    {
+      "anchor": "imas_ambix/agent/profile.py:958",
+      "id": "duplicate_owner-1",
+      "reason": "without `profile.py` in the write paths the node must either fork a second credentials-path resolver or be fenced out of the one property that moves every consumer at once.",
+      "text": "\u00a73's write paths (`cli.py`, `slurm.py`, `litellm_service.py`, `AGENTS.md`, a test) omit `profile.py`, where `SiteConfig.api_key_file` returns `Path(self.base_dir) / \"agents\" / \".env\"` \u2014 the single owner of the credentials path, which those consumers resolve through.",
+      "type": "duplicate_owner",
+      "would_change": true
+    },
+    {
+      "anchor": "imas_ambix/agent/profile.py:963",
+      "id": "duplicate_owner-2",
+      "reason": "the brief must hand the node `profile.py` as the owning file, or it will add a home-path constant in `cli.py` as a second launcher location beside the derived one.",
+      "text": "\u00a72's write paths omit `profile.py`, where `SiteConfig.clive_path` returns `Path(self.base_dir) / \"agents\" / \"clive\"`; the deploy writes to `site.clive_path` (`cli.py:2348`) and every consumer resolves the same property, so the launcher relocation is one property change, not a `cli.py`/`clive.py` change.",
+      "type": "duplicate_owner",
+      "would_change": true
+    },
+    {
+      "anchor": "imas_ambix/agent/watch.py:1088",
+      "id": "duplicate_owner-3",
+      "reason": "a credit implemented beside `gpu_watch` would be a second coverage computation over the same index and the monitor would report two figures that can disagree; the owner is `watch.py`'s `Period`.",
+      "text": "\u00a75's write paths (`gpu_watch`, `serving_receipts.py`, a test) omit `watch.py`, which owns the coverage figure (`covered = min(period, coverage)` in `Period`, sourced from `TelemetryIndex.partitioned_total(...).coverage` at `telemetry_index.py:1964`), so the credit and the two-part recorded/credited storage have no owner in the declared scope.",
+      "type": "duplicate_owner",
+      "would_change": true
+    },
+    {
+      "anchor": "imas_ambix/agent/slurm.py:1",
+      "id": "duplicate_owner-4",
+      "reason": "a duplicate scheduler query drifts from the owner the way the plan's own \u00a71 table describes for duplicated state; the brief should name `slurm.py` as the query owner to extend.",
+      "text": "\u00a74's rebuild \"from the scheduler's own record of the job\" must read `squeue`, but \u00a74's write paths (`registry.py`, `cli.py`, a test) omit `slurm.py`, the module that owns the scheduler query, inviting a second `squeue` reader inside `registry.py`.",
+      "type": "duplicate_owner",
+      "would_change": true
+    },
+    {
+      "anchor": "imas_ambix/agent/telemetry_retention.py:1",
+      "id": "duplicate_owner-5",
+      "reason": "listing the receipts-retirement module as a write path invites a second retention owner beside the index's own one; the brief should scope \u00a78 to `telemetry_index.py` plus `index_placement.py` only.",
+      "text": "\u00a78 lists `telemetry_retention.py` as a write path, but that module retires raw receipt *files* against their compacted siblings (module docstring, `telemetry_retention.py:1`); bounding the 6.08 GB SQLite *index* belongs to `telemetry_index.py`, which owns the file and its `vacuum()` (`telemetry_index.py:1101`).",
+      "type": "duplicate_owner",
+      "would_change": true
+    },
+    {
+      "anchor": "imas_ambix/agent/profile.py:877",
+      "id": "duplicate_owner-6",
+      "reason": "the record's producer and its consumer would each resolve the environment directory independently, so a moved `engine_env_root` silently validates the wrong tree.",
+      "text": "\u00a77's write paths (`envs`, `slurm.py`, `cli.py`, a test) omit `profile.py`, where `env_dir()` resolves the engine environment the record must describe, and the existing `agent setup` command (`cli.py:4568`) already copies the engine pyproject and syncs it \u2014 the record should extend that path rather than sit beside it.",
+      "type": "duplicate_owner",
+      "would_change": true
+    },
+    {
+      "anchor": "imas_ambix/agent/cli.py:4568",
+      "id": "deep_module-1",
+      "reason": "a single precondition gate the serve/deploy/start path calls would hide all three behind one interface and keep the refusal vocabulary in one place; three bespoke checks spread the same behaviour across three call sites.",
+      "text": "the three refusals the plan adds (\u00a72 group-writable deploy target, \u00a73 mode-640 credentials file and absent key, \u00a77 environment-record mismatch) are three separate checks placed wherever each section lands, although all three answer one question \u2014 \"is this submission safe to make?\" \u2014 before a job is submitted or a file deployed.",
+      "type": "deep_module",
+      "would_change": true
+    },
+    {
+      "anchor": "the-lane-restarts-from-git-and-home#s3",
+      "id": "interface_budget-1",
+      "reason": "with the supplied refusal_families at 0, every new refusal is net-new surface, and the section must either consolidate the family (one precondition gate, one refusal vocabulary) or state why it cannot.",
+      "text": "the section adds refusal families (mode-640 file refused naming the file and its mode; a start with a required key absent exits before any scheduler call naming the key) with no statement of what it retires or merges, or why nothing can be; \u00a72 and \u00a77 add one each more.",
+      "type": "interface_budget",
+      "would_change": true
+    }
+  ],
+  "plan_commit": "bf6bf9524004afe4a25258c22491775f29287620",
+  "plan_fingerprint": "74c715c725abc841e4f6336d49a8ad63affaad7d7dad0d3266f18162cf811892",
+  "plan_slug": "the-lane-restarts-from-git-and-home",
+  "plan_version": 0,
+  "project": "imas-ambix",
+  "responses": {},
+  "review_run_id": "r-20261203T114109601005-plan-review-of-the-lane-restarts-from-git-and-home",
+  "reviewed_blob_sha": "4b08a95471f781e5346b7877a19e8772871369c9",
+  "rubric": "design",
+  "rubric_items": {
+    "deep_module": "a finding \u2014 the three permission refusals (\u00a72 group-writable target, \u00a73 mode-640 file and absent key, \u00a77 environment-record mismatch) are three bespoke pre-submit checks over the same \"refuse before submitting a job\" machinery, where one precondition gate would hide the behaviour behind a single interface.",
+    "duplicate_owner": "a finding \u2014 four sections name write paths that exclude the file owning the mechanism they change: `profile.py` owns the launcher path, the credentials path and the engine-env directory, `watch.py` owns coverage, and `slurm.py` owns the scheduler query; each excluded file lets the node add a second owner instead of extending the real one.",
+    "interface_budget": "a finding \u2014 public_definitions 0, cli_options 0, mcp_views 0, refusal_families 0; \u00a72, \u00a73 and \u00a77 each add a new refusal family (group-writable deploy target, mode-640 credentials file, absent key, environment-record mismatch) and none states what it retires or merges, or why nothing can be.",
+    "reuse_search": "a finding \u2014 the registry is already pinned to the operator state home (`registry.state_home()`, `registry.py:352`, and `tests/test_agent_registry_lives_under_home.py`), so \u00a74's first clause restates implemented work; \u00a78's snapshot-under-home read path also already exists (`index_placement.SNAPSHOT_DIR`, `index_placement.snapshot_exists()` called at `cli.py:3738`); and \u00a76 names a test file the described defect does not live in.",
+    "thin_wrapper": "pass \u2014 \u00a74's rebuild is a genuine extension of `registry.write_registration` (it synthesises a `ServeRegistration` the existing writer consumes) rather than a parallel passthrough; no thin wrapper over existing machinery was found in the design as stated."
+  },
+  "section_digests": {
+    "_document": "eb04bd55fe386d2418c36fd772e473bacc591ab82d405784e2a5ea6c50077418",
+    "s1": "6c193dcf229b9683e98b27705c1cd3d41882fc20b1405b31dfb3001e7c7fd6de",
+    "s10": "ccda955c930b8ea4b5c373c9d8785fc41f35b9e3be74d2d3fead3f4a6af98e55",
+    "s2": "33dc0fcf86c09ab9ecdcbd3774ebb46e70e87ce42cb5d2026d61ffff2fb050e9",
+    "s3": "8d71701843369e66beecfb1b7873dd7350bf8d3a33a679fb784351af07fa20db",
+    "s4": "4e36d5d97e52aa3ba37ef0a40979f420247ceadb0ac7c67f8abdd320e0cc4413",
+    "s5": "14ab0cabd87d1064ad4c9fa4bfae136b76e2df5363d0e94231cf0aafb528ccbe",
+    "s6": "78500f7e397c9e95ef11e66161db72e7058d3daea8717851b6ee596a59e434f2",
+    "s7": "e9d991e78047f56b9be5568e94b98727d5f95478e759d3d73afd282386c829a1",
+    "s8": "db5409e6c366d9fe772a9ba6725598e6807fe226994d71c19a5a2071749e86c0",
+    "s9": "b1152a527d91b7bbfb52c7785ed260417aefcdccfb344b8bdfa3c1141d75cb2a"
+  },
+  "status": "ready",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T11:44:47.800806+00:00",
+  "total": null
+}
