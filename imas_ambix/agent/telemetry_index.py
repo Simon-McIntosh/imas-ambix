@@ -362,6 +362,13 @@ class PartitionedTotal:
     total: float | None
     coverage: float
     runs: int
+    #: The union of the contributing runs' spans, clipped to the window, as
+    #: disjoint ``(start, end)`` pairs in ascending order. ``coverage`` is their
+    #: total length; the spans themselves are carried because a reader that must
+    #: name *where* the record was silent -- a gap that can be credited from
+    #: another source -- cannot recover that publication. Empty when no run
+    #: contributed, which is the same case ``total`` reports as ``None``.
+    spans: tuple[tuple[float, float], ...] = ()
 
 
 def _section_text(row: Mapping[str, Any], name: str) -> str | None:
@@ -881,14 +888,14 @@ def _run_closing(
     return closing
 
 
-def _union_length(spans: Iterable[tuple[float, float]]) -> float:
-    """The number of seconds a set of spans covers between them.
+def _merge_spans(spans: Iterable[tuple[float, float]]) -> list[tuple[float, float]]:
+    """*spans* as disjoint, ascending ``(start, end)`` pairs.
 
     Two spans over one stretch of wall clock cover that stretch once between
-    them, so the covered figure is their union and not their sum: adding them
-    would count the overlap twice and inflate every rate whose denominator it
-    is. Spans that merely touch are one stretch, since nothing is uncovered
-    across the join.
+    them, so the union is what a covered figure counts rather than the sum:
+    adding them would count the overlap twice and inflate every rate whose
+    denominator it is. Spans that merely touch are one stretch, since nothing
+    is uncovered across the join.
     """
     merged: list[list[float]] = []
     for begin, finish in sorted(spans):
@@ -896,7 +903,12 @@ def _union_length(spans: Iterable[tuple[float, float]]) -> float:
             merged[-1][1] = max(merged[-1][1], finish)
         else:
             merged.append([begin, finish])
-    return sum(finish - begin for begin, finish in merged)
+    return [(begin, finish) for begin, finish in merged]
+
+
+def _union_length(spans: Iterable[tuple[float, float]]) -> float:
+    """The number of seconds a set of spans covers between them."""
+    return sum(finish - begin for begin, finish in _merge_spans(spans))
 
 
 class TelemetryIndex:
@@ -2080,7 +2092,14 @@ class TelemetryIndex:
             total = (0.0 if total is None else total) + (closing[1] - base)
             spans.append((max(opening[0], start), min(closing[0], end)))
             contributing += 1
-        return PartitionedTotal(name, total, _union_length(spans), contributing)
+        merged = _merge_spans(spans)
+        return PartitionedTotal(
+            name,
+            total,
+            sum(finish - begin for begin, finish in merged),
+            contributing,
+            tuple(merged),
+        )
 
     def _counter_window_rows(
         self, name: str, start: float, end: float
