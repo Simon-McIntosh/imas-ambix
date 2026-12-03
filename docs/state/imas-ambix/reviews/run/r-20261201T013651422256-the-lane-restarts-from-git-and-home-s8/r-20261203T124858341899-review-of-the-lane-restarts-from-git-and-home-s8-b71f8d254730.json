@@ -1,0 +1,59 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/agent/telemetry_ingest.py:172",
+    "imas_ambix/agent/telemetry_ingest.py:226",
+    "imas_ambix/agent/telemetry_index.py:1160",
+    "imas_ambix/agent/telemetry_index.py:1490",
+    "imas_ambix/agent/cli.py:3755"
+  ],
+  "completed_at": "2026-12-03T13:04:26.743Z",
+  "dispatched_at": "2026-12-03T12:51:27Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/index_placement.py",
+      "line": 221,
+      "severity": "non-blocking",
+      "text": "read_window_rows has no production caller: no module outside the node's own tests imports it, and the monitor's only index query (watch.ledger, imas_ambix/agent/watch.py:1263) reads the live index alone, so the deliverable's claim that history older than the index keeps is still answered from the snapshots under home is implemented but unreachable in production."
+    },
+    {
+      "file": "imas_ambix/agent/index_placement.py",
+      "line": 245,
+      "severity": "non-blocking",
+      "text": "read_window_rows returns the live index's rows whenever they are non-empty and never supplements them from a snapshot, so a window that straddles the retained floor yields a silently truncated answer that looks complete."
+    }
+  ],
+  "justifications": {
+    "durability": "With trim_to_bound replaced by a no-op, tests/test_agent_index_stays_bounded.py:141, :162 and :189 redden (3 failed, EXIT=1) as the negative-control log records.",
+    "evidence": "The gate in tests/test_agent_index_stays_bounded.py asserts size-with-WAL, unchanged retained rows and figures, and snapshot answerability, and the recorded 127-passed and 5-passed logs plus negative-control log support each.",
+    "fit": "imas_ambix/agent/telemetry_index.py:1164 follows the module's dataclass-report and module-constant idiom and introduces no forbidden name.",
+    "goal_fidelity": "imas_ambix/agent/telemetry_index.py:1180 enforces the bound at whole-hour cuts with a 24-hour floor, but imas_ambix/agent/index_placement.py:221's snapshot fallback has no production caller.",
+    "reuse": "imas_ambix/agent/index_placement.py:221 extends the module that already owns snapshot verification and restore, reusing _snapshot_paths, _snapshot_is_verified and _decompress_and_check rather than duplicating them.",
+    "scope_discipline": "imas_ambix/agent/telemetry_ingest.py:172 is outside the declared write paths, an edit the manifest declares and justifies as the retention-pass call site."
+  },
+  "project": "imas-ambix",
+  "review_run_id": "r-20261203T124858341899-review-of-the-lane-restarts-from-git-and-home-s8-b71f8d254730",
+  "reviewed_base_sha": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "reviewed_head_sha": "b71f8d2547308e23d8f0bfe8d1c92142002c4951",
+  "reviewed_run_id": "r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8",
+  "scores": {
+    "durability": 18,
+    "evidence": 18,
+    "fit": 18,
+    "goal_fidelity": 16,
+    "reuse": 19,
+    "scope_discipline": 16
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T13:04:41.657702+00:00",
+  "total": 105,
+  "verdicts": {
+    "diff": "Read commit b71f8d25 against base 87821fe3: index_placement.py +57, telemetry_index.py +192/-2, telemetry_ingest.py +8, tests/test_agent_index_stays_bounded.py +192; no plan, state or index writes.",
+    "done_when": "tests/test_agent_index_stays_bounded.py fills a store past a 2.5 MB bound and asserts the post-pass size including the WAL, unchanged retained rows and unchanged one-hour/one-day ledger figures, and a shed day answered from a stand-in snapshot; the 127-test affected-suite run and the green focused run are recorded.",
+    "goal": "The goal is to keep the derived telemetry index under a stated bound on the fleet node's disk while the monitor's retained-period figures stay unchanged; imas_ambix/agent/telemetry_index.py:242 sets the bound and :1180 sheds whole hours until the file plus its WAL fits under it.",
+    "manifest": "Read: status complete, one commit b71f8d25, the four-file changed_paths, the focused and affected-suite logs, the negative-control log and the fleet-measure log all named.",
+    "write_paths": "The manifest declares telemetry_index.py, index_placement.py, tests/test_agent_index_stays_bounded.py, an evidence fragment and a figure directory; the diff touches those first three plus imas_ambix/agent/telemetry_ingest.py, which the manifest declares outside its scope with a reason."
+  }
+}

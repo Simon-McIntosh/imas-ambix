@@ -21,12 +21,12 @@
   <meta name="plan-owner" content="Simon McIntosh">
   <meta name="plan-tags" content="agent-serving,gpu-deployment">
   <meta name="plan-after" content="local-lane-admission-control">
-  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;implementable&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
+  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
   <meta name="plan-section-depends-on" content="{&quot;s10&quot;:[&quot;the-lane-restarts-from-git-and-home#s2&quot;,&quot;the-lane-restarts-from-git-and-home#s3&quot;,&quot;the-lane-restarts-from-git-and-home#s4&quot;,&quot;the-lane-restarts-from-git-and-home#s5&quot;,&quot;the-lane-restarts-from-git-and-home#s6&quot;,&quot;the-lane-restarts-from-git-and-home#s7&quot;,&quot;the-lane-restarts-from-git-and-home#s8&quot;]}">
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="10">
+<meta name="plan-version" content="12">
 <meta name="plan-modified" content="2026-12-03">
 </head>
 <body>
@@ -65,7 +65,7 @@
     <p><strong>Done when.</strong> A test with a stand-in scheduler listing one running serve job and an empty temporary home: the rebuild writes an entry whose model, port, node and job id equal the stand-in's, status reports the serve, and a second rebuild changes nothing. With the registry file removed, status names the rebuild command and exits non-zero. Negative control: at the base revision status with no registry reports no serve and exits zero. On the workstation the rebuild is run once for the running serve and status then reports it; nothing is restarted. Write paths: <code>imas_ambix/agent/registry.py</code>, <code>imas_ambix/agent/cli.py</code> and <code>tests/test_agent_registry_rebuild.py</code>.</p>
 
     <h2 id="s5">§5 — The cost record reports one coverage, with the gap credited and marked</h2>
-<section data-reckon="section" data-id="s5" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="moderate" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s5" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="moderate" data-status="done" data-links=""></section>
     <p><strong>Why.</strong> The monitor showed coverage of 17 hours beside 6 days after the loss. The lead's decision on 19 November: credit the gap and show the full period.</p>
     <p><strong>Deliverable.</strong> A span in which the serve ran and no receipt was recorded is credited from the request log for that span where one exists, and otherwise at the mean rate of the recorded hours either side. The monitor reports one coverage figure for the period, with the credited share stated beside it. Recorded and credited amounts are stored apart, so a credit can be replaced by a measurement later.</p>
     <p><strong>Done when.</strong> A test builds a ledger with a seven-hour hole: the reported period is continuous, the credited hours equal the hole, the credited tokens equal the stand-in request log's total for the hole, and with no request log they equal the neighbouring mean times the hole. The recorded total is unchanged by the credit. With no hole the credited share is zero and no credit is shown. Negative control: at the base revision the same ledger reports two coverage spans. On the workstation the watch document then reports one coverage for the served model, with the span 00:08 to 07:14 UTC on 19 November marked as credited. Write paths: <code>imas_ambix/agent/gpu_watch</code>, <code>imas_ambix/agent/serving_receipts.py</code> and <code>tests/test_agent_watch_credited_gap.py</code>.</p>
@@ -125,9 +125,6 @@
 <div class="r-comment" data-section="s4" data-id="c-close-s4" data-who="reckon-build" data-when="2026-12-03T12:38:39.947900+00:00">
     <div class="r-comment-body"><p>Landed r-20261201T013641717546-the-lane-restarts-from-git-and-home-s4 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s4">evidence</a></p></div>
 </div>
-<div class="r-comment" data-section="s6" data-id="c-run-r-20261203T122637547530-review-of-the-lane-restarts-from-git-and-home-s6-bebc4f81ef90" data-who="reckon-build" data-when="2026-12-03T12:41:21.850Z">
-    <div class="r-comment-body"><p>Reviewed r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6 against base 87821fe38c7c and head bebc4f81ef909; the record scores goal_fidelity 20, evidence 12, scope_discipline 18, durability 19, fit 19, reuse 5, carries one blocking finding (the delivered bebc4f81 test file was never gated — every arm ran at 5980a97c and c0f4d41e postdates them) and two non-blocking findings, and is stored in review-records/.</p></div>
-</div>
 <div class="r-comment" data-section="s5" data-id="c-run-r-20261203T125239466370-review-of-the-lane-restarts-from-git-and-home-s5-124141f094c4-figure" data-who="reckon-build" data-when="2026-12-03T13:00:31.319Z">
     <div class="r-comment-body"><p>figure review of the-lane-restarts-from-git-and-home §5 delivered at head 124141f0 — 6/6 rubric items pass, 2 non-blocking findings</p></div>
 </div>
@@ -135,7 +132,16 @@
     <div class="r-comment-body"><p>Review of r-20261201T013643755082-the-lane-restarts-from-git-and-home-s5 at base 87821fe38c7cc98301ad66b70a8444ca56457310 / head 124141f094c47a1867bb9e3a9a83844dac88a12b stored parsed with all six dimensions scored: goal_fidelity 18, evidence 17, scope_discipline 13, durability 17, fit 18, reuse 18; added_failure_count 0; three non-blocking findings (multi-model request-log model narrowing, _total_row max() understating a multi-model credit, and no test for the credited-share rendering), none blocking.</p></div>
 </div>
 <div class="r-comment" data-section="s5" data-id="c-run-r-20261201T013643755082-the-lane-restarts-from-git-and-home-s5" data-who="reckon-build" data-when="2026-12-03T12:50:52.365Z">
-    <div class="r-comment-body"><p>A period the serve ran through while the recorder was silent is now reported as one continuous coverage, with the unrecorded stretch credited from the router&#x27;s request record where it covers the hole and otherwise at the mean of the recorded rate either side, stored apart from the recorded total and labelled with its source — on the published record the month row moves from 2,566,439 s covered to 2,591,999 s of 2,592,000 s, crediting 25,555 s across 19 November 00:09-07:14 UTC at 3,352,698,439 prompt and 9,478,851 completion tokens from the request log.</p></div>
+    <div class="r-comment-body"><p>A period the serve ran through while the recorder was silent is now reported as one continuous coverage, with the unrecorded stretch credited from the router's request record where it covers the hole and otherwise at the mean of the recorded rate either side, stored apart from the recorded total and labelled with its source — on the published record the month row moves from 2,566,439 s covered to 2,591,999 s of 2,592,000 s, crediting 25,555 s across 19 November 00:09-07:14 UTC at 3,352,698,439 prompt and 9,478,851 completion tokens from the request log.</p></div>
+</div>
+<div class="r-comment" data-section="s5" data-id="c-close-s5" data-who="reckon-build" data-when="2026-12-03T13:04:29.065261+00:00">
+    <div class="r-comment-body"><p>Landed r-20261201T013643755082-the-lane-restarts-from-git-and-home-s5 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s5">evidence</a></p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20261203T122637547530-review-of-the-lane-restarts-from-git-and-home-s6-bebc4f81ef90" data-who="reckon-build" data-when="2026-12-03T12:41:21.850Z">
+    <div class="r-comment-body"><p>Reviewed r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6 against base 87821fe38c7c and head bebc4f81ef909; the record scores goal_fidelity 20, evidence 12, scope_discipline 18, durability 19, fit 19, reuse 5, carries one blocking finding (the delivered bebc4f81 test file was never gated — every arm ran at 5980a97c and c0f4d41e postdates them) and two non-blocking findings, and is stored in review-records/.</p></div>
+</div>
+<div class="r-comment" data-section="s8" data-id="c-run-r-20261203T124858341899-review-of-the-lane-restarts-from-git-and-home-s8-b71f8d254730" data-who="reckon-build" data-when="2026-12-03T13:04:26.743Z">
+    <div class="r-comment-body"><p>Reviewed r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8 at b71f8d2547308e23d8f0bfe8d1c92142002c4951 (base 87821fe38c7cc98301ad66b70a8444ca56457310): the one-gigabyte bound, its WAL accounting, the whole-hour cut, the 24-hour retained floor and the negative control all hold, with two non-blocking findings — the snapshot read path has no production caller, and a window straddling the retained floor is answered only in part.</p></div>
 </div>
 </section>
   </main>
