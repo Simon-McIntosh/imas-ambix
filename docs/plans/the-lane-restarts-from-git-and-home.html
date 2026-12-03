@@ -21,12 +21,12 @@
   <meta name="plan-owner" content="Simon McIntosh">
   <meta name="plan-tags" content="agent-serving,gpu-deployment">
   <meta name="plan-after" content="local-lane-admission-control">
-  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;done&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
+  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;done&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;done&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
   <meta name="plan-section-depends-on" content="{&quot;s10&quot;:[&quot;the-lane-restarts-from-git-and-home#s2&quot;,&quot;the-lane-restarts-from-git-and-home#s3&quot;,&quot;the-lane-restarts-from-git-and-home#s4&quot;,&quot;the-lane-restarts-from-git-and-home#s5&quot;,&quot;the-lane-restarts-from-git-and-home#s6&quot;,&quot;the-lane-restarts-from-git-and-home#s7&quot;,&quot;the-lane-restarts-from-git-and-home#s8&quot;]}">
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="17">
+<meta name="plan-version" content="18">
 <meta name="plan-modified" content="2026-12-03">
 </head>
 <body>
@@ -82,7 +82,7 @@
     <p><strong>Done when.</strong> A test builds a small environment from a record in a temporary directory, then alters one installed package: the unaltered environment is accepted, the altered one is refused naming that package, and an environment with no record is refused naming the missing record. Negative control: at the base revision the altered environment is accepted. The committed records cover every environment the committed profiles name, checked by a test over the profiles. Building an environment runs on <code>rigel</code>; no running serve is touched. Write paths: <code>imas_ambix/agent/envs</code>, <code>imas_ambix/agent/slurm.py</code>, <code>imas_ambix/agent/cli.py</code> and <code>tests/test_agent_engine_env_record.py</code>.</p>
 
     <h2 id="s8">§8 — The telemetry index stays bounded on the fleet node's disk</h2>
-<section data-reckon="section" data-id="s8" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="moderate" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s8" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="moderate" data-status="done" data-links=""></section>
     <p><strong>Why.</strong> The index file was 6.08 GB on 19 November on a 23 GB node-local disk. When that disk falls under 4 GiB free, every queued crew request on the workstation is held.</p>
     <p><strong>Deliverable.</strong> The index on node-local disk holds at most a stated size, 1 GB unless measurement gives a reason for another figure, and returns the space it frees to the disk. History older than the index keeps is still answered from the snapshots under home. The monitor's figures for the retained period are unchanged.</p>
     <p><strong>Done when.</strong> A test fills an index past the bound in a temporary directory: after one retention pass the file on disk, with its write-ahead log, is under the bound, and the totals the monitor reads for the retained period equal those from before the pass. A query for a day outside the retained period is answered from a stand-in snapshot. Negative control: at the base revision the file stays above the bound after the pass. On the fleet node the index is under the bound after one pass and the monitor shows the same one-hour and one-day figures as immediately before. Write paths: <code>imas_ambix/agent/telemetry_retention.py</code>, <code>imas_ambix/agent/telemetry_index.py</code>, <code>imas_ambix/agent/index_placement.py</code> and <code>tests/test_agent_index_stays_bounded.py</code>.</p>
@@ -156,7 +156,10 @@
     <div class="r-comment-body"><p>Reviewed r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8 at b71f8d2547308e23d8f0bfe8d1c92142002c4951 (base 87821fe38c7cc98301ad66b70a8444ca56457310): the one-gigabyte bound, its WAL accounting, the whole-hour cut, the 24-hour retained floor and the negative control all hold, with two non-blocking findings — the snapshot read path has no production caller, and a window straddling the retained floor is answered only in part.</p></div>
 </div>
 <div class="r-comment" data-section="s8" data-id="c-run-r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8" data-who="reckon-build" data-when="2026-12-03T12:31:15.922Z">
-    <div class="r-comment-body"><p>The derived telemetry index now enforces a one-gigabyte bound (file plus write-ahead log) at whole-hour boundaries on every ingest tick, inside vacuum() and at the end of every retention pass, never trimming the newest day, and a shed period is answered from the newest verified snapshot by index_placement.read_window_rows; on the fleet&#x27;s own newest index snapshot the trim took 10233954304 bytes to 435130368 in one pass with the monitor&#x27;s one-hour and one-day figures unchanged (commit b71f8d25).</p></div>
+    <div class="r-comment-body"><p>The derived telemetry index now enforces a one-gigabyte bound (file plus write-ahead log) at whole-hour boundaries on every ingest tick, inside vacuum() and at the end of every retention pass, never trimming the newest day, and a shed period is answered from the newest verified snapshot by index_placement.read_window_rows; on the fleet's own newest index snapshot the trim took 10233954304 bytes to 435130368 in one pass with the monitor's one-hour and one-day figures unchanged (commit b71f8d25).</p></div>
+</div>
+<div class="r-comment" data-section="s8" data-id="c-close-s8" data-who="reckon-build" data-when="2026-12-03T22:36:41.569601+00:00">
+    <div class="r-comment-body"><p>Landed r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s8">evidence</a></p></div>
 </div>
 </section>
   </main>
