@@ -20,11 +20,11 @@
   <meta name="plan-owner" content="Simon McIntosh">
   <meta name="plan-tags" content="agent-serving,gpu-deployment,telemetry">
   <meta name="plan-after" content="local-lane-admission-control#s14,local-lane-admission-control">
-  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;done&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;done&quot;,&quot;s9&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;done&quot;,&quot;s11&quot;:&quot;implementable&quot;,&quot;s12&quot;:&quot;done&quot;,&quot;s13&quot;:&quot;done&quot;,&quot;s14&quot;:&quot;done&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;}">
+  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;done&quot;,&quot;s11&quot;:&quot;implementable&quot;,&quot;s12&quot;:&quot;done&quot;,&quot;s13&quot;:&quot;done&quot;,&quot;s14&quot;:&quot;done&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;done&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;done&quot;,&quot;s9&quot;:&quot;done&quot;}">
   <title>Serving Across Servers | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="107">
+<meta name="plan-version" content="108">
 <meta name="plan-modified" content="2026-12-03">
 <meta name="plan-section-depends-on" content="{&quot;s9&quot;:[&quot;serving-across-servers#s8&quot;],&quot;s10&quot;:[&quot;serving-across-servers#s3&quot;,&quot;serving-across-servers#s9&quot;],&quot;s14&quot;:[&quot;serving-across-servers#s5&quot;,&quot;serving-across-servers#s6&quot;,&quot;serving-across-servers#s9&quot;,&quot;serving-across-servers#s10&quot;],&quot;s15&quot;:[&quot;serving-across-servers#s16&quot;,&quot;serving-across-servers#s5&quot;],&quot;s7&quot;:[&quot;serving-across-servers#s5&quot;],&quot;s4&quot;:[&quot;serving-across-servers#s16&quot;],&quot;s5&quot;:[&quot;serving-across-servers#s4&quot;,&quot;serving-across-servers#s9&quot;],&quot;s6&quot;:[&quot;serving-across-servers#s9&quot;]}">
 </head>
@@ -700,6 +700,18 @@ history 30m   dsv4.1 gpu-0003   ▁▂▃▅▇█████████▇▆
       </p>
     <p class="r-dec-rat">The lead&#x27;s decision of 2026-10-23: the B300 serves DeepSeek-V4.1-Flash-1017, the H200 lane&#x27;s own model after its rotation, on all eight cards from day one, with no bake-off first. The independent evidence supports it. 1017 ties GLM-5.3 and MiMo-V2.6-Pro on the Artificial Analysis index (45 against 45 and 46), and GLM-5.3 leads it by 7 points on Vals&#x27; Terminal-Bench 4.0. But 1017 runs 16B active parameters against their roughly 40B, so it serves about two to three times the tokens per card. The other models are downloaded as backups (b300-bring-up-and-open-model-bakeoff §3). Whether the H200 keeps serving beside the B300, which is the only case that needs §7, is that plan&#x27;s open question h200-role.</p>
     </div>
+<div class="r-dec" data-key="serving-figures-home" data-choice="llm-watch-only" data-by="Simon McIntosh" data-when="2026-10-22T20:18:36+00:00">
+    <p class="r-dec-q">Where do the model performance figures live?</p>
+    <p class="r-dec-ctx">Recommended: llm-watch only. With several servers, an engine&#x27;s
+        figures have no single machine to sit under, and the router&#x27;s queue sits on no
+        machine. gpu-watch keeps one identity row per engine so cards can still be matched to
+        what they serve.</p>
+    <p class="r-dec-opts">
+      <button class="r-opt chosen" data-value="llm-watch-only">llm-watch only; gpu-watch names each engine&#x27;s cards</button>
+      <button class="r-opt" data-value="summary-in-both">llm-watch, plus a one-row performance summary per engine in gpu-watch</button>
+      </p>
+    <p class="r-dec-rat">The lead&#x27;s ruling of 2026-10-22 is that the running-workers listing and every LLM-specific figure leave gpu-watch for a redesigned llm-watch. gpu-watch keeps the machines, plus one dim identity row per engine so cards can be matched to what they serve. A one-row performance summary in gpu-watch would recreate the mixed panel this split removes.</p>
+    </div>
 <div class="r-dec" data-key="watch-home" data-choice="both-in-imas-ambix" data-by="Simon McIntosh" data-when="2026-10-22T20:18:36+00:00">
     <p class="r-dec-q">Where do the two watch tools live?</p>
     <p class="r-dec-ctx">Recommended: both in imas-ambix, sharing one style module and
@@ -712,18 +724,6 @@ history 30m   dsv4.1 gpu-0003   ▁▂▃▅▇█████████▇▆
       <button class="r-opt" data-value="split-homes">llm-watch in imas-ambix; gpu-watch stays in dotfiles</button>
       </p>
     <p class="r-dec-rat">Both tools live in imas-ambix as console scripts that share one style module and are tested with the package. dotfiles keeps two thin launchers so the command names stay on PATH. The cost of the alternative was measured: dotfiles gpu-watch grew to 1,819 untested lines. Its serve panel, ledger, lane availability and callers table all landed after serve-telemetry-spine §5 had declared the watcher moved, because the lead watches gpu-watch and workers cannot write dotfiles. The review of 2026-09-21 raised the unthinned launcher, finding f9ff54483cc, and that finding stayed open for a month. Accepted cost: the on-node sampler moves into the package too, and gpu-watch gains the package&#x27;s dependencies.</p>
-    </div>
-<div class="r-dec" data-key="serving-figures-home" data-choice="llm-watch-only" data-by="Simon McIntosh" data-when="2026-10-22T20:18:36+00:00">
-    <p class="r-dec-q">Where do the model performance figures live?</p>
-    <p class="r-dec-ctx">Recommended: llm-watch only. With several servers, an engine&#x27;s
-        figures have no single machine to sit under, and the router&#x27;s queue sits on no
-        machine. gpu-watch keeps one identity row per engine so cards can still be matched to
-        what they serve.</p>
-    <p class="r-dec-opts">
-      <button class="r-opt chosen" data-value="llm-watch-only">llm-watch only; gpu-watch names each engine&#x27;s cards</button>
-      <button class="r-opt" data-value="summary-in-both">llm-watch, plus a one-row performance summary per engine in gpu-watch</button>
-      </p>
-    <p class="r-dec-rat">The lead&#x27;s ruling of 2026-10-22 is that the running-workers listing and every LLM-specific figure leave gpu-watch for a redesigned llm-watch. gpu-watch keeps the machines, plus one dim identity row per engine so cards can be matched to what they serve. A one-row performance summary in gpu-watch would recreate the mixed panel this split removes.</p>
     </div>
 </section>
 
@@ -758,75 +758,6 @@ history 30m   dsv4.1 gpu-0003   ▁▂▃▅▇█████████▇▆
     </article>
 </section>
   <section data-reckon="comments" id="comments" class="r-comments">
-<div class="r-comment" data-section="s13" data-id="c-run-r-20261023T002158238433-review-of-callers-report-account-bb4e55f00161" data-who="reckon-build" data-when="2026-10-23T00:44:09.845Z">
-    <div class="r-comment-body"><p>independent review recorded for r-20261022T234915855394-callers-report-account over commits 12bf8d57dc35c9df26b1fcc8c3830e0c713e60d6..bb4e55f001614229e4578cb4d6c9fc1c10956d07; status parsed, scores goal_fidelity 19, evidence 15, scope_discipline 20, durability 15, fit 18, reuse 19, added_failure_count 0 with empty ids (the reviewed manifest names no base arm); four follow-on findings and none blocking: the gate log names revision 8b230d69 rather than the promoted head, the manifest quotes 45.95s and the landed fragment 54.79s for a gate log whose own summary reads 56.45s, and the launcher's outside-a-repository fallback at imas_ambix/agent/clive.py:974 is guarded by no test</p></div>
-</div>
-<div class="r-comment" data-section="s13" data-id="c-run-r-20261022T234915855394-callers-report-account" data-who="reckon-build" data-when="2026-10-23T00:21:01Z">
-    <div class="r-comment-body"><p>§13 landed: clive appends X-Ambix-Account (login) and X-Ambix-Project (repo from the common git dir's parent, node dir outside a repo) to the inherited custom-header block without rewriting or reordering it; request_receipts reads both under the existing token rule into RequestReceipt.account/project, wired through the router's two identity call sites; measured by the three named test modules at 52 passed and ruff exit 0, with both declared negative-control mutations failing their named test.</p></div>
-</div>
-<div class="r-comment" data-section="s13" data-id="c-close-s13" data-who="reckon-build" data-when="2026-10-23T00:52:00Z">
-    <div class="r-comment-body"><p>§13 landed in merge <code>e23231b4</code>. clive reports the account and project, adding each header only when it is absent. The router records both on every receipt. 52 tests pass and verify-gate passed at the merged head. Not live until the next lane cycle and the next clive regeneration. <a href="/imas-ambix/evidence/archive/serving-across-servers-landed.html#s13">evidence</a></p></div>
-</div>
-<div class="r-comment" data-section="s8" data-id="c-run-r-20261023T003116706369-review-of-callers-grouped-by-account-9686156a0be4" data-who="reckon-build" data-when="2026-10-23T00:59:13.504Z">
-    <div class="r-comment-body"><p>review recorded for run r-20261022T235023436789-callers-grouped-by-account at reviewed head 9686156a over base 12bf8d57 — scores goal_fidelity 19, evidence 16, scope_discipline 20, durability 18, fit 19, reuse 20, one follow-on finding (the gate log header names the base revision), zero added failures across arms the reviewer re-ran (head 50 passed, base 42 passed, both EXIT=0)</p></div>
-</div>
-<div class="r-comment" data-section="s8" data-id="c-run-r-20261022T235023436789-callers-grouped-by-account" data-who="reckon-build" data-when="2026-10-23T00:30:57.000Z">
-    <div class="r-comment-body"><p>lane_callers' callers block now carries accounts (sessions, runs, held, held per run, mean gate wait, share) and projects keyed by (account, project), copied from row.get("account")/row.get("project") with rows with no account totalled under one unattributed entry listing their hosts and an account with no project landing in unattributed within it, while the per-session list keeps every base value and gains account/project; 50 passed (19 in tests/test_lane_callers.py), ruff check imas_ambix tests exit 0, negative control EXIT=1 with test_a_row_with_no_account_stays_unattributed_when_its_host_reports_one failing</p></div>
-</div>
-<div class="r-comment" data-section="s8" data-id="c-s8-accounts-landed" data-who="reckon-build" data-when="2026-10-23T01:20:00Z">
-    <div class="r-comment-body"><p>The account grouping of §8 landed in merge <code>cef1fc00</code> (node <code>callers-grouped-by-account</code>, commit <code>9686156a</code>). <code>lane_callers.callers_block</code> carries <code>accounts</code> and <code>projects</code> copied from the reported keys, with rows lacking an account totalled under <code>unattributed</code>. Every base key is byte-identical on a fixture copied from the live files. 50 tests pass, verify-gate passed at the merged head, and the independent review scored 16 to 20. §8 stays open for the history bins, the outcomes line, the bounded single read of the record and the missing-receipts negative control. The engine dimension has moved to §14.</p></div>
-</div>
-<div class="r-comment" data-section="s8" data-id="c-run-r-20261023T024013127017-review-of-lane-history-and-outcomes-a8d8ca6e1b93" data-who="reckon-build" data-when="2026-10-23T03:02:24.867Z">
-    <div class="r-comment-body"><p>review of r-20261023T014923551774-lane-history-and-outcomes at a8d8ca6e: six dimensions scored 19/18/20/19/17/5, both findings follow-on and non-blocking, added_failure_count 0; record stored parsed at the declared review-records path and crew check --review reports ok true</p></div>
-</div>
-<div class="r-comment" data-section="s8" data-id="c-run-r-20261023T033822851841-review-of-lane-history-and-outcomes-9a66ab5bf193" data-who="reckon-build" data-when="2026-10-23T04:04:45.533Z">
-    <div class="r-comment-body"><p>review of r-20261023T014923551774-lane-history-and-outcomes over the commits it gained since the review at a8d8ca6e (b227c9af, 9a66ab5b): parsed, both granted record paths written, scores goal_fidelity 19, evidence 19, scope_discipline 19, durability 18, fit 18, reuse 20, added_failure_count 0 with no added failure ids, two follow-on findings (the cut-read coverage test at lane_callers.py:371 and the stale "58 passed" figure at the evidence fragment's line 71) and no blocking finding</p></div>
-</div>
-<div class="r-comment" data-section="s8" data-id="c-run-r-20261023T014923551774-lane-history-and-outcomes" data-who="reckon-build" data-when="2026-10-23T03:37:18Z">
-    <div class="r-comment-body"><p>lane-history-and-outcomes: the live watch document's request-record block gained a 30-minute history strip (thirty one-minute bins of time-averaged held requests with per-bin gate-wait p50/p95) and a 5-minute outcomes line (completed, aborted, failed, gate_expired), both cut from the one bounded read of the request record the callers level uses, and each level's covered flag now answers for its own window; measure: pytest over tests/test_lane_callers.py tests/test_live_panel.py tests/test_agent_watch_live.py tests/test_agent_receipt_bins.py = 66 passed, exit 0, with the bin-edge mutation reddening the hand-computed occupancy test (3 failed, 24 deselected, exit 1) and the callers-flag mutation reddening the per-window coverage test (1 failed, 26 deselected, exit 1)</p></div>
-</div>
-<div class="r-comment" data-section="s8" data-id="c-close-s8" data-who="reckon-build" data-when="2026-10-23T04:40:00Z">
-    <div class="r-comment-body"><p>§8 closed. Account and project totals landed in <code>cef1fc00</code>, and the history strip and outcomes line in <code>529df34f</code>. Every §8 done-when bullet for one engine is met, and the engine dimension is §14's. 66 tests pass, and verify-gate passed for both nodes. <a href="/imas-ambix/evidence/archive/serving-across-servers-landed.html#s8">evidence</a></p></div>
-</div>
-<div class="r-comment" data-section="s3" data-id="c-run-r-20261023T005919938084-review-of-servers-declared-once-c09e6a2a0901" data-who="reckon-build" data-when="2026-10-23T01:34:47.483Z">
-    <div class="r-comment-body"><p>review record for r-20261022T235354122944-servers-declared-once, 6 scores 18/19/20/19/19/19, 3 follow-on findings, status parsed</p></div>
-</div>
-<div class="r-comment" data-section="s3" data-id="c-run-r-20261023T014923165360-review-of-servers-declared-once-970c999b92d9" data-who="reckon-build" data-when="2026-10-23T02:22:03.068Z">
-    <div class="r-comment-body"><p>review of r-20261022T235354122944-servers-declared-once over c09e6a2a090111bd659359b33aa56fbb13e745b2..970c999b92d94a6db3faafefe0bbc02caad9f195 stored parsed at the declared review-records paths: goal_fidelity 19, evidence 18, scope_discipline 20, durability 18, fit 19, reuse 20, added_failure_count 0, two follow-on findings (the declared entry's accelerator_family falls to the SiteServerConfig default "H200" for an unconfigured site; a duplicated assertion in the new test).</p></div>
-</div>
-<div class="r-comment" data-section="s3" data-id="c-run-r-20261023T023322196167-review-of-servers-declared-once-4a2999d9e53c" data-who="reckon-build" data-when="2026-10-23T03:03:47.872Z">
-    <div class="r-comment-body"><p>review of §3 at 4a2999d9: reuse 5 (placement re-implements registry's server index), key rotation placement untested</p></div>
-</div>
-<div class="r-comment" data-section="s3" data-id="c-run-r-20261023T030416859207-review-of-servers-declared-once-388f66ff5d0e" data-who="reckon-build" data-when="2026-10-23T03:21:17.394Z">
-    <div class="r-comment-body"><p>review of run r-20261022T235354122944-servers-declared-once window 4a2999d9..388f66ff (commit 388f66ff, accelerator family published only where declared): scores goal_fidelity 18, evidence 18, durability 17, fit 19, reuse 20, scope_discipline 20; added_failure_count 0; one follow-on finding at tests/test_agent_site_servers.py:293; record stored under review-records/.</p></div>
-</div>
-<div class="r-comment" data-section="s3" data-id="c-run-r-20261023T033057663328-review-of-servers-declared-once-ea62bd8e890a" data-who="reckon-build" data-when="2026-10-23T04:02:25.404Z">
-    <div class="r-comment-body"><p>review of run r-20261022T235354122944-servers-declared-once window 388f66ff..ea62bd8e (commit ea62bd8e, a serve's placement resolved through the registry's own index): scores goal_fidelity 19, evidence 17, scope_discipline 20, durability 18, fit 19, reuse 20; added_failure_count 0; two follow-on findings, both at imas_ambix/agent/registry.py:98; record stored under review-records/.</p></div>
-</div>
-<div class="r-comment" data-section="s3" data-id="c-run-r-20261022T235354122944-servers-declared-once" data-who="reckon-build" data-when="2026-10-23T03:29:18Z">
-    <div class="r-comment-body"><p>docs/evidence/fragments/serving-across-servers/servers-declared-once.html</p></div>
-</div>
-<div class="r-comment" data-section="s3" data-id="c-close-s3" data-who="reckon-build" data-when="2026-10-23T04:40:00Z">
-    <div class="r-comment-body"><p>§3 landed in merge <code>2951c29a</code>. Servers are declared once, and serve, restart and key rotation place onto a named server. <code>endpoints.json</code> lists every declared server with declared facts only, and engines are deduplicated by engine id. verify-gate passed at the merged head, and the final review scored 17 to 20. <a href="/imas-ambix/evidence/archive/serving-across-servers-landed.html#s3">evidence</a></p></div>
-</div>
-<div class="r-comment" data-section="s9" data-id="c-run-r-20261023T053859321758-review-of-llm-watch-view-f6fd09b58317" data-who="reckon-build" data-when="2026-10-23T06:05:25.761Z">
-    <div class="r-comment-body"><p>Independent review of r-20261023T043552083898-llm-watch-view: read 29421f13..f6fd09b5 (two commits, 13 paths, 1783 added lines) and scored goal_fidelity 18, evidence 15, scope_discipline 18, durability 16, fit 19, reuse 17 (total 102) with five follow-on findings -- the per-stream cell's colour ramp diverges from the serve grid the done_when names (imas_ambix/agent/llm_watch.py:251), `--engine` is accepted and read by nothing (imas_ambix/agent/llm_watch.py:762), one committed golden is read by no test (tests/golden/llm_watch/unattributed.txt), and two added assertions are not independent of the values the test supplies (tests/test_llm_watch.py:393, :403); the gate itself is green and recorded at the head.</p></div>
-</div>
-<div class="r-comment" data-section="s9" data-id="c-run-r-20261023T080523233396-review-of-llm-watch-view-e402c77b6ce6" data-who="reckon-build" data-when="2026-10-23T08:31:50.141Z">
-    <div class="r-comment-body"><p>Independent review of r-20261023T043552083898-llm-watch-view read from reviewed_base_sha f6fd09b58317990e4a4b148ee44686430168269f to reviewed_head_sha e402c77b6ce65c20a0c9483c95ca7b8c09093db5, scoring goal_fidelity 18, evidence 16, scope_discipline 18, durability 16, fit 18, reuse 18, with three non-blocking findings and no blocking one.</p></div>
-</div>
-<div class="r-comment" data-section="s9" data-id="c-run-r-20261023T043552083898-llm-watch-view" data-who="reckon-build" data-when="2026-10-23T08:03:17Z">
-    <div class="r-comment-body"><p>The llm-watch console script renders the §8 live serving document for one engine — head line, throughput, capacity and gate bands, the accounts table over the viewer's per-project detail, the history strip, the outcomes line and the period ledger — documented in docs/evidence/fragments/serving-across-servers/llm-watch-view.html.</p></div>
-</div>
-<div class="r-comment" data-section="s9" data-id="c-run-r-20261027T095014394905-review-of-agent-watch-points-to-llm-watch-63c68d7a331b" data-who="reckon-build" data-when="2026-10-27T10:03:56.124Z">
-    <div class="r-comment-body"><p>Reviewed r-20261027T090551608204-agent-watch-points-to-llm-watch at head 63c68d7a: the agent watch pointer ships and was reproduced independently (exit 0, one line naming llm-watch, watch.watch_text absent), the llm-watch resolver fix reuses the publisher's own default_output_path and holds under a real revert, but the ten-minute memory claim is measured against the uv launcher's pid rather than the renderer (blocking), the help test was swallowed by the pointer test, and removing watch_text leaves three call sites broken in tests/test_agent_watch_cost.py</p></div>
-</div>
-<div class="r-comment" data-section="s9" data-id="c-run-r-20261027T105154049636-review-of-agent-watch-points-to-llm-watch-cffb0f4043e8" data-who="reckon-build" data-when="2026-10-27T11:26:30.814Z">
-    <div class="r-comment-body"><p>independent review of r-20261027T090551608204-agent-watch-points-to-llm-watch at reviewed_head_sha cffb0f4043e8bd6cc816d156e603ebee0ac09714 against reviewed_base_sha afa37ff43102a1d9ecc055781817c33529e88b09, stored parsed with goal_fidelity 19, evidence 15, scope_discipline 18, durability 16, fit 17, reuse 16 (total 101), added_failure_count 0, no blocking finding and five non-blocking ones; the earlier blocking memory-measurement defect is repaired and I reproduced it as repaired (71344 kB at t=60 s to 72272 kB at t=600 s, +1.30 %, on the console script's own pid 1028 read from /proc/1028/cmdline)</p></div>
-</div>
-<div class="r-comment" data-section="s9" data-id="c-run-r-20261027T090551608204-agent-watch-points-to-llm-watch" data-who="reckon-build" data-when="2026-10-27T10:42:46Z">
-    <div class="r-comment-body"><p>agent watch without --json prints one line naming llm-watch and exits 0 (watch_text and every text-render helper removed; --json and --json --live unchanged), and a ten-minute llm-watch --live run of the console script itself (pid 1028, /home/ITER/mcintos/Code/imas-ambix/.venv/bin/python3 .../llm-watch --live, cmdline read from /proc/1028/cmdline) holds resident memory at 71344 kB at t=60 s and 72272 kB at the end (+1.30 %), with 104 distinct refresh stamps over a 589 s span and four intervals longer than 6 s reported</p></div>
-</div>
 <div class="r-comment" data-section="_top" data-id="c-wave-order" data-who="reckon-build" data-when="2026-10-27T02:30:00Z">
     <div class="r-comment-body"><p>Waits added so that no two nodes write the same file at once. <code>router.py</code> is written by §16, then §4, §5 and §7, in that order. <code>cli.py</code> is written by §9, then §5, then §15. <code>watch.py</code> is written by §9, then §6. §9 and §16 run first. §11 is operator rollout and is not dispatched to a worker. §15's node builds the placement code and runs the consumer search; the move itself is a lane cycle under §11.</p></div>
 </div>
@@ -857,36 +788,6 @@ history 30m   dsv4.1 gpu-0003   ▁▂▃▅▇█████████▇▆
 <div class="r-comment" data-section="_top" data-id="c-close-s14" data-who="reckon-build" data-when="2026-10-27T19:30:00Z">
     <div class="r-comment-body"><p>§14 landed in merge <code>2eba6cb1</code>. llm-watch shows several engines: the router header, engines table, engine column, per-engine history, the ledger by model, and <code>--engine</code>. The one-engine render is unchanged byte for byte. 684 tests pass at main, and the final review scored 14 to 19. One residual: the live join ignores port, so two engines of one model on one host can swap figures during a rotation overlap. <a href="/imas-ambix/evidence/archive/serving-across-servers-landed.html#s14">evidence</a></p></div>
 </div>
-<div class="r-comment" data-section="s16" data-id="c-run-r-20261027T093359288589-review-of-router-shutdown-answers-waiters-26cfc5d4626b" data-who="reckon-build" data-when="2026-10-27T09:53:37.102Z">
-    <div class="r-comment-body"><p>Independent review of r-20261027T090408257012-router-shutdown-answers-waiters at reviewed_base_sha afa37ff43102a1d9ecc055781817c33529e88b09 and reviewed_head_sha 26cfc5d4626bb2263029cd57b77ad17985826f4f scores 110/120 (goal_fidelity 19, evidence 17, scope_discipline 19, durability 18, fit 18, reuse 19), with two non-blocking findings and added_failure_count 0 derived from the head gate log (24 passed, EXIT=0, 0 failing ids); no blocking finding.</p></div>
-</div>
-<div class="r-comment" data-section="s16" data-id="c-run-r-20261027T090408257012-router-shutdown-answers-waiters" data-who="reckon-build" data-when="2026-10-27T09:32:53.116Z">
-    <div class="r-comment-body"><p>The router answers every gate waiter with 529 and Retry-After on SIGTERM/SIGINT before uvicorn's shutdown, bounds the relay grace with timeout_graceful_shutdown (30 s default) and records a cut relay's row; measured on 98dci4-clu-2068, startup to first answered /v1/models is 1.30 s warm and 4.34 s cold, and the gate runs 24 tests green (tests/test_agent_router_gate.py + tests/test_agent_router_service.py).</p></div>
-</div>
-<div class="r-comment" data-section="s4" data-id="c-run-r-20261027T104708741346-review-of-one-gate-per-engine-7dc2825aa3d8" data-who="reckon-build" data-when="2026-10-27T11:02:38.242Z">
-    <div class="r-comment-body"><p>Independent review of run r-20261027T090724077079-one-gate-per-engine at 7dc2825aa; the landed change delivers one _GenerationGate per engine with the flat control-file keys as defaults and an engines map per engine, the negative control reddens exactly the engines-map pause test, and the review records scores goal_fidelity 18, evidence 15, scope_discipline 20, durability 17, fit 18, reuse 20 with four non-blocking findings and no blocking defect.</p></div>
-</div>
-<div class="r-comment" data-section="s4" data-id="c-run-r-20261027T090724077079-one-gate-per-engine" data-who="reckon-build" data-when="2026-10-27T11:25:13Z">
-    <div class="r-comment-body"><p>Each engine now has its own _GenerationGate with its own queue, width, width controller and admission ledger fed only by that engine's reading; an engines map in the gate control file overrides width, wait and pause for the engine it names while a top-level paused still pauses every engine, a request whose engine has not appeared waits at a gate belonging to no engine and is then admitted at the gate of the engine that answers, and the gate is 84 passed with two-engine admissions at widths 2 and 4 stamped as separate bursts and an automatic-width reading moving one engine 16 to 36 while its peer stays at 16.</p></div>
-</div>
-<div class="r-comment" data-section="s4" data-id="c-run-r-20261027T113210326845-review-of-one-gate-per-engine-8a702f6309a6" data-who="reckon-build" data-when="2026-10-27T11:58:03.255Z">
-    <div class="r-comment-body"><p>Independent review of run r-20261027T090724077079-one-gate-per-engine at head 8a702f6309a659fc61af9bb69f41e25d64f4117a against base 7dc2825aa3d87fff826ab587c1dd7c2641d0e4b8 scored goal_fidelity 19, evidence 17, scope_discipline 20, durability 18, fit 19, reuse 20 (total 113), with two non-blocking findings on the owner-wait hand-off's double wait budget and a truncated ff669 negative-control log; the record is filed as parsed under the reviewed run's review-records directory.</p></div>
-</div>
-<div class="r-comment" data-section="s4" data-id="c-run-r-20261027T132247538438-review-of-gate-engine-has-its-own-field-5d2e70d39763" data-who="reckon-build" data-when="2026-10-27T13:45:11.779Z">
-    <div class="r-comment-body"><p>Independent review of gate-engine-has-its-own-field, base 5f645391 and head 5d2e70d39763be98f1cc53d1ff51159c05cc6f57; scores goal_fidelity 19, evidence 16, scope_discipline 20, durability 18, fit 19, reuse 20, added_failure_count 0, one non-blocking finding (a stale base-labelled gate log in the reviewed run directory), record stored outside the worktree and accepted by crew check.</p></div>
-</div>
-<div class="r-comment" data-section="s4" data-id="c-run-r-20261027T110717687684-gate-engine-has-its-own-field" data-who="reckon-build" data-when="2026-10-27T13:20:48.920Z">
-    <div class="r-comment-body"><p>RequestReceipt gains gate_engine (null unless the row queued at an engine's gate), RouterApp writes it at the gate-expiry/shutdown refusal from the gate's own identity, router._engine_reason is deleted so reason holds only the shutdown release's text, and the gate tests read gate_engine with the documented host:port spelling pinned as a literal; gate 132 passed at EXIT=0, whole-tree ruff EXIT=0, negative control fails test_shutdown_signal_answers_every_gate_waiter_with_overload at EXIT=1.</p></div>
-</div>
-<div class="r-comment" data-section="s6" data-id="c-run-r-20261027T131845775521-review-of-live-figures-per-engine-83fbbe72781e" data-who="reckon-build" data-when="2026-10-27T13:40:39.382Z">
-    <div class="r-comment-body"><p>/home/ITER/mcintos/.config/reckon/crew/runs/r-20261027T090955520848-live-figures-per-engine/review-records/r-20261027T090955520848-live-figures-per-engine.json — parsed review of r-20261027T090955520848-live-figures-per-engine at 83fbbe72, total 78/120, one blocking finding</p></div>
-</div>
-<div class="r-comment" data-section="s6" data-id="c-run-r-20261027T135841915740-review-of-live-figures-per-engine-3198ee668958" data-who="reckon-build" data-when="2026-10-27T14:12:59.817Z">
-    <div class="r-comment-body"><p>review of r-20261027T090955520848-live-figures-per-engine over 83fbbe72..3198ee66 scored goal_fidelity 19, evidence 17, scope_discipline 20, durability 18, fit 19, reuse 20, with 0 added failures and one non-blocking manifest-record finding</p></div>
-</div>
-<div class="r-comment" data-section="s6" data-id="c-run-r-20261027T090955520848-live-figures-per-engine" data-who="reckon-build" data-when="2026-10-27T13:56:24Z">
-    <div class="r-comment-body"><p>docs/evidence/fragments/serving-across-servers/live-figures-per-engine.html</p></div>
-</div>
 <div class="r-comment" data-section="s10" data-id="c-run-r-20261027T132824704995-review-of-gpu-watch-shows-the-machines-d584e01ca132" data-who="reckon-build" data-when="2026-10-27T13:46:42.051Z">
     <div class="r-comment-body"><p>review of gpu-watch-shows-the-machines at d584e01c against base 5f645391; 1 blocking finding (view.py:182 declared power cap compared in watts against a kilowatt figure, reproduced), 3 non-blocking (view.py:324 endpoint match drops the port, tests/test_gpu_watch.py:192 assertion coupled to the NO_JOB constant, reviewed manifest base sha does not resolve); scores goal_fidelity 16, evidence 16, scope_discipline 18, durability 12, fit 15, reuse 17.</p></div>
 </div>
@@ -911,14 +812,26 @@ history 30m   dsv4.1 gpu-0003   ▁▂▃▅▇█████████▇▆
 <div class="r-comment" data-section="s10" data-id="c-run-r-20261027T143736489157-gpu-watch-samples-from-anywhere" data-who="reckon-build" data-when="2026-10-27T15:37:48Z">
     <div class="r-comment-body"><p>gpu-watch run from a login/fleet node now samples each declared server's cards, host and job table through one srun --jobid &lt;job&gt; --overlap step running python -m imas_ambix.agent.gpu_watch.sampler (NodeProbe.stream framed as JSON lines), with --live redrawing from that step and every step terminated and reaped on exit; the step's stderr is drained by a reader thread into a bounded tail so a warning cannot fill the pipe and freeze the stream, a step that stops streaming is drawn as "not sampled: &lt;its last stderr line&gt;", and the live pool is keyed by the machine's scheduler name so two spellings of one machine share one step and both render its cards. One-shot against 98dci4-gpu-0003 from fleet job 1291586 rendered 4 physical cards (4-7), the host row and 4 job rows, and a 30 s --live run left step 1294597.13 gone afterwards (65 tests pass, ruff clean).</p></div>
 </div>
-<div class="r-comment" data-section="s5" data-id="c-run-r-20261027T143032275629-review-of-lane-document-per-pool-f8ce2d6b4d5f" data-who="reckon-build" data-when="2026-10-27T14:44:33.672Z">
-    <div class="r-comment-body"><p>review of r-20261027T090839736756-lane-document-per-pool at f8ce2d6b: parsed, six scores goal_fidelity 18, evidence 13, scope_discipline 11, durability 13, fit 18, reuse 19; one blocking finding (contract test passes a Path to reckon's read_lane_document and would fail if it ran) and four non-blocking; added_failure_count 0.</p></div>
+<div class="r-comment" data-section="s13" data-id="c-run-r-20261023T002158238433-review-of-callers-report-account-bb4e55f00161" data-who="reckon-build" data-when="2026-10-23T00:44:09.845Z">
+    <div class="r-comment-body"><p>independent review recorded for r-20261022T234915855394-callers-report-account over commits 12bf8d57dc35c9df26b1fcc8c3830e0c713e60d6..bb4e55f001614229e4578cb4d6c9fc1c10956d07; status parsed, scores goal_fidelity 19, evidence 15, scope_discipline 20, durability 15, fit 18, reuse 19, added_failure_count 0 with empty ids (the reviewed manifest names no base arm); four follow-on findings and none blocking: the gate log names revision 8b230d69 rather than the promoted head, the manifest quotes 45.95s and the landed fragment 54.79s for a gate log whose own summary reads 56.45s, and the launcher's outside-a-repository fallback at imas_ambix/agent/clive.py:974 is guarded by no test</p></div>
 </div>
-<div class="r-comment" data-section="s5" data-id="c-run-r-20261027T145757088399-review-of-lane-document-per-pool-4e28a538171e" data-who="reckon-build" data-when="2026-10-27T15:05:51.871Z">
-    <div class="r-comment-body"><p>review of r-20261027T090839736756-lane-document-per-pool at 4e28a538 covering only the two gained commits: parsed, six scores goal_fidelity 18, evidence 18, scope_discipline 20, durability 18, fit 19, reuse 20; no findings; added_failure_count 0 over f8ce2d6b..4e28a538 (gate logs 54 passed 1 skipped EXIT=0 at head, baseline arm 36 passed 1 skipped EXIT=0).</p></div>
+<div class="r-comment" data-section="s13" data-id="c-run-r-20261022T234915855394-callers-report-account" data-who="reckon-build" data-when="2026-10-23T00:21:01Z">
+    <div class="r-comment-body"><p>§13 landed: clive appends X-Ambix-Account (login) and X-Ambix-Project (repo from the common git dir's parent, node dir outside a repo) to the inherited custom-header block without rewriting or reordering it; request_receipts reads both under the existing token rule into RequestReceipt.account/project, wired through the router's two identity call sites; measured by the three named test modules at 52 passed and ruff exit 0, with both declared negative-control mutations failing their named test.</p></div>
 </div>
-<div class="r-comment" data-section="s5" data-id="c-run-r-20261027T090839736756-lane-document-per-pool" data-who="reckon-build" data-when="2026-10-27T14:54:54Z">
-    <div class="r-comment-body"><p>section landed: RouterApp._publish_lane composes one lane document per pool from each engine's own reading (default pool at lane.json with a lanes index, others at lanes/&lt;model id&gt;.json), the agent lane command and its refresher generator are removed, and a search test proves the composer is the only writer; gate 54 passed, 1 skipped (reckon not importable), and the pool document's reckon contract passes where reckon imports; nothing outside scope.</p></div>
+<div class="r-comment" data-section="s13" data-id="c-close-s13" data-who="reckon-build" data-when="2026-10-23T00:52:00Z">
+    <div class="r-comment-body"><p>§13 landed in merge <code>e23231b4</code>. clive reports the account and project, adding each header only when it is absent. The router records both on every receipt. 52 tests pass and verify-gate passed at the merged head. Not live until the next lane cycle and the next clive regeneration. <a href="/imas-ambix/evidence/archive/serving-across-servers-landed.html#s13">evidence</a></p></div>
+</div>
+<div class="r-comment" data-section="s14" data-id="c-run-r-20261027T175821725470-review-of-watch-shows-several-engines-743e66dbf8b8" data-who="reckon-build" data-when="2026-10-27T18:22:07.254Z">
+    <div class="r-comment-body"><p>record only; no plan edit made by this node</p></div>
+</div>
+<div class="r-comment" data-section="s14" data-id="c-run-r-20261027T184226738472-review-of-watch-shows-several-engines-c96c15126718" data-who="reckon-build" data-when="2026-10-27T19:00:11.833Z">
+    <div class="r-comment-body"><p>review stored for r-20261027T091341585848-watch-shows-several-engines at head c96c151267185ef798124ea72054e6549c89a475 against base 743e66dbf8b82de2702a2340813d706bf8ff3264: scores goal_fidelity 15, evidence 14, scope_discipline 19, durability 13, fit 16, reuse 19, added failures 0, two blocking findings on the second model's single-engine pool document (no engine identity, and a guard test that fabricates the field) and three non-blocking.</p></div>
+</div>
+<div class="r-comment" data-section="s14" data-id="c-run-r-20261027T191334857656-review-of-watch-shows-several-engines-665c48ee271e" data-who="reckon-build" data-when="2026-10-27T19:23:49.914Z">
+    <div class="r-comment-body"><p>Reviewed r-20261027T091341585848-watch-shows-several-engines at 665c48ee over the single commit it gained since c96c1512: the model-only engine join; 0 added failures, scores 17/14/19/18/16/19, three non-blocking findings on the docstring, the gate log's revision header and the unsupported baseline figure.</p></div>
+</div>
+<div class="r-comment" data-section="s14" data-id="c-run-r-20261027T091341585848-watch-shows-several-engines" data-who="reckon-build" data-when="2026-10-27T19:11:05Z">
+    <div class="r-comment-body"><p>docs/evidence/fragments/serving-across-servers/watch-shows-several-engines.html</p></div>
 </div>
 <div class="r-comment" data-section="s15" data-id="c-run-r-20261027T160701203743-review-of-router-placed-on-rigel-466fd4bd5bac" data-who="reckon-build" data-when="2026-10-27T17:00:43.168Z">
     <div class="r-comment-body"><p>Independent review of router-placed-on-rigel (704ae170..466fd4bd) stored a parsed record scoring all six dimensions (goal_fidelity 18, evidence 13, scope_discipline 19, durability 15, fit 18, reuse 20) with one blocking finding: the change reddens tests/test_agent_gate_control_path.py::test_generated_script_without_the_option_unsets_the_gate_path (measured 1 failed, 17 passed at 466fd4bd).</p></div>
@@ -928,6 +841,66 @@ history 30m   dsv4.1 gpu-0003   ▁▂▃▅▇█████████▇▆
 </div>
 <div class="r-comment" data-section="s15" data-id="c-run-r-20261027T091511974031-router-placed-on-rigel" data-who="reckon-build" data-when="2026-10-27T17:14:51Z">
     <div class="r-comment-body"><p>The standing router's placement now comes from a new site router entry (partition, account, cpus, memory; default partition rigel) instead of the GPU server's flat fields; generate_router_script requests no GPU, inherits no reservation, refuses an unknown partition at generation naming it, and falls back to /tmp where /scratch_local is absent. The gate-path test, which compared the generated script byte-for-byte against an earlier revision, now normalises the placement headers and the scratch line the change legitimately moved and keeps every other line exact. Gate at head: 39 passed, EXIT=0.</p></div>
+</div>
+<div class="r-comment" data-section="s16" data-id="c-run-r-20261027T093359288589-review-of-router-shutdown-answers-waiters-26cfc5d4626b" data-who="reckon-build" data-when="2026-10-27T09:53:37.102Z">
+    <div class="r-comment-body"><p>Independent review of r-20261027T090408257012-router-shutdown-answers-waiters at reviewed_base_sha afa37ff43102a1d9ecc055781817c33529e88b09 and reviewed_head_sha 26cfc5d4626bb2263029cd57b77ad17985826f4f scores 110/120 (goal_fidelity 19, evidence 17, scope_discipline 19, durability 18, fit 18, reuse 19), with two non-blocking findings and added_failure_count 0 derived from the head gate log (24 passed, EXIT=0, 0 failing ids); no blocking finding.</p></div>
+</div>
+<div class="r-comment" data-section="s16" data-id="c-run-r-20261027T090408257012-router-shutdown-answers-waiters" data-who="reckon-build" data-when="2026-10-27T09:32:53.116Z">
+    <div class="r-comment-body"><p>The router answers every gate waiter with 529 and Retry-After on SIGTERM/SIGINT before uvicorn's shutdown, bounds the relay grace with timeout_graceful_shutdown (30 s default) and records a cut relay's row; measured on 98dci4-clu-2068, startup to first answered /v1/models is 1.30 s warm and 4.34 s cold, and the gate runs 24 tests green (tests/test_agent_router_gate.py + tests/test_agent_router_service.py).</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-run-r-20261023T005919938084-review-of-servers-declared-once-c09e6a2a0901" data-who="reckon-build" data-when="2026-10-23T01:34:47.483Z">
+    <div class="r-comment-body"><p>review record for r-20261022T235354122944-servers-declared-once, 6 scores 18/19/20/19/19/19, 3 follow-on findings, status parsed</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-run-r-20261023T014923165360-review-of-servers-declared-once-970c999b92d9" data-who="reckon-build" data-when="2026-10-23T02:22:03.068Z">
+    <div class="r-comment-body"><p>review of r-20261022T235354122944-servers-declared-once over c09e6a2a090111bd659359b33aa56fbb13e745b2..970c999b92d94a6db3faafefe0bbc02caad9f195 stored parsed at the declared review-records paths: goal_fidelity 19, evidence 18, scope_discipline 20, durability 18, fit 19, reuse 20, added_failure_count 0, two follow-on findings (the declared entry's accelerator_family falls to the SiteServerConfig default "H200" for an unconfigured site; a duplicated assertion in the new test).</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-run-r-20261023T023322196167-review-of-servers-declared-once-4a2999d9e53c" data-who="reckon-build" data-when="2026-10-23T03:03:47.872Z">
+    <div class="r-comment-body"><p>review of §3 at 4a2999d9: reuse 5 (placement re-implements registry's server index), key rotation placement untested</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-run-r-20261023T030416859207-review-of-servers-declared-once-388f66ff5d0e" data-who="reckon-build" data-when="2026-10-23T03:21:17.394Z">
+    <div class="r-comment-body"><p>review of run r-20261022T235354122944-servers-declared-once window 4a2999d9..388f66ff (commit 388f66ff, accelerator family published only where declared): scores goal_fidelity 18, evidence 18, durability 17, fit 19, reuse 20, scope_discipline 20; added_failure_count 0; one follow-on finding at tests/test_agent_site_servers.py:293; record stored under review-records/.</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-run-r-20261023T033057663328-review-of-servers-declared-once-ea62bd8e890a" data-who="reckon-build" data-when="2026-10-23T04:02:25.404Z">
+    <div class="r-comment-body"><p>review of run r-20261022T235354122944-servers-declared-once window 388f66ff..ea62bd8e (commit ea62bd8e, a serve's placement resolved through the registry's own index): scores goal_fidelity 19, evidence 17, scope_discipline 20, durability 18, fit 19, reuse 20; added_failure_count 0; two follow-on findings, both at imas_ambix/agent/registry.py:98; record stored under review-records/.</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-run-r-20261022T235354122944-servers-declared-once" data-who="reckon-build" data-when="2026-10-23T03:29:18Z">
+    <div class="r-comment-body"><p>docs/evidence/fragments/serving-across-servers/servers-declared-once.html</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-close-s3" data-who="reckon-build" data-when="2026-10-23T04:40:00Z">
+    <div class="r-comment-body"><p>§3 landed in merge <code>2951c29a</code>. Servers are declared once, and serve, restart and key rotation place onto a named server. <code>endpoints.json</code> lists every declared server with declared facts only, and engines are deduplicated by engine id. verify-gate passed at the merged head, and the final review scored 17 to 20. <a href="/imas-ambix/evidence/archive/serving-across-servers-landed.html#s3">evidence</a></p></div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-run-r-20261027T104708741346-review-of-one-gate-per-engine-7dc2825aa3d8" data-who="reckon-build" data-when="2026-10-27T11:02:38.242Z">
+    <div class="r-comment-body"><p>Independent review of run r-20261027T090724077079-one-gate-per-engine at 7dc2825aa; the landed change delivers one _GenerationGate per engine with the flat control-file keys as defaults and an engines map per engine, the negative control reddens exactly the engines-map pause test, and the review records scores goal_fidelity 18, evidence 15, scope_discipline 20, durability 17, fit 18, reuse 20 with four non-blocking findings and no blocking defect.</p></div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-run-r-20261027T090724077079-one-gate-per-engine" data-who="reckon-build" data-when="2026-10-27T11:25:13Z">
+    <div class="r-comment-body"><p>Each engine now has its own _GenerationGate with its own queue, width, width controller and admission ledger fed only by that engine's reading; an engines map in the gate control file overrides width, wait and pause for the engine it names while a top-level paused still pauses every engine, a request whose engine has not appeared waits at a gate belonging to no engine and is then admitted at the gate of the engine that answers, and the gate is 84 passed with two-engine admissions at widths 2 and 4 stamped as separate bursts and an automatic-width reading moving one engine 16 to 36 while its peer stays at 16.</p></div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-run-r-20261027T113210326845-review-of-one-gate-per-engine-8a702f6309a6" data-who="reckon-build" data-when="2026-10-27T11:58:03.255Z">
+    <div class="r-comment-body"><p>Independent review of run r-20261027T090724077079-one-gate-per-engine at head 8a702f6309a659fc61af9bb69f41e25d64f4117a against base 7dc2825aa3d87fff826ab587c1dd7c2641d0e4b8 scored goal_fidelity 19, evidence 17, scope_discipline 20, durability 18, fit 19, reuse 20 (total 113), with two non-blocking findings on the owner-wait hand-off's double wait budget and a truncated ff669 negative-control log; the record is filed as parsed under the reviewed run's review-records directory.</p></div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-run-r-20261027T132247538438-review-of-gate-engine-has-its-own-field-5d2e70d39763" data-who="reckon-build" data-when="2026-10-27T13:45:11.779Z">
+    <div class="r-comment-body"><p>Independent review of gate-engine-has-its-own-field, base 5f645391 and head 5d2e70d39763be98f1cc53d1ff51159c05cc6f57; scores goal_fidelity 19, evidence 16, scope_discipline 20, durability 18, fit 19, reuse 20, added_failure_count 0, one non-blocking finding (a stale base-labelled gate log in the reviewed run directory), record stored outside the worktree and accepted by crew check.</p></div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-run-r-20261027T110717687684-gate-engine-has-its-own-field" data-who="reckon-build" data-when="2026-10-27T13:20:48.920Z">
+    <div class="r-comment-body"><p>RequestReceipt gains gate_engine (null unless the row queued at an engine's gate), RouterApp writes it at the gate-expiry/shutdown refusal from the gate's own identity, router._engine_reason is deleted so reason holds only the shutdown release's text, and the gate tests read gate_engine with the documented host:port spelling pinned as a literal; gate 132 passed at EXIT=0, whole-tree ruff EXIT=0, negative control fails test_shutdown_signal_answers_every_gate_waiter_with_overload at EXIT=1.</p></div>
+</div>
+<div class="r-comment" data-section="s5" data-id="c-run-r-20261027T143032275629-review-of-lane-document-per-pool-f8ce2d6b4d5f" data-who="reckon-build" data-when="2026-10-27T14:44:33.672Z">
+    <div class="r-comment-body"><p>review of r-20261027T090839736756-lane-document-per-pool at f8ce2d6b: parsed, six scores goal_fidelity 18, evidence 13, scope_discipline 11, durability 13, fit 18, reuse 19; one blocking finding (contract test passes a Path to reckon's read_lane_document and would fail if it ran) and four non-blocking; added_failure_count 0.</p></div>
+</div>
+<div class="r-comment" data-section="s5" data-id="c-run-r-20261027T145757088399-review-of-lane-document-per-pool-4e28a538171e" data-who="reckon-build" data-when="2026-10-27T15:05:51.871Z">
+    <div class="r-comment-body"><p>review of r-20261027T090839736756-lane-document-per-pool at 4e28a538 covering only the two gained commits: parsed, six scores goal_fidelity 18, evidence 18, scope_discipline 20, durability 18, fit 19, reuse 20; no findings; added_failure_count 0 over f8ce2d6b..4e28a538 (gate logs 54 passed 1 skipped EXIT=0 at head, baseline arm 36 passed 1 skipped EXIT=0).</p></div>
+</div>
+<div class="r-comment" data-section="s5" data-id="c-run-r-20261027T090839736756-lane-document-per-pool" data-who="reckon-build" data-when="2026-10-27T14:54:54Z">
+    <div class="r-comment-body"><p>section landed: RouterApp._publish_lane composes one lane document per pool from each engine's own reading (default pool at lane.json with a lanes index, others at lanes/&lt;model id&gt;.json), the agent lane command and its refresher generator are removed, and a search test proves the composer is the only writer; gate 54 passed, 1 skipped (reckon not importable), and the pool document's reckon contract passes where reckon imports; nothing outside scope.</p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20261027T131845775521-review-of-live-figures-per-engine-83fbbe72781e" data-who="reckon-build" data-when="2026-10-27T13:40:39.382Z">
+    <div class="r-comment-body"><p>/home/ITER/mcintos/.config/reckon/crew/runs/r-20261027T090955520848-live-figures-per-engine/review-records/r-20261027T090955520848-live-figures-per-engine.json — parsed review of r-20261027T090955520848-live-figures-per-engine at 83fbbe72, total 78/120, one blocking finding</p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20261027T135841915740-review-of-live-figures-per-engine-3198ee668958" data-who="reckon-build" data-when="2026-10-27T14:12:59.817Z">
+    <div class="r-comment-body"><p>review of r-20261027T090955520848-live-figures-per-engine over 83fbbe72..3198ee66 scored goal_fidelity 19, evidence 17, scope_discipline 20, durability 18, fit 19, reuse 20, with 0 added failures and one non-blocking manifest-record finding</p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20261027T090955520848-live-figures-per-engine" data-who="reckon-build" data-when="2026-10-27T13:56:24Z">
+    <div class="r-comment-body"><p>docs/evidence/fragments/serving-across-servers/live-figures-per-engine.html</p></div>
 </div>
 <div class="r-comment" data-section="s7" data-id="c-run-r-20261027T162112655513-review-of-one-model-on-two-engines-95a23e9ed346" data-who="reckon-build" data-when="2026-10-27T17:02:09.847Z">
     <div class="r-comment-body"><p>Independent review of one-model-on-two-engines at head 95a23e9e (base 704ae170):
@@ -944,17 +917,47 @@ run-id/host key fallbacks).</p></div>
 <div class="r-comment" data-section="s7" data-id="c-run-r-20261027T091118163151-one-model-on-two-engines" data-who="reckon-build" data-when="2026-10-27T17:21:23Z">
     <div class="r-comment-body"><p>docs/evidence/fragments/serving-across-servers/one-model-on-two-engines.html</p></div>
 </div>
-<div class="r-comment" data-section="s14" data-id="c-run-r-20261027T175821725470-review-of-watch-shows-several-engines-743e66dbf8b8" data-who="reckon-build" data-when="2026-10-27T18:22:07.254Z">
-    <div class="r-comment-body"><p>record only; no plan edit made by this node</p></div>
+<div class="r-comment" data-section="s8" data-id="c-run-r-20261023T003116706369-review-of-callers-grouped-by-account-9686156a0be4" data-who="reckon-build" data-when="2026-10-23T00:59:13.504Z">
+    <div class="r-comment-body"><p>review recorded for run r-20261022T235023436789-callers-grouped-by-account at reviewed head 9686156a over base 12bf8d57 — scores goal_fidelity 19, evidence 16, scope_discipline 20, durability 18, fit 19, reuse 20, one follow-on finding (the gate log header names the base revision), zero added failures across arms the reviewer re-ran (head 50 passed, base 42 passed, both EXIT=0)</p></div>
 </div>
-<div class="r-comment" data-section="s14" data-id="c-run-r-20261027T184226738472-review-of-watch-shows-several-engines-c96c15126718" data-who="reckon-build" data-when="2026-10-27T19:00:11.833Z">
-    <div class="r-comment-body"><p>review stored for r-20261027T091341585848-watch-shows-several-engines at head c96c151267185ef798124ea72054e6549c89a475 against base 743e66dbf8b82de2702a2340813d706bf8ff3264: scores goal_fidelity 15, evidence 14, scope_discipline 19, durability 13, fit 16, reuse 19, added failures 0, two blocking findings on the second model's single-engine pool document (no engine identity, and a guard test that fabricates the field) and three non-blocking.</p></div>
+<div class="r-comment" data-section="s8" data-id="c-run-r-20261022T235023436789-callers-grouped-by-account" data-who="reckon-build" data-when="2026-10-23T00:30:57.000Z">
+    <div class="r-comment-body"><p>lane_callers' callers block now carries accounts (sessions, runs, held, held per run, mean gate wait, share) and projects keyed by (account, project), copied from row.get("account")/row.get("project") with rows with no account totalled under one unattributed entry listing their hosts and an account with no project landing in unattributed within it, while the per-session list keeps every base value and gains account/project; 50 passed (19 in tests/test_lane_callers.py), ruff check imas_ambix tests exit 0, negative control EXIT=1 with test_a_row_with_no_account_stays_unattributed_when_its_host_reports_one failing</p></div>
 </div>
-<div class="r-comment" data-section="s14" data-id="c-run-r-20261027T191334857656-review-of-watch-shows-several-engines-665c48ee271e" data-who="reckon-build" data-when="2026-10-27T19:23:49.914Z">
-    <div class="r-comment-body"><p>Reviewed r-20261027T091341585848-watch-shows-several-engines at 665c48ee over the single commit it gained since c96c1512: the model-only engine join; 0 added failures, scores 17/14/19/18/16/19, three non-blocking findings on the docstring, the gate log's revision header and the unsupported baseline figure.</p></div>
+<div class="r-comment" data-section="s8" data-id="c-s8-accounts-landed" data-who="reckon-build" data-when="2026-10-23T01:20:00Z">
+    <div class="r-comment-body"><p>The account grouping of §8 landed in merge <code>cef1fc00</code> (node <code>callers-grouped-by-account</code>, commit <code>9686156a</code>). <code>lane_callers.callers_block</code> carries <code>accounts</code> and <code>projects</code> copied from the reported keys, with rows lacking an account totalled under <code>unattributed</code>. Every base key is byte-identical on a fixture copied from the live files. 50 tests pass, verify-gate passed at the merged head, and the independent review scored 16 to 20. §8 stays open for the history bins, the outcomes line, the bounded single read of the record and the missing-receipts negative control. The engine dimension has moved to §14.</p></div>
 </div>
-<div class="r-comment" data-section="s14" data-id="c-run-r-20261027T091341585848-watch-shows-several-engines" data-who="reckon-build" data-when="2026-10-27T19:11:05Z">
-    <div class="r-comment-body"><p>docs/evidence/fragments/serving-across-servers/watch-shows-several-engines.html</p></div>
+<div class="r-comment" data-section="s8" data-id="c-run-r-20261023T024013127017-review-of-lane-history-and-outcomes-a8d8ca6e1b93" data-who="reckon-build" data-when="2026-10-23T03:02:24.867Z">
+    <div class="r-comment-body"><p>review of r-20261023T014923551774-lane-history-and-outcomes at a8d8ca6e: six dimensions scored 19/18/20/19/17/5, both findings follow-on and non-blocking, added_failure_count 0; record stored parsed at the declared review-records path and crew check --review reports ok true</p></div>
+</div>
+<div class="r-comment" data-section="s8" data-id="c-run-r-20261023T033822851841-review-of-lane-history-and-outcomes-9a66ab5bf193" data-who="reckon-build" data-when="2026-10-23T04:04:45.533Z">
+    <div class="r-comment-body"><p>review of r-20261023T014923551774-lane-history-and-outcomes over the commits it gained since the review at a8d8ca6e (b227c9af, 9a66ab5b): parsed, both granted record paths written, scores goal_fidelity 19, evidence 19, scope_discipline 19, durability 18, fit 18, reuse 20, added_failure_count 0 with no added failure ids, two follow-on findings (the cut-read coverage test at lane_callers.py:371 and the stale "58 passed" figure at the evidence fragment's line 71) and no blocking finding</p></div>
+</div>
+<div class="r-comment" data-section="s8" data-id="c-run-r-20261023T014923551774-lane-history-and-outcomes" data-who="reckon-build" data-when="2026-10-23T03:37:18Z">
+    <div class="r-comment-body"><p>lane-history-and-outcomes: the live watch document's request-record block gained a 30-minute history strip (thirty one-minute bins of time-averaged held requests with per-bin gate-wait p50/p95) and a 5-minute outcomes line (completed, aborted, failed, gate_expired), both cut from the one bounded read of the request record the callers level uses, and each level's covered flag now answers for its own window; measure: pytest over tests/test_lane_callers.py tests/test_live_panel.py tests/test_agent_watch_live.py tests/test_agent_receipt_bins.py = 66 passed, exit 0, with the bin-edge mutation reddening the hand-computed occupancy test (3 failed, 24 deselected, exit 1) and the callers-flag mutation reddening the per-window coverage test (1 failed, 26 deselected, exit 1)</p></div>
+</div>
+<div class="r-comment" data-section="s8" data-id="c-close-s8" data-who="reckon-build" data-when="2026-10-23T04:40:00Z">
+    <div class="r-comment-body"><p>§8 closed. Account and project totals landed in <code>cef1fc00</code>, and the history strip and outcomes line in <code>529df34f</code>. Every §8 done-when bullet for one engine is met, and the engine dimension is §14's. 66 tests pass, and verify-gate passed for both nodes. <a href="/imas-ambix/evidence/archive/serving-across-servers-landed.html#s8">evidence</a></p></div>
+</div>
+<div class="r-comment" data-section="s9" data-id="c-run-r-20261023T053859321758-review-of-llm-watch-view-f6fd09b58317" data-who="reckon-build" data-when="2026-10-23T06:05:25.761Z">
+    <div class="r-comment-body"><p>Independent review of r-20261023T043552083898-llm-watch-view: read 29421f13..f6fd09b5 (two commits, 13 paths, 1783 added lines) and scored goal_fidelity 18, evidence 15, scope_discipline 18, durability 16, fit 19, reuse 17 (total 102) with five follow-on findings -- the per-stream cell's colour ramp diverges from the serve grid the done_when names (imas_ambix/agent/llm_watch.py:251), `--engine` is accepted and read by nothing (imas_ambix/agent/llm_watch.py:762), one committed golden is read by no test (tests/golden/llm_watch/unattributed.txt), and two added assertions are not independent of the values the test supplies (tests/test_llm_watch.py:393, :403); the gate itself is green and recorded at the head.</p></div>
+</div>
+<div class="r-comment" data-section="s9" data-id="c-run-r-20261023T080523233396-review-of-llm-watch-view-e402c77b6ce6" data-who="reckon-build" data-when="2026-10-23T08:31:50.141Z">
+    <div class="r-comment-body"><p>Independent review of r-20261023T043552083898-llm-watch-view read from reviewed_base_sha f6fd09b58317990e4a4b148ee44686430168269f to reviewed_head_sha e402c77b6ce65c20a0c9483c95ca7b8c09093db5, scoring goal_fidelity 18, evidence 16, scope_discipline 18, durability 16, fit 18, reuse 18, with three non-blocking findings and no blocking one.</p></div>
+</div>
+<div class="r-comment" data-section="s9" data-id="c-run-r-20261023T043552083898-llm-watch-view" data-who="reckon-build" data-when="2026-10-23T08:03:17Z">
+    <div class="r-comment-body"><p>The llm-watch console script renders the §8 live serving document for one engine — head line, throughput, capacity and gate bands, the accounts table over the viewer's per-project detail, the history strip, the outcomes line and the period ledger — documented in docs/evidence/fragments/serving-across-servers/llm-watch-view.html.</p></div>
+</div>
+<div class="r-comment" data-section="s9" data-id="c-run-r-20261027T095014394905-review-of-agent-watch-points-to-llm-watch-63c68d7a331b" data-who="reckon-build" data-when="2026-10-27T10:03:56.124Z">
+    <div class="r-comment-body"><p>Reviewed r-20261027T090551608204-agent-watch-points-to-llm-watch at head 63c68d7a: the agent watch pointer ships and was reproduced independently (exit 0, one line naming llm-watch, watch.watch_text absent), the llm-watch resolver fix reuses the publisher's own default_output_path and holds under a real revert, but the ten-minute memory claim is measured against the uv launcher's pid rather than the renderer (blocking), the help test was swallowed by the pointer test, and removing watch_text leaves three call sites broken in tests/test_agent_watch_cost.py</p></div>
+</div>
+<div class="r-comment" data-section="s9" data-id="c-run-r-20261027T105154049636-review-of-agent-watch-points-to-llm-watch-cffb0f4043e8" data-who="reckon-build" data-when="2026-10-27T11:26:30.814Z">
+    <div class="r-comment-body"><p>independent review of r-20261027T090551608204-agent-watch-points-to-llm-watch at reviewed_head_sha cffb0f4043e8bd6cc816d156e603ebee0ac09714 against reviewed_base_sha afa37ff43102a1d9ecc055781817c33529e88b09, stored parsed with goal_fidelity 19, evidence 15, scope_discipline 18, durability 16, fit 17, reuse 16 (total 101), added_failure_count 0, no blocking finding and five non-blocking ones; the earlier blocking memory-measurement defect is repaired and I reproduced it as repaired (71344 kB at t=60 s to 72272 kB at t=600 s, +1.30 %, on the console script's own pid 1028 read from /proc/1028/cmdline)</p></div>
+</div>
+<div class="r-comment" data-section="s9" data-id="c-run-r-20261027T090551608204-agent-watch-points-to-llm-watch" data-who="reckon-build" data-when="2026-10-27T10:42:46Z">
+    <div class="r-comment-body"><p>agent watch without --json prints one line naming llm-watch and exits 0 (watch_text and every text-render helper removed; --json and --json --live unchanged), and a ten-minute llm-watch --live run of the console script itself (pid 1028, /home/ITER/mcintos/Code/imas-ambix/.venv/bin/python3 .../llm-watch --live, cmdline read from /proc/1028/cmdline) holds resident memory at 71344 kB at t=60 s and 72272 kB at the end (+1.30 %), with 104 distinct refresh stamps over a 589 s span and four intervals longer than 6 s reported</p></div>
+</div>
+<div class="r-comment" data-section="s11" data-id="c-run-r-20261203T223655907391-review-of-serving-across-servers-s11-db1cc07a3e24" data-who="reckon-build" data-when="2026-12-03T22:44:31.780Z">
+    <div class="r-comment-body"><p>Review of serving-across-servers-s11 at db1cc07a scores goal_fidelity 15, evidence 14, scope_discipline 19, durability 12, fit 17, reuse 20 (total 97); two non-blocking findings, both on the evidence fragment (an uncaptured B300/scheduler claim and a missing final newline).</p></div>
 </div>
 </section>
 </main>

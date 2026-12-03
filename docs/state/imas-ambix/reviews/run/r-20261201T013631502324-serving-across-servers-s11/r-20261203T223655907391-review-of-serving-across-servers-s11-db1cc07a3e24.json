@@ -1,0 +1,60 @@
+{
+  "absent": [],
+  "absent_items": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_site_count": 0,
+  "call_sites": [],
+  "completed_at": "2026-12-03T22:44:31.780Z",
+  "dispatched_at": "2026-12-03T22:37:23Z",
+  "findings": [
+    {
+      "file": "docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html",
+      "line": "142",
+      "severity": "non-blocking",
+      "text": "non-blocking: the B300-absence claim cites sinfo -N and scontrol show node 98dci4-gpu-0004 (and the router start job 1354153 at line 141) but no captured log for either exists under the run's evidence/, so unlike every other measured claim in the fragment a later reader cannot check the blocker."
+    },
+    {
+      "file": "docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html",
+      "line": "156",
+      "severity": "non-blocking",
+      "text": "non-blocking: the file ends at </html> with no trailing newline, while the sibling fragments under the same directory end with one."
+    }
+  ],
+  "item_aggregate": 6,
+  "item_verdicts": {
+    "call_sites": "no production call sites found",
+    "diff": "Read both commits against 456150e0; 86a23f36 adds the 157-line fragment and db1cc07a quotes the gate's summary line, both inside the declared fragment path; no code, test or figure file changed.",
+    "done_when": "\u00a711's done_when asks for a before/after lane pair, a post-cycle preflight, a B300 catalog, a byte-identical render, a --live search and three negative controls; the landed record delivers the search (evidence/step5-live-search.log), the negative controls with positive controls (evidence/lane-negative-controls.log) and the preflight values (evidence/lane-after.json), and records the cycle, B300 and render as unmet blockers rather than claiming them.",
+    "goal": "The node's goal is to record \u00a711's rollout state and its executable steps; docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html records the deployed lane shape, the \u00a75 --live reader search, three negative controls and the outward steps, and its manifest status is blocked rather than complete.",
+    "manifest": "Read the reviewed run's manifest.md; it records status blocked, the gate command tests/test_lane_pool_documents.py tests/test_llm_watch.py, its log evidence/rollout-gate.log, baseline_suite at 86a23f36 with exit_status 0 and failure_count 0, and the negative-control log.",
+    "write_paths": "The declared write paths are docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html and docs/figures/serving-across-servers/serving-across-servers-s11; the single path in the diff is that fragment, inside scope."
+  },
+  "justifications": {
+    "durability": "the diff adds no assertion, so no test fails if a figure or date in serving-across-servers-s11.html regresses; the cited tests/test_lane_pool_documents.py gate covers the deployed shape, not the record.",
+    "evidence": "every numeric claim in the fragment reconciles with evidence/lane-after.json, evidence/lane-negative-controls.log and evidence/rollout-gate.log, but the B300-absence claim at line 142 rests on no captured log.",
+    "fit": "the fragment's head and <main class=\"plan-doc\"> structure match the sibling docs/evidence/fragments/serving-across-servers/watch-shows-several-engines.html, though it omits the final newline that sibling carries.",
+    "goal_fidelity": "docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html records the deployed state and its executable steps honestly, leaving evidence_inputs[] blockers for the operator cycle and B300.",
+    "reuse": "the diff adds no definition, so there is no capability to duplicate; the search of docs/evidence/fragments found the sibling fragment idiom it follows.",
+    "scope_discipline": "the delivered diff is exactly docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html and nothing else in 456150e0..db1cc07a."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: The node's goal is to record \u00a711's rollout state and its executable steps; docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html records the deployed lane shape, the \u00a75 --live reader search, three negative controls and the outward steps, and its manifest status is blocked rather than complete.\nVERDICT done_when: \u00a711's done_when asks for a before/after lane pair, a post-cycle preflight, a B300 catalog, a byte-identical render, a --live search and three negative controls; the landed record delivers the search (evidence/step5-live-search.log), the negative controls with positive controls (evidence/lane-negative-controls.log) and the preflight values (evidence/lane-after.json), and records the cycle, B300 and render as unmet blockers rather than claiming them.\nVERDICT write_paths: The declared write paths are docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html and docs/figures/serving-across-servers/serving-across-servers-s11; the single path in the diff is that fragment, inside scope.\nVERDICT manifest: Read the reviewed run's manifest.md; it records status blocked, the gate command tests/test_lane_pool_documents.py tests/test_llm_watch.py, its log evidence/rollout-gate.log, baseline_suite at 86a23f36 with exit_status 0 and failure_count 0, and the negative-control log.\nVERDICT diff: Read both commits against 456150e0; 86a23f36 adds the 157-line fragment and db1cc07a quotes the gate's summary line, both inside the declared fragment path; no code, test or figure file changed.\nCALL_SITES: none\nSCORE goal_fidelity: 15\nJUSTIFICATION goal_fidelity: docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html records the deployed state and its executable steps honestly, leaving evidence_inputs[] blockers for the operator cycle and B300.\nSCORE evidence: 14\nJUSTIFICATION evidence: every numeric claim in the fragment reconciles with evidence/lane-after.json, evidence/lane-negative-controls.log and evidence/rollout-gate.log, but the B300-absence claim at line 142 rests on no captured log.\nSCORE scope_discipline: 19\nJUSTIFICATION scope_discipline: the delivered diff is exactly docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html and nothing else in 456150e0..db1cc07a.\nSCORE durability: 12\nJUSTIFICATION durability: the diff adds no assertion, so no test fails if a figure or date in serving-across-servers-s11.html regresses; the cited tests/test_lane_pool_documents.py gate covers the deployed shape, not the record.\nSCORE fit: 17\nJUSTIFICATION fit: the fragment's head and <main class=\"plan-doc\"> structure match the sibling docs/evidence/fragments/serving-across-servers/watch-shows-several-engines.html, though it omits the final newline that sibling carries.\nSCORE reuse: 20\nJUSTIFICATION reuse: the diff adds no definition, so there is no capability to duplicate; the search of docs/evidence/fragments found the sibling fragment idiom it follows.\nFINDING docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html:142 non-blocking: the B300-absence claim cites sinfo -N and scontrol show node 98dci4-gpu-0004 (and the router start job 1354153 at line 141) but no captured log for either exists under the run's evidence/, so unlike every other measured claim in the fragment a later reader cannot check the blocker.\nFINDING docs/evidence/fragments/serving-across-servers/serving-across-servers-s11.html:156 non-blocking: the file ends at </html> with no trailing newline, while the sibling fragments under the same directory end with one.",
+  "report_path": "/tmp/reckon-crew-scratch/r-20261203T223655907391-review-of-serving-across-servers-s11-db1cc07a3e24/review-report.txt",
+  "review_run_id": "r-20261203T223655907391-review-of-serving-across-servers-s11-db1cc07a3e24",
+  "reviewed_base_sha": "456150e08bb4adf86cc59e13cb57b1c61e569c76",
+  "reviewed_head_sha": "db1cc07a3e2456f2042c26c2fc69692c17d75844",
+  "reviewed_run_id": "r-20261201T013631502324-serving-across-servers-s11",
+  "scores": {
+    "durability": 12,
+    "evidence": 14,
+    "fit": 17,
+    "goal_fidelity": 15,
+    "reuse": 20,
+    "scope_discipline": 19
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T22:45:47.099801+00:00",
+  "total": 97
+}
