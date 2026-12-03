@@ -1,0 +1,106 @@
+{
+  "absent_items": [],
+  "completed_at": "2026-12-03T12:02:33.765Z",
+  "dispatched_at": "2026-12-03T11:54:16Z",
+  "findings": [
+    {
+      "anchor": "docs/plans/serving-across-servers.html:586",
+      "id": "reasoning-1",
+      "reason": "the sentence is a live claim about what remains and it is false; rewording it now that those sections have landed, as was already done for \u00a713, is what makes the remaining rollout executable.",
+      "text": "\u00a711 step 1 opens \"On today's single engine, the sections still to land are \u00a76, the rest of \u00a79 (retiring agent watch's text view, and the ten-minute live run) and \u00a710\", but the same plan declares `s6`, `s9` and `s10` `done` and its own paragraph calls the landing comments the record: \u00a76 landed in merge ad9afdcf, \u00a79 closed in 973064fa with the text renderer retired and the ten-minute live run holding memory within 1.3%, and \u00a710 landed in 6082825b/45b1e198/17037dff plus dotfiles 5f0cb42; \u00a711 is the only section still declared `implementable`, so the list of outstanding work is empty and the sentence is false",
+      "type": "reasoning",
+      "would_change": true
+    },
+    {
+      "anchor": "docs/plans/serving-across-servers.html:609",
+      "id": "reasoning-2",
+      "reason": "the step's remaining work is the post-engines render check, and stating the landing as future sends the operator to wait on, and possibly re-sequence, work already closed.",
+      "text": "\u00a711 step 4 states \"\u00a714 lands after step 2's lane cycle has deployed \u00a75 and \u00a76, because it reads the per-pool documents and per-engine figures they publish\", but \u00a714 is declared `done` and landed in merge 2eba6cb1 (684 tests, one-engine render unchanged byte for byte) before step 2's deployment cycle, so the ordering describes a landing that already happened and a prerequisite \u00a714 did not in fact wait for",
+      "type": "reasoning",
+      "would_change": true
+    }
+  ],
+  "plan_commit": "bb144d58b64baa5d81c939fccaa801ab42e6d957",
+  "plan_fingerprint": "7352b3c78ab388647bb416fc2895f5e8f9710df45c623650f267c5a7d93c38f1",
+  "plan_slug": "serving-across-servers",
+  "plan_version": 106,
+  "project": "imas-ambix",
+  "response_events": [
+    {
+      "action": "acted",
+      "by": "",
+      "commit": "bb144d58b64baa5d81c939fccaa801ab42e6d957",
+      "commit_basis": "edit",
+      "finding": "reasoning-1",
+      "note": "Step 1 of s11 now says s6, s9 and s10 have landed with the others and that nothing in this step remains to build.",
+      "reason": "",
+      "when": "2026-12-03T12:18:55.250008+00:00"
+    },
+    {
+      "action": "acted",
+      "by": "",
+      "commit": "bb144d58b64baa5d81c939fccaa801ab42e6d957",
+      "commit_basis": "edit",
+      "finding": "reasoning-2",
+      "note": "Step 4 of s11 now says s14 has landed and that what remains is checking the render once a second engine registers.",
+      "reason": "",
+      "when": "2026-12-03T12:18:58.219507+00:00"
+    }
+  ],
+  "responses": {
+    "reasoning-1": {
+      "action": "acted",
+      "by": "",
+      "commit": "bb144d58b64baa5d81c939fccaa801ab42e6d957",
+      "commit_basis": "edit",
+      "note": "Step 1 of s11 now says s6, s9 and s10 have landed with the others and that nothing in this step remains to build.",
+      "reason": "",
+      "when": "2026-12-03T12:18:55.250008+00:00"
+    },
+    "reasoning-2": {
+      "action": "acted",
+      "by": "",
+      "commit": "bb144d58b64baa5d81c939fccaa801ab42e6d957",
+      "commit_basis": "edit",
+      "note": "Step 4 of s11 now says s14 has landed and that what remains is checking the render once a second engine registers.",
+      "reason": "",
+      "when": "2026-12-03T12:18:58.219507+00:00"
+    }
+  },
+  "review_path": "/home/ITER/mcintos/Code/imas-ambix/docs/state/imas-ambix/reviews/plan/serving-across-servers/r-20261203T114934068376-plan-review-of-serving-across-servers.json",
+  "review_run_id": "r-20261203T114934068376-plan-review-of-serving-across-servers",
+  "reviewed_blob_sha": "7d732348cdf8c4d75d1b16f02294976b77b330e1",
+  "rubric": "content",
+  "rubric_items": {
+    "anchors_resolve": "pass \u2014 `ops/lane-cycle/AGENTS.md` exists, `imas_ambix/agent/AGENTS.md` \u00a74 exists and carries the operator-authority sentence the step cites, and `lanes/<model id>.json` matches the `lane_document` convention; every cross-section reference resolves.",
+    "done_when": "pass \u2014 steps 2 to 5 each carry a measurable bullet (before/after `lane.json` key comparison, a recorded dispatch preflight with no field unknown, catalog plus per-engine pool-document shelf life, byte-identical one-engine render, no `--live` reader search) and the node declares a negative control exercised against a copy of `lane.json` with the `admission` block removed; the live document carries that block, so the control is exercisable.",
+    "evidence_paths": "pass \u2014 the records are landing evidence of the form rooted at `docs/evidence/archive/serving-across-servers-landed.html`, which every landing comment on this plan already cites, not a session scratchpad.",
+    "naming": "pass \u2014 \u00a711 introduces no symbol, file or comment, and `lanes` / `lane_document` are existing identifiers rather than plan labels.",
+    "reasoning": "a finding \u2014 \u00a711 states as still outstanding the sections its own landing record shows landed, and orders \u00a714 after a lane cycle that \u00a714's landing pre-dates, so the rollout text contradicts the evidence it cites.",
+    "single_goal": "pass \u2014 the node has one deliverable, the rollout executed and recorded; its steps are deployments of that one deliverable, not independent goals.",
+    "wiring": "pass \u2014 `plan-section-depends-on` carries no entry for `s11`, and every section \u00a711 sequences (\u00a74, \u00a75, \u00a76, \u00a77, \u00a79, \u00a710, \u00a713, \u00a714, \u00a715, \u00a716) is declared `done`, so the rollout node can be dispatched without a missing prerequisite."
+  },
+  "section_digests": {
+    "_document": "bbd3c6d439673354179a251d3610b2d06cdd65e084d8ce9ba1b498b06caa105d",
+    "s1": "84abea84a25c5ecad35220751db61c7b49c61973eda4e741e78348e16b694de2",
+    "s10": "fe30c5bee7553576dc5c7fb89b35c24667e24c55ebd8fad98687847b2c74f1bf",
+    "s11": "b0f272a4037c803deea588f98d2c5d5ceca0fbdf91ceff01433a0368cb69067e",
+    "s12": "635129369af591c5ed9cc97e1eca5d88c9bc4726355cb4d15f89c4d4d8bb714b",
+    "s13": "d6a25041d94de4d2edca565f9547a2318892f456c088170892456d55f5ad8bdd",
+    "s14": "0e17e1001edcfa86d833f0f919327f28fbf48f5a79d8ad1e3d2574126b81a702",
+    "s15": "9d90f0ecdac2fe6969042aebf155bf919b568c37381873c3709ba79e704c988c",
+    "s16": "13220aceda3873489a3fa5e005ff1fe10dd422c35d9f710dffe3d5f2bd7a7c15",
+    "s2": "07c84f3703bedbf51b14249471fa10a4580efea08771ba394dd7383ec52328c7",
+    "s3": "00fd83fbad872f21eb8f9f5434e1a3b6963ca67f6613df3c84a0de4c2ede025b",
+    "s4": "25bebe082ae8eefd4294ed18a8119c22a616dac41902d3de2da67458deb06918",
+    "s5": "af47ca049930ce3c95174fdb9fc4657b0dd503aae1ccdd776d048c40c86116d2",
+    "s6": "ceae93e6905a33dc8facd996f608b63d18e72e315ad6e507bce9b5e840ca2dcc",
+    "s7": "f0eb3d24d868bfaf352c4a849435a0432daa643483a73cd3179e2648759af011",
+    "s8": "a93017191ce26f06aac707c835d9d303dbc507e05dbf08ff1500e55f87d09deb",
+    "s9": "ba409da1d166329e7fa4417b0520bf07528a5dabde5c93876650d86737b04fb4"
+  },
+  "status": "ready",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T12:02:38.129937+00:00",
+  "total": null
+}

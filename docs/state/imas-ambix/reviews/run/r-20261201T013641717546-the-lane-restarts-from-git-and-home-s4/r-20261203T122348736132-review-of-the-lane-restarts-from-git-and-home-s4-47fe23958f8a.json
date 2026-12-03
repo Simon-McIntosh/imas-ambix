@@ -1,0 +1,97 @@
+{
+  "absent": [],
+  "absent_items": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "base_log_revision": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "call_site_count": 2,
+  "call_sites": [
+    "imas_ambix/agent/cli.py:1458 agent registry-rebuild (CLI command)",
+    "imas_ambix/agent/cli.py:764-974 agent status"
+  ],
+  "completed_at": "2026-12-03T12:36:28.151Z",
+  "dispatched_at": "2026-12-03T12:24:23Z",
+  "finding_dispositions": {
+    "0": {
+      "kind": "deferred",
+      "recorded_at": "2026-12-03T12:39:26.864265+00:00",
+      "rule": "landing-defers-non-blocking-findings",
+      "run": "r-20261201T013641717546-the-lane-restarts-from-git-and-home-s4"
+    },
+    "1": {
+      "kind": "deferred",
+      "recorded_at": "2026-12-03T12:39:26.864265+00:00",
+      "rule": "landing-defers-non-blocking-findings",
+      "run": "r-20261201T013641717546-the-lane-restarts-from-git-and-home-s4"
+    },
+    "2": {
+      "kind": "deferred",
+      "recorded_at": "2026-12-03T12:39:26.864265+00:00",
+      "rule": "landing-defers-non-blocking-findings",
+      "run": "r-20261201T013641717546-the-lane-restarts-from-git-and-home-s4"
+    }
+  },
+  "findings": [
+    {
+      "file": "imas_ambix/agent/cli.py",
+      "line": "764",
+      "severity": "non-blocking",
+      "text": "non-blocking: the 'No serve registry either' hint is emitted only inside `if not jobs:`, so a node with no registry and no running serve but any non-serve job (a queued download or a pending serve) gets no hint, contradicting the deliverable's 'With no registry and no running serve, status says so and names the rebuild command'; gate the hint on the absence of serve jobs rather than on an empty job list."
+    },
+    {
+      "file": "tests/test_agent_registry_rebuild.py",
+      "line": "67",
+      "severity": "non-blocking",
+      "text": "non-blocking: `record[\"model_id\"] == profile.model.served_name` reads the same profile field the code under test reads and the stand-in's job name is the same slug the code selects by, so it would still pass if the code ignored the scheduler's name and always loaded _SLUG; the assertion at :71 (`accelerator_count == 4`) likewise coincides with the profile default gpus, so neither distinguishes reading the scheduler row from reading the profile default."
+    },
+    {
+      "file": "docs/plans/the-lane-restarts-from-git-and-home.html",
+      "line": "63",
+      "severity": "non-blocking",
+      "text": "non-blocking: the \u00a74 done_when's workstation clause ('On the workstation the rebuild is run once for the running serve and status then reports it; nothing is restarted') was not executed -- the reviewed manifest records it under outside_scope -- so that clause remains unverified and needs a separate operator-authority run."
+    }
+  ],
+  "head_log_revision": "47fe23958f8ac553adedfa738969c97b67a341eb",
+  "item_aggregate": 6,
+  "item_verdicts": {
+    "call_sites": "two production call sites verified: the registry-rebuild CLI command and the status command.",
+    "diff": "read the single commit 87821fe38c7cc98301ad66b70a8444ca56457310..47fe23958f8ac553adedfa738969c97b67a341eb -- registry.py adds RebuildResult, snapshot_path, registration_from_scheduler_job, rebuild_registrations and _write_snapshot; cli.py adds _current_registry_records, the registry-rebuild command and status's missing-registry reporting and non-zero exit; the test file adds six cases.",
+    "done_when": "the done_when's test clauses are asserted by tests/test_agent_registry_rebuild.py and recorded in the two gate logs, but its workstation clause ('the rebuild is run once for the running serve') was not executed and the reviewed manifest records that under outside_scope because the node held no operator authority and no serve was visible.",
+    "goal": "the node's goal is '\u00a74 -- The serve registry is rebuilt from what is running.",
+    "manifest": "read; status complete, commit 47fe2395, changed_paths the three landed files, tests the six-file pytest gate, test_logs naming s4-head-gate.log and s4-negative-control.log, negative_control_log the base-arm log, and outside_scope recording the two deselected weight-dependent restart cases and the unrun workstation step.",
+    "write_paths": "the declared write paths were imas_ambix/agent/registry.py, imas_ambix/agent/slurm.py, imas_ambix/agent/cli.py, tests/test_agent_registry_rebuild.py, the evidence fragment and figures directory; the landed diff touches registry.py, cli.py and the test file, all inside that fence, and leaves the fragment and figures unproduced though the done_when does not require them."
+  },
+  "justifications": {
+    "durability": "the negative-control arm reddens all six new cases at base (s4-negative-control.log, EXIT=1), including cli.py' status exit at test line 130, so the change is guarded; the assertions at tests/test_agent_registry_rebuild.py:67 and :71 read the same profile field the code reads and the profile default equals the stand-in's gres, so they alone would not catch a regression that ignored the scheduler row.",
+    "evidence": "s4-head-gate.log (rev 47fe2395, line 1 names the command) ends '253 passed, 2 deselected' EXIT=0 and s4-negative-control.log (base tree 87821fe3) ends '6 failed' with EXIT=1, demonstrating the base status exits zero with no registry (test line 130 'assert 0 != 0'); the done_when's workstation clause was not run, so the evidence covers the test clauses and not the workstation one.",
+    "fit": "the additions follow the module's own idiom -- frozen slots dataclass (registry.py:871) matching ServeRegistration, atomic write with fsync and os.replace (registry.py:1025-1058) matching write_registration -- and the names RebuildResult, snapshot_path, registration_from_scheduler_job and rebuild_registrations carry no plan, sprint or ticket identifier.",
+    "goal_fidelity": "imas_ambix/agent/registry.py:967 rebuild_registrations and imas_ambix/agent/cli.py:1458 registry-rebuild rebuild a record from the scheduler row plus the committed profile and status (cli.py:794-974) reports it, but cli.py:764 emits the no-registry hint only when the job list is empty, so 'With no registry and no running serve, status says so and names the rebuild command' is not met when a non-serve job exists.",
+    "reuse": "registration_from_scheduler_job reuses the launch path's owners instead of forking them: _serve_port/_job_node/_allocated_gpus from cli.py, _SITE_ENGINE_ACCELERATOR_FAMILY from slurm.py, profile.for_gpus, and write_registration/read_registrations; the checkpoint id f'{hf_repo}@{revision or unpinned}' duplicates slurm.py:686 only because slurm.py owns no reusable builder, so nothing existing was re-implemented.",
+    "scope_discipline": "git diff --stat 87821fe38c7cc98301ad66b70a8444ca56457310..47fe23958f8ac553adedfa738969c97b67a341eb lists only imas_ambix/agent/registry.py, imas_ambix/agent/cli.py and tests/test_agent_registry_rebuild.py, every one inside the declared write paths and nothing outside them."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node's goal is '\u00a74 -- The serve registry is rebuilt from what is running'; the landed commit rebuilds a record from the scheduler row and the committed profile (imas_ambix/agent/registry.py:967, imas_ambix/agent/cli.py:1458) and status reports it (cli.py:794-974), but the no-registry hint at cli.py:764 only fires when the job list is empty, so one clause of the deliverable is not met.\nVERDICT done_when: the done_when's test clauses are asserted by tests/test_agent_registry_rebuild.py -- rebuild field equality, status reporting, byte-identical second rebuild and the non-zero exit naming the command -- and recorded in s4-head-gate.log (253 passed, EXIT=0 at 47fe2395) and s4-negative-control.log (6 failed, EXIT=1 at 87821fe3, including 'assert 0 != 0' for base status); the workstation clause was not executed and is recorded under outside_scope.\nVERDICT write_paths: the declared paths were imas_ambix/agent/registry.py, imas_ambix/agent/slurm.py, imas_ambix/agent/cli.py, tests/test_agent_registry_rebuild.py, the evidence fragment and the figures directory; git diff --stat 87821fe3..47fe2395 touches exactly registry.py, cli.py and the test file, all inside the fence.\nVERDICT manifest: read; status complete, commit 47fe2395, changed_paths the three landed files, tests the six-file pytest gate, test_logs naming the head gate and the base-arm log, negative control EXIT=1 at 87821fe3; it carries no baseline_suite/after_suite keys, so the failure pair is read from the two gate logs it names.\nVERDICT diff: read the single commit 87821fe3..47fe2395 -- registry.py adds RebuildResult, snapshot_path, registration_from_scheduler_job, rebuild_registrations and _write_snapshot; cli.py adds _current_registry_records, the registry-rebuild command and status's missing-registry reporting and exit 1; the 151-line test file adds six cases.\nCALL_SITES: imas_ambix/agent/cli.py:1458 agent registry-rebuild (CLI command), imas_ambix/agent/cli.py:764-974 agent status\nSCORE goal_fidelity: 17\nJUSTIFICATION goal_fidelity: imas_ambix/agent/registry.py:967 and imas_ambix/agent/cli.py:1458 rebuild the record and cli.py:794-974 reports it, while cli.py:764 limits the no-registry hint to the zero-jobs branch.\nSCORE evidence: 15\nJUSTIFICATION evidence: s4-head-gate.log (rev 47fe2395) ends '253 passed, 2 deselected' EXIT=0 and s4-negative-control.log (rev 87821fe3) ends '6 failed' EXIT=1, showing base status exits zero with no registry, but the done_when's workstation clause was not run.\nSCORE scope_discipline: 19\nJUSTIFICATION scope_discipline: git diff --stat 87821fe3..47fe2395 lists only imas_ambix/agent/registry.py, imas_ambix/agent/cli.py and tests/test_agent_registry_rebuild.py, all inside the declared write paths.\nSCORE durability: 18\nJUSTIFICATION durability: the base arm reddens all six new cases at s4-negative-control.log EXIT=1, including tests/test_agent_registry_rebuild.py:130, though the assertions at :67 and :71 do not distinguish the scheduler row from the profile default.\nSCORE fit: 19\nJUSTIFICATION fit: the frozen slots dataclass at imas_ambix/agent/registry.py:871 and the atomic write at registry.py:1025-1058 follow the module's existing idiom, and no added name carries a plan, sprint or ticket identifier.\nSCORE reuse: 20\nJUSTIFICATION reuse: registration_from_scheduler_job reuses _serve_port/_job_node/_allocated_gpus (imas_ambix/agent/cli.py:717-1799), _SITE_ENGINE_ACCELERATOR_FAMILY (slurm.py:40) and write_registration/read_registrations rather than forking any of them.\nFINDING imas_ambix/agent/cli.py:764 non-blocking: the 'No serve registry either' hint is emitted only inside `if not jobs:`, so a node with no registry, no running serve and any non-serve job gets no hint, contradicting the deliverable's 'With no registry and no running serve, status says so and names the rebuild command'.\nFINDING tests/test_agent_registry_rebuild.py:67 non-blocking: `record[\"model_id\"] == profile.model.served_name` reads the same profile field the code reads and the job name is the same slug the code selects by, so it passes even if the code ignores the scheduler's name; the :71 accelerator_count assertion likewise coincides with the profile default.\nFINDING docs/plans/the-lane-restarts-from-git-and-home.html:63 non-blocking: the \u00a74 done_when's workstation clause was not executed -- the manifest records it under outside_scope -- so that clause is unverified and needs an operator-authority run.",
+  "review_run_id": "r-20261203T122348736132-review-of-the-lane-restarts-from-git-and-home-s4-47fe23958f8a",
+  "reviewed_base_sha": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "reviewed_head_sha": "47fe23958f8ac553adedfa738969c97b67a341eb",
+  "reviewed_run_id": "r-20261201T013641717546-the-lane-restarts-from-git-and-home-s4",
+  "reviewer": {
+    "backend": "clive",
+    "effort": "high",
+    "model": "deepseek-v4.1-flash",
+    "reviewer_run_id": "r-20261203T122348736132-review-of-the-lane-restarts-from-git-and-home-s4-47fe23958f8a"
+  },
+  "reviewer_run_id": "r-20261203T122348736132-review-of-the-lane-restarts-from-git-and-home-s4-47fe23958f8a",
+  "scores": {
+    "durability": 18,
+    "evidence": 15,
+    "fit": 19,
+    "goal_fidelity": 17,
+    "reuse": 20,
+    "scope_discipline": 19
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T12:36:36.519820+00:00",
+  "total": 108
+}

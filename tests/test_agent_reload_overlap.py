@@ -172,13 +172,18 @@ def test_overlap_pending_has_separate_bound_from_running_readiness():
 @pytest.mark.parametrize(
     "shortage", [None, "feature", "cards", "cores", "memory", "unreadable"]
 )
-def test_mode_requires_router_support_and_node_wide_room(monkeypatch, mode, shortage):
+def test_mode_requires_router_support_and_node_wide_room(
+    monkeypatch, mode, shortage, tmp_path
+):
     import urllib.request
 
     from imas_ambix.agent import slurm
     from imas_ambix.agent.profile import SiteConfig, load_profile
 
-    site = SiteConfig(global_origin="http://router:18802")
+    site = SiteConfig(
+        global_origin="http://router:18802",
+        endpoint_document_path=str(tmp_path / "endpoints.json"),
+    )
     profile = load_profile("glm-5-3").for_gpus(4)
     profile = profile.model_copy(
         update={"slurm": profile.slurm.model_copy(update={"cpus": 8, "memory": "600G"})}
@@ -404,14 +409,58 @@ def bound_restart(tmp_path, monkeypatch):
             response.headers = {}
             return response
         body = json.loads(request.data)
-        assert body["max_tokens"] == 400
         routed = request.full_url.startswith("http://router:")
-        world.events.append(("completion", request.full_url))
         records = registry.read_registrations(
             directory, job_is_running=lambda _: True
         ).current
         if world.submits == 1 and not world.pending:
             assert records[0].held is not routed
+        if body.get("tools"):
+            # The replacement must answer a tool call in both dialects before
+            # it is accepted, so the recorded engine answers each probe.
+            if request.full_url.endswith("/v1/messages"):
+                probe = {
+                    "content": [
+                        {
+                            "type": "tool_use",
+                            "id": "toolu_1",
+                            "name": "get_weather",
+                            "input": {"location": "Cadarache, France"},
+                        }
+                    ],
+                    "stop_reason": "tool_use",
+                    "usage": {"input_tokens": 40, "output_tokens": 40},
+                }
+            else:
+                probe = {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": None,
+                                "tool_calls": [
+                                    {
+                                        "id": "call_1",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "get_weather",
+                                            "arguments": (
+                                                '{"location": "Cadarache, France"}'
+                                            ),
+                                        },
+                                    }
+                                ],
+                            },
+                            "finish_reason": "tool_calls",
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 40, "completion_tokens": 20},
+                }
+            response = io.BytesIO(json.dumps(probe).encode())
+            response.status = 200
+            response.headers = {}
+            return response
+        assert body["max_tokens"] == 400
+        world.events.append(("completion", request.full_url))
         count = world.tokens if world.submits == 1 else 200
         response = io.BytesIO(
             json.dumps(
@@ -535,6 +584,7 @@ def test_restart_cli_wires_mode_and_launch_owned_hold(monkeypatch, mode):
     monkeypatch.setattr(cli, "_load_profile", lambda *_: profile)
     monkeypatch.setattr(cli, "_require_engine_environment", lambda *_: None)
     monkeypatch.setattr(cli, "_resolve_serve_auth", lambda *_: None)
+    monkeypatch.setattr(cli, "weights_preflight", lambda *_: [])
     monkeypatch.setattr(cli, "_profile_jobs", lambda *_: [old_job])
     monkeypatch.setattr(
         cli,

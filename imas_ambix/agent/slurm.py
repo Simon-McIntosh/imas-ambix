@@ -192,7 +192,7 @@ def partition_replacement_refusal(
     for node, state, reason in nodes:
         if _node_is_hostable(state):
             return None
-        if reason.strip() in {"", "(null)", "None"}:
+        if reason.strip().lower() in {"", "(null)", "none"}:
             reason = ""
         blocked.append(f"{node} {state.strip()}" + (f" ({reason})" if reason else ""))
     return (

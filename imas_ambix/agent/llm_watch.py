@@ -1254,8 +1254,12 @@ def ledger_table(
         period = float(row.get("period") or 0.0)
         return bool(period) and float(row.get("covered") or 0.0) >= 0.98 * period
 
+    def credited(row: dict[str, Any]) -> float:
+        return float(row.get("credited") or 0.0)
+
     grouped = len({str(row.get("model")) for row in rows if row.get("model")}) > 1
-    partial = not all(covered(row) for row in rows)
+    partial = not all(covered(row) for row in rows) or any(
+        credited(row) > 0 for row in rows)
     cached_shown = not (grouped and partial and width < NARROW_WIDTH)
     labels = ["period", *(("model",) if grouped else ()),
               "tok in", *(("cached %",) if cached_shown else ()),
@@ -1284,10 +1288,12 @@ def ledger_table(
             fmt_usd(cost).lstrip("$") if isinstance(cost, (int, float)) else DASH,
         ]
         if partial:
-            cells.append(
-                "full" if covered(row)
-                else f"[yellow]{fmt_span(float(row.get('covered') or 0.0))}[/]"
-            )
+            span = fmt_span(float(row.get("covered") or 0.0))
+            credit = credited(row)
+            if credit > 0:
+                cells.append(f"{span} [yellow]({fmt_span(credit)} credited)[/]")
+            else:
+                cells.append("full" if covered(row) else f"[yellow]{span}[/]")
         table.add_row(*cells)
     parts: list[object] = [table]
     age = _published_age(published_at)

@@ -7,10 +7,10 @@
   <meta name="reckon-type" content="plan">
   <meta name="plan-slug" content="the-lane-restarts-from-git-and-home">
   <meta name="plan-title" content="The Lane Restarts From Git And Home">
-  <meta name="plan-summary" content="The 19 November removal of the shared project root took the lane's launcher, registry, keys and cost record; nothing the lane needs stays there in one copy.">
+  <meta name="plan-summary" content="The 19 November removal of the shared project root took the lane&#x27;s launcher, registry, keys and cost record; nothing the lane needs stays there in one copy.">
   <meta name="plan-status" content="active">
   <meta name="plan-roi" content="high">
-  <meta name="plan-effort-hours" content="12">
+  <meta name="plan-effort-hours" content="12.0">
   <meta name="plan-capability-version" content="1.0">
   <meta name="plan-capability-class" content="orchestrator">
   <meta name="plan-capability-reasoning" content="deep">
@@ -21,11 +21,13 @@
   <meta name="plan-owner" content="Simon McIntosh">
   <meta name="plan-tags" content="agent-serving,gpu-deployment">
   <meta name="plan-after" content="local-lane-admission-control">
-  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;implementable&quot;,&quot;s4&quot;:&quot;implementable&quot;,&quot;s5&quot;:&quot;implementable&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;deferred&quot;,&quot;s10&quot;:&quot;implementable&quot;}">
+  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
   <meta name="plan-section-depends-on" content="{&quot;s10&quot;:[&quot;the-lane-restarts-from-git-and-home#s2&quot;,&quot;the-lane-restarts-from-git-and-home#s3&quot;,&quot;the-lane-restarts-from-git-and-home#s4&quot;,&quot;the-lane-restarts-from-git-and-home#s5&quot;,&quot;the-lane-restarts-from-git-and-home#s6&quot;,&quot;the-lane-restarts-from-git-and-home#s7&quot;,&quot;the-lane-restarts-from-git-and-home#s8&quot;]}">
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
+<meta name="plan-version" content="13">
+<meta name="plan-modified" content="2026-12-03">
 </head>
 <body>
   <main class="plan-doc">
@@ -53,17 +55,17 @@
     <p><strong>Done when.</strong> A test deploys into a temporary home: the launcher is written there with no group or other write bit on it or its directory, and its header names its regenerating command. A deploy whose target directory is group-writable is refused, naming the directory. Negative control: at the base revision the deploy writes into the group-writable target. On the workstation, the old location holds no launcher, a new shell resolves the launcher to the home path, and one crew watcher in each of two projects starts through it. The workstation steps change no running serve or router job. Write paths: <code>imas_ambix/agent/cli.py</code>, <code>imas_ambix/agent/clive.py</code>, <code>imas_ambix/agent/AGENTS.md</code> and <code>tests/test_agent_launcher_location.py</code>.</p>
 
     <h2 id="s3">§3 — Credentials are read from one file under home</h2>
-<section data-reckon="section" data-id="s3" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s3" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="done" data-links=""></section>
     <p><strong>Deliverable.</strong> Serve, router and launcher read their keys from one file under home. A file readable or writable by group or other is refused. No code path reads a credentials file from the shared project directory, and a start with a required key missing fails before it submits a job, naming the key and the file.</p>
     <p><strong>Done when.</strong> A test with a temporary home shows: a mode-600 file supplies each named key; the same file at mode 640 is refused, naming the file and its mode; a credentials file placed in the temporary site directory is not read; a start with a required key absent exits before any scheduler call, naming the key. Negative control: at the base revision the site-directory file is read. The tests use made-up key values and read no real credentials file. The lead re-enters the keys once the section has landed; the section is done on its tests and does not wait for that. Write paths: <code>imas_ambix/agent/cli.py</code>, <code>imas_ambix/agent/slurm.py</code>, <code>imas_ambix/agent/litellm_service.py</code>, <code>imas_ambix/agent/AGENTS.md</code> and <code>tests/test_agent_credentials_file.py</code>.</p>
 
     <h2 id="s4">§4 — The serve registry is rebuilt from what is running</h2>
-<section data-reckon="section" data-id="s4" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s4" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="done" data-links=""></section>
     <p><strong>Deliverable.</strong> The registry lives under home with a dated copy. One command rebuilds an entry for a running serve from the scheduler's own record of the job and the committed profile, and status and reload then manage that serve as they did before the loss. With no registry and no running serve, status says so and names the rebuild command.</p>
     <p><strong>Done when.</strong> A test with a stand-in scheduler listing one running serve job and an empty temporary home: the rebuild writes an entry whose model, port, node and job id equal the stand-in's, status reports the serve, and a second rebuild changes nothing. With the registry file removed, status names the rebuild command and exits non-zero. Negative control: at the base revision status with no registry reports no serve and exits zero. On the workstation the rebuild is run once for the running serve and status then reports it; nothing is restarted. Write paths: <code>imas_ambix/agent/registry.py</code>, <code>imas_ambix/agent/cli.py</code> and <code>tests/test_agent_registry_rebuild.py</code>.</p>
 
     <h2 id="s5">§5 — The cost record reports one coverage, with the gap credited and marked</h2>
-<section data-reckon="section" data-id="s5" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="moderate" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s5" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="moderate" data-status="done" data-links=""></section>
     <p><strong>Why.</strong> The monitor showed coverage of 17 hours beside 6 days after the loss. The lead's decision on 19 November: credit the gap and show the full period.</p>
     <p><strong>Deliverable.</strong> A span in which the serve ran and no receipt was recorded is credited from the request log for that span where one exists, and otherwise at the mean rate of the recorded hours either side. The monitor reports one coverage figure for the period, with the credited share stated beside it. Recorded and credited amounts are stored apart, so a credit can be replaced by a measurement later.</p>
     <p><strong>Done when.</strong> A test builds a ledger with a seven-hour hole: the reported period is continuous, the credited hours equal the hole, the credited tokens equal the stand-in request log's total for the hole, and with no request log they equal the neighbouring mean times the hole. The recorded total is unchanged by the credit. With no hole the credited share is zero and no credit is shown. Negative control: at the base revision the same ledger reports two coverage spans. On the workstation the watch document then reports one coverage for the served model, with the span 00:08 to 07:14 UTC on 19 November marked as credited. Write paths: <code>imas_ambix/agent/gpu_watch</code>, <code>imas_ambix/agent/serving_receipts.py</code> and <code>tests/test_agent_watch_credited_gap.py</code>.</p>
@@ -74,7 +76,7 @@
     <p><strong>Done when.</strong> Both cases pass on a node where <code>/work/projects/imas_gpu</code> is not mounted or is empty, and open no path outside the temporary directory and the repository, shown by a test that fails on any such open. Each still fails when the restart behaviour it guards is reverted. Negative control: at the base revision both fail on that node. Tests run on <code>all_debug</code>. Write paths: <code>tests/test_agent.py</code>.</p>
 
     <h2 id="s7">§7 — An engine environment is rebuilt from a committed record</h2>
-<section data-reckon="section" data-id="s7" data-effort-hours="2" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s7" data-effort-hours="2.0" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="implementable" data-links=""></section>
     <p><strong>Why.</strong> The engine environments survived because they are under home. They are also the one part of a serve that cannot be recreated from git.</p>
     <p><strong>Deliverable.</strong> Each engine environment a profile names has a committed record from which it is rebuilt: the resolved package set with versions and digests, the interpreter, and every source patch applied. A serve submission is refused when the environment it would use differs from its record, naming the first difference. The record of each existing environment is taken from the environment as it stands.</p>
     <p><strong>Done when.</strong> A test builds a small environment from a record in a temporary directory, then alters one installed package: the unaltered environment is accepted, the altered one is refused naming that package, and an environment with no record is refused naming the missing record. Negative control: at the base revision the altered environment is accepted. The committed records cover every environment the committed profiles name, checked by a test over the profiles. Building an environment runs on <code>rigel</code>; no running serve is touched. Write paths: <code>imas_ambix/agent/envs</code>, <code>imas_ambix/agent/slurm.py</code>, <code>imas_ambix/agent/cli.py</code> and <code>tests/test_agent_engine_env_record.py</code>.</p>
@@ -91,7 +93,7 @@
     <p><strong>Done when.</strong> On an eight-card B300 node the profile starts a serve that answers a completion, and the profile's memory, context and concurrency figures are replaced by figures measured there, with the unverified mark removed. A start on hardware the profile does not fit is refused before submission, naming the shortfall. Write paths: <code>imas_ambix/agent/profiles/kimi-k3-1-pro.toml</code> and <code>tests/test_agent_candidate_profiles.py</code>.</p>
 
     <h2 id="s10">§10 — A restart from an empty project directory is rehearsed</h2>
-<section data-reckon="section" data-id="s10" data-effort-hours="1" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="standard" data-capability-verification="strict" data-capability-risk="moderate" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s10" data-effort-hours="1.0" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="standard" data-capability-verification="strict" data-capability-risk="moderate" data-status="implementable" data-links=""></section>
     <p><strong>Deliverable.</strong> A record of what a restart needs and where each item now lives, proved by a dry run that sees an empty shared directory.</p>
     <p><strong>Done when.</strong> The evidence record lists every file the serve, router, recorder and launcher read at start, each with its location, its second copy or regenerating command, and its mode. A dry-run start of serve and router with the site directory pointed at an empty temporary directory, and weights stood in by the read-only download, composes both job scripts with no missing-file error, and its output is in the record. The same dry run with the home copies also hidden fails, naming the first missing file: that is the negative control. No running job is stopped or restarted. Write paths: <code>docs/evidence/archive/the-lane-restarts-from-git-and-home-landed.html</code>.</p>
 
@@ -105,7 +107,45 @@
 </section>
 
     <section data-reckon="comments" id="comments" class="r-comments">
-<h2><span class="sec">§</span> Comments</h2>
+<div class="r-comment" data-section="s3" data-id="c-run-r-20261203T122653299304-review-of-the-lane-restarts-from-git-and-home-s3-8b38c074c581" data-who="reckon-build" data-when="2026-12-03T12:42:45.177Z">
+    <div class="r-comment-body"><p>Reviewed run r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3 at base 87821fe38c7c..head 8b38c074c581 into "the-lane-restarts-from-git-and-home" §3: scores goal_fidelity 18, evidence 16, scope_discipline 16, durability 18, fit 18, reuse 19; added_failure_count 0; four non-blocking findings, none blocking.</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-run-r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3" data-who="reckon-build" data-when="2026-12-03T12:26:32.348Z">
+    <div class="r-comment-body"><p>Credentials now resolve to the single mode-600 file `~/.config/ambix/credentials` via `SiteConfig.api_key_file`, with the refusal for a group/other-reachable file and for an absent required key placed in the shared pre-submit validation path; seven credential tests pass at head (EXIT=0) while five of the same seven fail at the base revision (EXIT=1).</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-close-s3" data-who="reckon-build" data-when="2026-12-03T12:46:34.129245+00:00">
+    <div class="r-comment-body"><p>Landed r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s3">evidence</a></p></div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-run-r-20261203T122348736132-review-of-the-lane-restarts-from-git-and-home-s4-47fe23958f8a" data-who="reckon-build" data-when="2026-12-03T12:36:28.151Z">
+    <div class="r-comment-body"><p>Reviewed 87821fe38c7cc98301ad66b70a8444ca56457310..47fe2395 (feat(agent): rebuild the serve registry from the scheduler's running serves): parsed record scoring goal_fidelity 17, evidence 15, scope_discipline 19, durability 18, fit 19, reuse 20; three non-blocking findings (hint limited to the zero-jobs branch, two weakly-independent test assertions, and the unrun workstation clause).</p></div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-run-r-20261201T013641717546-the-lane-restarts-from-git-and-home-s4" data-who="reckon-build" data-when="2026-12-03T12:22:56.843Z">
+    <div class="r-comment-body"><p>`agent registry-rebuild` reconstructs a serve record from a running serve job and the committed profile, writes a dated copy beside the registry, and leaves a repeat rebuild byte-identical; status names the command and exits 1 when a serve is running with no record (6 tests green, 253 passed at the head gate).</p></div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-close-s4" data-who="reckon-build" data-when="2026-12-03T12:38:39.947900+00:00">
+    <div class="r-comment-body"><p>Landed r-20261201T013641717546-the-lane-restarts-from-git-and-home-s4 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s4">evidence</a></p></div>
+</div>
+<div class="r-comment" data-section="s5" data-id="c-run-r-20261203T125239466370-review-of-the-lane-restarts-from-git-and-home-s5-124141f094c4-figure" data-who="reckon-build" data-when="2026-12-03T13:00:31.319Z">
+    <div class="r-comment-body"><p>figure review of the-lane-restarts-from-git-and-home §5 delivered at head 124141f0 — 6/6 rubric items pass, 2 non-blocking findings</p></div>
+</div>
+<div class="r-comment" data-section="s5" data-id="c-run-r-20261203T125147489664-review-of-the-lane-restarts-from-git-and-home-s5-124141f094c4" data-who="reckon-build" data-when="2026-12-03T13:01:24.830Z">
+    <div class="r-comment-body"><p>Review of r-20261201T013643755082-the-lane-restarts-from-git-and-home-s5 at base 87821fe38c7cc98301ad66b70a8444ca56457310 / head 124141f094c47a1867bb9e3a9a83844dac88a12b stored parsed with all six dimensions scored: goal_fidelity 18, evidence 17, scope_discipline 13, durability 17, fit 18, reuse 18; added_failure_count 0; three non-blocking findings (multi-model request-log model narrowing, _total_row max() understating a multi-model credit, and no test for the credited-share rendering), none blocking.</p></div>
+</div>
+<div class="r-comment" data-section="s5" data-id="c-run-r-20261201T013643755082-the-lane-restarts-from-git-and-home-s5" data-who="reckon-build" data-when="2026-12-03T12:50:52.365Z">
+    <div class="r-comment-body"><p>A period the serve ran through while the recorder was silent is now reported as one continuous coverage, with the unrecorded stretch credited from the router's request record where it covers the hole and otherwise at the mean of the recorded rate either side, stored apart from the recorded total and labelled with its source — on the published record the month row moves from 2,566,439 s covered to 2,591,999 s of 2,592,000 s, crediting 25,555 s across 19 November 00:09-07:14 UTC at 3,352,698,439 prompt and 9,478,851 completion tokens from the request log.</p></div>
+</div>
+<div class="r-comment" data-section="s5" data-id="c-close-s5" data-who="reckon-build" data-when="2026-12-03T13:04:29.065261+00:00">
+    <div class="r-comment-body"><p>Landed r-20261201T013643755082-the-lane-restarts-from-git-and-home-s5 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s5">evidence</a></p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20261203T122637547530-review-of-the-lane-restarts-from-git-and-home-s6-bebc4f81ef90" data-who="reckon-build" data-when="2026-12-03T12:41:21.850Z">
+    <div class="r-comment-body"><p>Reviewed r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6 against base 87821fe38c7c and head bebc4f81ef909; the record scores goal_fidelity 20, evidence 12, scope_discipline 18, durability 19, fit 19, reuse 5, carries one blocking finding (the delivered bebc4f81 test file was never gated — every arm ran at 5980a97c and c0f4d41e postdates them) and two non-blocking findings, and is stored in review-records/.</p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20261203T125452121003-review-of-the-lane-restarts-from-git-and-home-s6-8747993cfb97" data-who="reckon-build" data-when="2026-12-03T13:10:45.068Z">
+    <div class="r-comment-body"><p>Second review of run r-20261201T013645970262 over the commits gained since the bebc4f81 record: the prior blocking finding is answered (the head arm now has recorded runs at the delivered 6619eb91 in logs/arms-6619eb91/head.log, 3 passed EXIT=0 against an empty site directory, and at bebc4f81), the reuse finding is answered (tests/test_agent.py now calls the shared _complete_checkpoint, reuse-reverted.log shows one helper call against two layout lines beforehand), and the guard-breadth finding is answered (Path.stat, Path.iterdir, os.stat and os.listdir are wrapped, guard-probe.log refusing all eleven accessors). Scores goal_fidelity 19, evidence 18, scope_discipline 18, durability 18, fit 18, reuse 19, total 110; one non-blocking finding records that the manifest after_suite names revision d65f49c1 while the logs/head.log it cites is headed 6619eb91.</p></div>
+</div>
+<div class="r-comment" data-section="s8" data-id="c-run-r-20261203T124858341899-review-of-the-lane-restarts-from-git-and-home-s8-b71f8d254730" data-who="reckon-build" data-when="2026-12-03T13:04:26.743Z">
+    <div class="r-comment-body"><p>Reviewed r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8 at b71f8d2547308e23d8f0bfe8d1c92142002c4951 (base 87821fe38c7cc98301ad66b70a8444ca56457310): the one-gigabyte bound, its WAL accounting, the whole-hour cut, the 24-hour retained floor and the negative control all hold, with two non-blocking findings — the snapshot read path has no production caller, and a window straddling the retained floor is answered only in part.</p></div>
+</div>
 </section>
   </main>
 </body>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="docs-project" content="imas-ambix">
+  <meta name="plan-slug" content="the-lane-restarts-from-git-and-home">
+  <title>Credentials are read from one file under home</title>
+</head>
+<body>
+  <main class="plan-doc">
+    <h2 id="the-lane-restarts-from-git-and-home-s3-credentials">Credentials come from one mode-600 file under home</h2>
+    <p id="the-lane-restarts-from-git-and-home-s3-path"><code>SiteConfig.api_key_file</code> now resolves to <code>~/.config/ambix/credentials</code>. Every reader follows it: the serve and restart submit path, <code>status</code>, key rotation, the router's upstream discovery, and the generated per-user proxy helper. Nothing reads <code>&lt;base_dir&gt;/agents/.env</code> any more.</p>
+    <h3 id="the-lane-restarts-from-git-and-home-s3-refusals">Refusals</h3>
+    <ul>
+      <li id="the-lane-restarts-from-git-and-home-s3-mode">A credentials file with any group or other permission bit is refused by name and octal mode, in the shared pre-submit validation path (<code>_require_engine_environment</code>) that serve, restart and key rotation already call, and again by the generated proxy helper at service start.</li>
+      <li id="the-lane-restarts-from-git-and-home-s3-required">A launch that will authenticate refuses a key that is absent from the file before any scheduler call, naming the key and the file. A key supplied by <code>--api-key</code> or the environment is not demanded of the file.</li>
+    </ul>
+    <h3 id="the-lane-restarts-from-git-and-home-s3-evidence">Evidence</h3>
+    <p id="the-lane-restarts-from-git-and-home-s3-gate-placeholder">Seven tests in <code>tests/test_agent_credentials_file.py</code> pass at head (EXIT=0). The same file against base revision <code>87821fe38c7c</code> fails five of the seven, including the site-directory case that proves the shared tree is no longer read (EXIT=1). The wider affected suites fail 19 tests at head and 24 at that same base revision; the five extra base failures are exactly the new credential tests and nothing else. Every key in the tests is made up; no test opens a real credentials file.</p>
+    <table id="the-lane-restarts-from-git-and-home-s3-gate-table">
+      <thead><tr><th>log</th><th>revision</th><th>final line</th><th>EXIT</th></tr></thead>
+      <tbody>
+        <tr><td>gate-head.log</td><td>87821fe38c7c</td><td><code>7 passed in 0.17s</code></td><td>0</td></tr>
+        <tr><td>gate-base.log</td><td>87821fe38c7c</td><td><code>5 failed, 2 passed in 0.25s</code></td><td>1</td></tr>
+        <tr><td>affected-head.log</td><td>e5502ff885e0</td><td><code>19 failed, 299 passed in 23.85s</code></td><td>1</td></tr>
+        <tr><td>affected-base.log</td><td>87821fe38c7c</td><td><code>24 failed, 294 passed in 23.79s</code></td><td>1</td></tr>
+      </tbody>
+    </table>
+    <p id="the-lane-restarts-from-git-and-home-s3-figures">No figure: the done-when is a set of test outcomes, not a measured quantity.</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,91 @@
+{
+  "absent": [],
+  "absent_items": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "base_log_revision": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "call_site_count": 2,
+  "call_sites": [
+    "imas_ambix/agent/cli.py:2652 restart",
+    "imas_ambix/agent/cli.py:2736 weights_preflight"
+  ],
+  "completed_at": "2026-12-03T12:41:21.850Z",
+  "dimension_dispositions": {
+    "reuse": {
+      "kind": "folded",
+      "node": "repair-of-the-lane-restarts-from-git-and-home-s6-bebc4f81ef90",
+      "recorded_at": "2026-12-03T12:53:32.242600+00:00"
+    }
+  },
+  "dispatched_at": "2026-12-03T12:27:42Z",
+  "finding_dispositions": {
+    "0": {
+      "kind": "folded",
+      "node": "repair-of-the-lane-restarts-from-git-and-home-s6-bebc4f81ef90",
+      "recorded_at": "2026-12-03T12:53:31.713249+00:00"
+    }
+  },
+  "findings": [
+    {
+      "file": "docs/evidence/fragments/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s6.html",
+      "line": "4",
+      "severity": "blocking",
+      "text": "the fragment records a guard widened at c0f4d41e and delivered at bebc4f81, but every recorded arm (head.log, base.log and the three mutation logs) ran at 5980a97c, whose commit predates c0f4d41e, so the delivered seven-accessor test file has no recorded gate run; rerun the restart gate at bebc4f81 and record its result."
+    },
+    {
+      "file": "tests/test_agent.py",
+      "line": "263",
+      "severity": "non-blocking",
+      "text": "_temporary_site rebuilds the complete-checkpoint-under-a-site-base capability that tests/test_agent_site_servers.py:70 _complete_checkpoint already owns, with the same shard name and index write, so the checkpoint layout now has two owners that must change together."
+    },
+    {
+      "file": "tests/test_agent.py",
+      "line": "352",
+      "severity": "non-blocking",
+      "text": "_reads_inside_only wraps Path.is_file/exists/read_text/read_bytes/open, builtins.open and os.open but not Path.stat, os.stat, Path.iterdir or os.listdir, so a restart-path regression that probes an out-of-scope path with stat would pass the guard, which is narrower than the done-when's \"fails on any such open\" promise."
+    }
+  ],
+  "head_log_revision": "5980a97c0afdb5c1c65d6371699d27907fc78009",
+  "item_aggregate": 6,
+  "item_verdicts": {
+    "call_sites": "the diff adds no production code; the production path both changed cases drive is imas_ambix/agent/cli.py:2652 restart and its weights_preflight call at :2736.",
+    "diff": "read all four commits against 87821fe3 \u2014 d65f49c1 builds the checkpoint under tmp_path, adds the read guard and narrows the under-test assertion in tests/test_agent_restart_validation.py; 5980a97c and bebc4f81 record the arms in the evidence fragment; c0f4d41e widens the guard by 22 lines.",
+    "done_when": "the done_when requires both cases to pass on an empty site, refuse any out-of-scope open, fail when the guarded behaviour is reverted and fail at base; logs/head.log reads \"3 passed, 191 deselected\" EXIT=0 with an empty site, logs/base.log reads \"2 failed, 1 passed\" EXIT=1 naming exactly the two cases, mutation-site/walltime/dryrun each read EXIT=1, and mutation-site.log shows the guard refusing the shared checkpoint index \u2014 but every arm ran at 5980a97c, before the delivered c0f4d41e widening.",
+    "goal": "Plan \u00a76 asks that the two restart cases in tests/test_agent.py build what they need in a temporary directory and assert the same restart behaviour; tests/test_agent.py:263-292 adds _temporary_site, which builds an index and shard under tmp_path and points SiteConfig.from_env at it, and both cases at :573 and :611 call it before invoking restart.",
+    "manifest": "read; status complete, commits d65f49c1..bebc4f81, the gate command, the head/base/mutation logs and a green after_suite, but its after_suite revision d65f49c1 and its baseline_suite command tree (/tmp/...-1356450-restart-Ij4m/base) disagree with the headers of the logs it names (/tmp/...-1355657-restart-Eo10/base, head at 5980a97c).",
+    "write_paths": "the declared paths are tests/test_agent.py, tests/test_agent_restart_validation.py, the s6 evidence fragment and a figures directory; git diff 87821fe3..bebc4f81 touches the first three and nothing else, and no figure was committed."
+  },
+  "justifications": {
+    "durability": "removing the _temporary_site call reddens both cases in logs/mutation-site.log EXIT=1 with the guard naming the shared index, and assert result.exception is None at tests/test_agent.py:607 is independent of any value the test supplied.",
+    "evidence": "logs/head.log \"3 passed\" EXIT=0 and logs/base.log \"2 failed, 1 passed\" EXIT=1 record the measure, but head.log's header reads 5980a97c, which predates the delivered c0f4d41e widening and bebc4f81, so the final test file was never gated.",
+    "fit": "the added comments and names (_temporary_site, _reads_inside_only, REPO_ROOT) follow the surrounding test style and carry no plan, sprint or ticket identifier.",
+    "goal_fidelity": "tests/test_agent.py:263-292 builds the checkpoint under tmp_path and points SiteConfig.from_env at it, so both restart cases at :573 and :611 exercise the same restart path off the shared directory.",
+    "reuse": "tests/test_agent.py:263 re-implements the checkpoint construction that tests/test_agent_site_servers.py:70 _complete_checkpoint already owns (same shard name and index write) instead of extending it.",
+    "scope_discipline": "git diff 87821fe3..bebc4f81 lists only the three declared paths, though tests/test_agent_restart_validation.py is not among the plan \u00a76 done-when's \"Write paths: tests/test_agent.py\"."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: Plan \u00a76 asks that the two restart cases in tests/test_agent.py build what they need in a temporary directory and assert the same restart behaviour; tests/test_agent.py:263-292 adds _temporary_site, which builds an index and shard under tmp_path and points SiteConfig.from_env at it, and both cases at :573 and :611 call it before invoking restart.\nVERDICT done_when: the done_when requires both cases to pass on an empty site, refuse any out-of-scope open, fail when the guarded behaviour is reverted and fail at base; logs/head.log reads \"3 passed, 191 deselected\" EXIT=0 with an empty site, logs/base.log reads \"2 failed, 1 passed\" EXIT=1 naming exactly the two cases, mutation-site/walltime/dryrun each read EXIT=1, and mutation-site.log shows the guard refusing the shared checkpoint index \u2014 but every arm ran at 5980a97c, before the delivered c0f4d41e widening.\nVERDICT write_paths: the declared paths are tests/test_agent.py, tests/test_agent_restart_validation.py, the s6 evidence fragment and a figures directory; git diff 87821fe3..bebc4f81 touches the first three and nothing else, and no figure was committed.\nVERDICT manifest: read; status complete, commits d65f49c1..bebc4f81, the gate command, the head/base/mutation logs and a green after_suite, but its after_suite revision d65f49c1 and its baseline_suite command tree (/tmp/...-1356450-restart-Ij4m/base) disagree with the headers of the logs it names (/tmp/...-1355657-restart-Eo10/base, head at 5980a97c).\nVERDICT diff: read all four commits against 87821fe3 \u2014 d65f49c1 builds the checkpoint under tmp_path, adds the read guard and narrows the under-test assertion in tests/test_agent_restart_validation.py; 5980a97c and bebc4f81 record the arms in the evidence fragment; c0f4d41e widens the guard by 22 lines.\nCALL_SITES: imas_ambix/agent/cli.py:2652 restart, imas_ambix/agent/cli.py:2736 weights_preflight (the production path both changed cases drive; the diff itself adds no production code)\nSCORE goal_fidelity: 20\nJUSTIFICATION goal_fidelity: tests/test_agent.py:263-292 builds the checkpoint under tmp_path and points SiteConfig.from_env at it, so both restart cases at :573 and :611 exercise the same restart path off the shared directory.\nSCORE evidence: 12\nJUSTIFICATION evidence: logs/head.log \"3 passed\" EXIT=0 and logs/base.log \"2 failed, 1 passed\" EXIT=1 record the measure, but head.log's header reads 5980a97c, which predates the delivered c0f4d41e widening and bebc4f81, so the final test file was never gated.\nSCORE scope_discipline: 18\nJUSTIFICATION scope_discipline: git diff 87821fe3..bebc4f81 lists only the three declared paths, though tests/test_agent_restart_validation.py is not among the plan \u00a76 done-when's \"Write paths: tests/test_agent.py\".\nSCORE durability: 19\nJUSTIFICATION durability: removing the _temporary_site call reddens both cases in logs/mutation-site.log EXIT=1 with the guard naming the shared index, and assert result.exception is None at tests/test_agent.py:607 is independent of any value the test supplied.\nSCORE fit: 19\nJUSTIFICATION fit: the added comments and names (_temporary_site, _reads_inside_only, REPO_ROOT) follow the surrounding test style and carry no plan, sprint or ticket identifier.\nSCORE reuse: 5\nJUSTIFICATION reuse: tests/test_agent.py:263 re-implements the checkpoint construction that tests/test_agent_site_servers.py:70 _complete_checkpoint already owns (same shard name and index write) instead of extending it.\nFINDING docs/evidence/fragments/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s6.html:4 blocking: the fragment records a guard widened at c0f4d41e and delivered at bebc4f81, but every recorded arm (head.log, base.log and the three mutation logs) ran at 5980a97c, whose commit predates c0f4d41e, so the delivered seven-accessor test file has no recorded gate run; rerun the restart gate at bebc4f81 and record its result.\nFINDING tests/test_agent.py:263 non-blocking: _temporary_site rebuilds the complete-checkpoint-under-a-site-base capability that tests/test_agent_site_servers.py:70 _complete_checkpoint already owns, with the same shard name and index write, so the checkpoint layout now has two owners that must change together.\nFINDING tests/test_agent.py:352 non-blocking: _reads_inside_only wraps Path.is_file/exists/read_text/read_bytes/open, builtins.open and os.open but not Path.stat, os.stat, Path.iterdir or os.listdir, so a restart-path regression that probes an out-of-scope path with stat would pass the guard, which is narrower than the done-when's \"fails on any such open\" promise.",
+  "review_run_id": "r-20261203T122637547530-review-of-the-lane-restarts-from-git-and-home-s6-bebc4f81ef90",
+  "reviewed_base_sha": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "reviewed_head_sha": "bebc4f81ef909b25fe57a96d92cdb4a34cb73543",
+  "reviewed_run_id": "r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6",
+  "reviewer": {
+    "backend": "clive",
+    "effort": "high",
+    "model": "deepseek-v4.1-flash",
+    "reviewer_run_id": "r-20261203T122637547530-review-of-the-lane-restarts-from-git-and-home-s6-bebc4f81ef90"
+  },
+  "reviewer_run_id": "r-20261203T122637547530-review-of-the-lane-restarts-from-git-and-home-s6-bebc4f81ef90",
+  "scores": {
+    "durability": 19,
+    "evidence": 12,
+    "fit": 19,
+    "goal_fidelity": 20,
+    "reuse": 5,
+    "scope_discipline": 18
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T12:41:31.127745+00:00",
+  "total": 93
+}

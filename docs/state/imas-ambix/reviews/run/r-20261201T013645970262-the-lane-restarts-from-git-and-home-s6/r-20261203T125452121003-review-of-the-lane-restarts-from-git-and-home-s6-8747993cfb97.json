@@ -1,0 +1,32 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "2026-12-03T13:10:45.068Z",
+  "dispatched_at": "2026-12-03T12:57:16Z",
+  "findings": [
+    {
+      "file": "/home/ITER/mcintos/.config/reckon/crew/runs/r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6/manifest.md",
+      "line": "24",
+      "severity": "non-blocking",
+      "text": "the after_suite block names revision d65f49c1 while the logs/head.log it cites is headed 6619eb91, so the recorded after arm names a revision the delivered guard is not at; the correct head arm is recorded separately under test_logs and reads 3 passed EXIT=0 at 6619eb91."
+    }
+  ],
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node goal is that the two restart cases in tests/test_agent.py build the checkpoint they need in a temporary directory and assert the same restart behaviour; tests/test_agent.py:263 _temporary_site builds it under tmp_path and both cases at :607 and :644 call it before invoking restart.\nVERDICT done_when: the done_when names both cases, an empty site directory, the read guard, a red base arm and all_debug; logs/arms-6619eb91/head.log reads \"3 passed, 191 deselected in 0.32s\" EXIT=0 against an empty site, logs/arms-6619eb91/base.log reads \"2 failed, 1 passed\" EXIT=1 naming exactly those two cases, the three mutation arms each read EXIT=1, and stream.jsonl records the gate submitted as sbatch --partition=all_debug.\nVERDICT write_paths: the declared set is tests/test_agent.py, tests/test_agent_restart_validation.py, the s6 evidence fragment and a figures directory; all three changed paths are inside it and the figures directory is correctly reported empty.\nVERDICT manifest: read; it is status complete and records commits d65f49c1..8747993c, the gate command and the arms logs, but its after_suite names revision d65f49c1 while the logs/head.log it cites is headed 6619eb91.\nVERDICT diff: read all seven commits from 87821fe3 \u2014 d65f49c1 isolates the site under tmp_path, c0f4d41e and 6619eb91 widen the read guard, 88a23934 adopts the shared _complete_checkpoint, and 5980a97c/bebc4f81/8747993c record the arms; the read confirms the four added accessors, the helper call, and a passing gate run at the delivered 6619eb91.\nCALL_SITES: imas_ambix/agent/cli.py:2860 restart, imas_ambix/agent/cli.py:2636 weights_preflight\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: tests/test_agent.py:607 and :644 now drive restart entirely inside tmp_path and assert the forwarded walltime, the suppressed speculative config, the \"would replace job 4242\" line and the absence of scancel.\nSCORE evidence: 18\nJUSTIFICATION evidence: logs/arms-6619eb91/head.log records 3 passed EXIT=0 with an empty site, logs/arms-6619eb91/base.log records the two expected failures EXIT=1, and logs/arms-6619eb91/guard-probe.log refuses an outside path through all eleven accessors, though the manifest after_suite revision d65f49c1 disagrees with its cited log's 6619eb91 header.\nSCORE scope_discipline: 18\nJUSTIFICATION scope_discipline: the diff touches only tests/test_agent.py, tests/test_agent_restart_validation.py and the declared evidence fragment, and the adjacent assertion removal at tests/test_agent_restart_validation.py:213 keeps that test's own \"nothing pauses\" promise.\nSCORE durability: 18\nJUSTIFICATION durability: the walltime and dry-run mutation arms at logs/arms-6619eb91 each redden their own case, and logs/arms-6619eb91/mutation-site.log shows the guard refusing the shared checkpoint index when the isolation is reverted; the four widened accessors are exercised by guard_probe.py rather than by a case that reddens when they are removed.\nSCORE fit: 18\nJUSTIFICATION fit: tests/test_agent.py:263 and :289 follow the module's existing monkeypatch and contextmanager idiom and introduce no plan, sprint or ticket label.\nSCORE reuse: 19\nJUSTIFICATION reuse: tests/test_agent.py:276 now calls tests/test_agent_site_servers.py:70 _complete_checkpoint, and logs/arms-6619eb91/reuse-reverted.log shows the head carries one helper call where the pre-88a23934 tree carried two layout lines.\nFINDING /home/ITER/mcintos/.config/reckon/crew/runs/r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6/manifest.md:24 non-blocking: the after_suite block names revision d65f49c1 while the logs/head.log it cites is headed 6619eb91, so the recorded after arm names a revision the delivered guard is not at; the correct head arm is recorded separately under test_logs and reads 3 passed EXIT=0 at 6619eb91.\n",
+  "review_run_id": "r-20261203T125452121003-review-of-the-lane-restarts-from-git-and-home-s6-8747993cfb97",
+  "reviewed_base_sha": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "reviewed_head_sha": "8747993cfb97a4213f2c13866edc14cf0675a9d1",
+  "reviewed_run_id": "r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6",
+  "scores": {
+    "durability": 18,
+    "evidence": 18,
+    "fit": 18,
+    "goal_fidelity": 19,
+    "reuse": 19,
+    "scope_discipline": 18
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T13:10:58.284720+00:00",
+  "total": 110
+}

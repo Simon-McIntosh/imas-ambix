@@ -1,0 +1,54 @@
+{
+  "absent": [],
+  "absent_items": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failures_note": "derived from the reviewed run's own arms: baseline_suite (revision 87821fe38c7cc98301ad66b70a8444ca56457310) completed with failure_count 1 and failure_ids [tests/test_agent_restart_partition_drain.py::test_a_blocked_node_with_no_reason_shows_its_state_alone]; after_suite (revision 3d2f8f881c1f1b35d877ee8b2e061fe9a35ae4b8) completed with failure_count 0 and failure_ids []; the set difference is empty, so 0 added failures.",
+  "call_site_count": 2,
+  "call_sites": [
+    "imas_ambix/agent/cli.py:673",
+    "imas_ambix/agent/cli.py:2783"
+  ],
+  "completed_at": "2026-12-03T12:12:41.152Z",
+  "dispatched_at": "2026-12-03T12:03:18Z",
+  "findings": [],
+  "item_verdicts": {
+    "diff": "read the single commit 3d2f8f88 against base 87821fe3: one line in imas_ambix/agent/slurm.py's partition_replacement_refusal and a ten-line test addition, nothing else.",
+    "done_when": "the done_when asks for a new test in tests/test_agent_restart_partition_drain.py that fails at base, pytest exiting 0 at head, and ruff exiting 0; tests/test_agent_restart_partition_drain.py:92 is that test, logs/negative-control-base.log records it failing (EXIT=1), logs/after-pytest.log records 15 passed (EXIT=0) and logs/ruff.log records All checks passed! (EXIT=0).",
+    "goal": "the goal is that a blocked node whose sinfo reason is lowercase none is named by its state alone; imas_ambix/agent/slurm.py:195 lowercases the reason before the absent-reason membership test, so it now renders as `node-a down`.",
+    "manifest": "read at /home/ITER/mcintos/.config/reckon/crew/runs/r-20261203T114922890238-local-lane-admission-control-s34/manifest.md; it records status complete, commit 3d2f8f88, baseline_suite and after_suite both completed with failure counts 1 and 0, and the negative-control log path.",
+    "write_paths": "the declared paths are imas_ambix/agent/slurm.py, tests/test_agent_restart_partition_drain.py, an evidence fragment and a figures directory; the diff contains only the first two, both inside the declaration, and the evidence/figures paths were left untouched."
+  },
+  "justifications": {
+    "durability": "tests/test_agent_restart_partition_drain.py:92 adds test_a_blocked_node_with_no_reason_shows_its_state_alone at lines 92-99, whose assertions fail if the case-sensitive comparison is restored: the recorded negative-control run reproduces `node-a down (none)` and reddens on `assert \"none\" not in refusal.lower()`.",
+    "evidence": "the manifest's tests line names tests/test_agent_restart_partition_drain.py, logs/after-pytest.log ends `15 passed` with `EXIT=0`, logs/ruff.log ends `All checks passed!` with `EXIT=0`, and logs/negative-control-base.log ends `1 failed` with `EXIT=1`; both gate logs open with a `# gate: revision` header naming the head sha and the literal command.",
+    "fit": "the one-line change uses the same lowercased `none` comparison as imas_ambix/agent/gpu_watch/fleet.py:230 that plan \u00a734 cites, and the added test follows the file's captured-sinfo idiom (`_captured` at tests/test_agent_restart_partition_drain.py:29) with a descriptive name carrying no plan label.",
+    "goal_fidelity": "imas_ambix/agent/slurm.py:195 now compares reason.strip().lower() against {\"\", \"(null)\", \"none\"}, so a blocked node whose sinfo reason is lowercase none renders as `node-a down` with no `(none)` suffix, exactly the deliverable plan \u00a734 states.",
+    "reuse": "no definition is added; the change narrows an existing comparison in the function that owns it, and a capability search over imas_ambix/agent for scheduler-reason normalisation finds only the sibling inline comparison at imas_ambix/agent/gpu_watch/fleet.py:230, which this mirrors rather than forks.",
+    "scope_discipline": "the diff 87821fe38c7cc98301ad66b70a8444ca56457310..3d2f8f881c1f1b35d877ee8b2e061fe9a35ae4b8 touches exactly imas_ambix/agent/slurm.py (one line) and tests/test_agent_restart_partition_drain.py (ten lines), both inside the declared write paths, and touches no plan, index or state file."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the goal is that a blocked node whose sinfo reason is lowercase none is named by its state alone; imas_ambix/agent/slurm.py:195 lowercases the reason before the absent-reason membership test, so a blocked node now renders as `node-a down`.\nVERDICT done_when: the done_when asks for a new test in tests/test_agent_restart_partition_drain.py that fails at base, pytest exiting 0 at head, and ruff exiting 0; tests/test_agent_restart_partition_drain.py:92 is that test, logs/negative-control-base.log records it failing with EXIT=1, logs/after-pytest.log records 15 passed with EXIT=0 and logs/ruff.log records All checks passed! with EXIT=0.\nVERDICT write_paths: the declared paths are imas_ambix/agent/slurm.py, tests/test_agent_restart_partition_drain.py, an evidence fragment and a figures directory; the diff contains only the first two, both inside the declaration.\nVERDICT manifest: read; it records status complete, commit 3d2f8f88, baseline_suite and after_suite both completed with failure counts 1 and 0, and the negative-control log path.\nVERDICT diff: read the single commit 3d2f8f88 against base 87821fe3: one line in partition_replacement_refusal at imas_ambix/agent/slurm.py:195 and a ten-line test addition at tests/test_agent_restart_partition_drain.py:92, and nothing else.\nCALL_SITES: imas_ambix/agent/cli.py:673, imas_ambix/agent/cli.py:2783\nSCORE goal_fidelity: 20\nJUSTIFICATION goal_fidelity: imas_ambix/agent/slurm.py:195 now compares reason.strip().lower() against the absent-reason set, so a blocked node whose sinfo reason is lowercase none renders with its state alone.\nSCORE evidence: 19\nJUSTIFICATION evidence: logs/after-pytest.log ends 15 passed with EXIT=0, logs/ruff.log ends All checks passed! with EXIT=0, and logs/negative-control-base.log ends 1 failed / EXIT=1, each opening with a # gate: revision header naming the head sha and the literal command.\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: the diff 87821fe38c7cc98301ad66b70a8444ca56457310..3d2f8f881c1f1b35d877ee8b2e061fe9a35ae4b8 touches only imas_ambix/agent/slurm.py and tests/test_agent_restart_partition_drain.py, both inside the declared write paths.\nSCORE durability: 19\nJUSTIFICATION durability: the new test at tests/test_agent_restart_partition_drain.py:92 fails if the case-sensitive comparison is restored, as the recorded negative-control run shows with `node-a down (none)` reddening its `assert \"none\" not in refusal.lower()`.\nSCORE fit: 20\nJUSTIFICATION fit: imas_ambix/agent/slurm.py:195 uses the lowercased none comparison plan \u00a734 cites at imas_ambix/agent/gpu_watch/fleet.py:230, and the new test follows the file's _captured idiom at tests/test_agent_restart_partition_drain.py:29.\nSCORE reuse: 20\nJUSTIFICATION reuse: no definition is added; a capability search over imas_ambix/agent for scheduler-reason normalisation finds only the sibling inline comparison at imas_ambix/agent/gpu_watch/fleet.py:230, which this mirrors rather than forks.",
+  "review_node": "review-of-local-lane-admission-control-s34-3d2f8f881c1f",
+  "review_run_id": "r-20261203T120226640622-review-of-local-lane-admission-control-s34-3d2f8f881c1f",
+  "reviewed_base_sha": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "reviewed_head_sha": "3d2f8f881c1f1b35d877ee8b2e061fe9a35ae4b8",
+  "reviewed_run_id": "r-20261203T114922890238-local-lane-admission-control-s34",
+  "reviewer": {
+    "backend": "clive",
+    "model": "deepseek-v4.1-flash",
+    "reviewer_run_id": "r-20261203T120226640622-review-of-local-lane-admission-control-s34-3d2f8f881c1f"
+  },
+  "scores": {
+    "durability": 19,
+    "evidence": 19,
+    "fit": 20,
+    "goal_fidelity": 20,
+    "reuse": 20,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T12:12:48.746749+00:00",
+  "total": 118
+}

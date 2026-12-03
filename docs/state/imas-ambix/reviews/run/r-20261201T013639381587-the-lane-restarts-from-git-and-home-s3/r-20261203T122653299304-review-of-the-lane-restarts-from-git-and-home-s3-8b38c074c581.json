@@ -1,0 +1,106 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "base_log_revision": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "call_site_count": 5,
+  "call_sites": [
+    "imas_ambix/agent/cli.py:739",
+    "imas_ambix/agent/cli.py:2333",
+    "imas_ambix/agent/cli.py:2822",
+    "imas_ambix/agent/cli.py:251",
+    "imas_ambix/agent/litellm_service.py:21"
+  ],
+  "completed_at": "2026-12-03T12:42:45.177Z",
+  "dispatched_at": "2026-12-03T12:29:33Z",
+  "finding_dispositions": {
+    "0": {
+      "kind": "deferred",
+      "recorded_at": "2026-12-03T12:47:25.521063+00:00",
+      "rule": "landing-defers-non-blocking-findings",
+      "run": "r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3"
+    },
+    "1": {
+      "kind": "deferred",
+      "recorded_at": "2026-12-03T12:47:25.521063+00:00",
+      "rule": "landing-defers-non-blocking-findings",
+      "run": "r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3"
+    },
+    "2": {
+      "kind": "deferred",
+      "recorded_at": "2026-12-03T12:47:25.521063+00:00",
+      "rule": "landing-defers-non-blocking-findings",
+      "run": "r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3"
+    },
+    "3": {
+      "kind": "deferred",
+      "recorded_at": "2026-12-03T12:47:25.521063+00:00",
+      "rule": "landing-defers-non-blocking-findings",
+      "run": "r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3"
+    }
+  },
+  "findings": [
+    {
+      "file": "imas_ambix/agent/cli.py",
+      "line": "210",
+      "severity": "non-blocking",
+      "text": "non-blocking: _resolve_api_key still calls _load_dotenv(), which reads ./.env before the home file, so a credentials file placed in the shared project directory is still read whenever that directory is the working directory, contradicting AGENTS.md:497-500 and the deliverable's 'no code path reads a credentials file from the shared project directory'."
+    },
+    {
+      "file": "imas_ambix/agent/cli.py",
+      "line": "228",
+      "severity": "non-blocking",
+      "text": "non-blocking: _serve_required_credentials inspects only os.environ and the --api-key argument, so a key that only ./.env supplies \u2014 a source _resolve_api_key honours at cli.py:210 \u2014 is reported missing and the serve is refused before submit, naming a key the resolver would have found."
+    },
+    {
+      "file": "imas_ambix/agent/AGENTS.md",
+      "line": "493",
+      "severity": "non-blocking",
+      "text": "non-blocking: the bullet says 'The file is mode 600 and nothing else is accepted' but _credentials_mode_refusal at imas_ambix/agent/cli.py:161 accepts any mode without group or other bits, including 0o700 and 0o400."
+    },
+    {
+      "file": "docs/evidence/fragments/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s3.html",
+      "line": "23",
+      "severity": "non-blocking",
+      "text": "non-blocking: the gate-head.log row records revision 87821fe38c7c for the head arm, the same revision as gate-base.log, because the head arm ran in an uncommitted worktree; the two logs differ only by their tree= header, so a reader reproducing from the revision alone reruns the base."
+    }
+  ],
+  "head_log_revision": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "item_aggregate": 5,
+  "item_verdicts": {
+    "diff": "read commit by commit from 87821fe3 to 8b38c074; e5502ff8 carries the implementation, 76edce46 and 8b38c074 add the evidence fragment's base revision and gate-log table.",
+    "done_when": "the gate runs tests/test_agent_credentials_file.py, whose seven cases cover mode-600 supply, mode-640 refusal naming file and mode, a site-directory file supplying nothing, and a pre-submit refusal with no scheduler call; the logs record 7 passed (EXIT=0) at head and 5 failed (EXIT=1) at the base revision.",
+    "goal": "the node's goal is that serve, router and launcher read keys from one file under home; imas_ambix/agent/profile.py:958 moves SiteConfig.api_key_file to ~/.config/ambix/credentials and imas_ambix/agent/litellm_service.py:21 and imas_ambix/agent/cli.py:832 read that property.",
+    "manifest": "read; it reports 7 passed at head and five base-only failures, names gate-head.log and gate-base.log, and records the negative control as the delivered test file at the base revision.",
+    "write_paths": "the declared paths are profile.py, cli.py, slurm.py, litellm_service.py, AGENTS.md and tests/test_agent_credentials_file.py; the diff stays inside them except three test stubs (tests/test_agent.py:2077, tests/test_agent_serve_stop.py:201, tests/test_agent_restart_partition_drain.py:136) that had to accept the new keyword argument."
+  },
+  "justifications": {
+    "durability": "tests/test_agent_credentials_file.py:105 asserts the resolved path equals home/.config/ambix/credentials and tests/test_agent_credentials_file.py:97 fails if the site-directory reader is restored, but no CLI-level test drives the mode-640 refusal through the pre-submit path.",
+    "evidence": "gate-head.log and gate-base.log record 7 passed (EXIT=0) and 5 failed (EXIT=1) and the base arm turns exactly the five new credential tests red, though gate-head.log's header names the base revision 87821fe38c7c for the head arm.",
+    "fit": "credentials_preflight at imas_ambix/agent/cli.py:171 mirrors the existing weights-preflight problem-list return and refusal wording, and no new name carries a plan label or version suffix.",
+    "goal_fidelity": "imas_ambix/agent/profile.py:958 makes every consumer resolve ~/.config/ambix/credentials through SiteConfig.api_key_file, and the mode and required-key refusals are wired into the shared pre-submit path at imas_ambix/agent/cli.py:1713.",
+    "reuse": "the change adds no second resolver \u2014 SiteConfig.api_key_file at imas_ambix/agent/profile.py:958 remains the one owner \u2014 and a search of imas_ambix for an existing group/other credential-mode check found none.",
+    "scope_discipline": "the diff is inside the declared paths except the three test files whose _require_engine_environment stubs had to accept the new keyword, plus incidental reformatting of two unrelated expressions at imas_ambix/agent/cli.py:2597 and imas_ambix/agent/cli.py:2643."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node's goal is that serve, router and launcher read keys from one file under home; imas_ambix/agent/profile.py:958 moves SiteConfig.api_key_file to ~/.config/ambix/credentials and imas_ambix/agent/litellm_service.py:21 and imas_ambix/agent/cli.py:832 read that property.\nVERDICT done_when: the gate runs tests/test_*agent_credentials_file.py, whose seven cases cover mode-600 supply, mode-640 refusal naming file and mode, a site-directory file supplying nothing, and a pre-submit refusal with no scheduler call; the logs record 7 passed (EXIT=0) at head and 5 failed (EXIT=1) at the base revision.\nVERDICT write_paths: the declared paths are profile.py, cli.py, slurm.py, litellm_service.py, AGENTS.md and tests/test_agent_credentials_file.py; the diff stays inside them except three test stubs (tests/test_agent.py:2077, tests/test_agent_serve_stop.py:201, tests/test_agent_restart_partition_drain.py:136) that had to accept the new keyword argument.\nVERDICT manifest: read; it reports 7 passed at head and five base-only failures, names gate-head.log and gate-base.log, and records the negative control as the delivered test file at the base revision.\nVERDICT diff: read commit by commit from 87821fe3 to 8b38c074; e5502ff8 carries the implementation, 76edce46 and 8b38c074 add the evidence fragment's base revision and gate-log table.\nCALL_SITES: imas_ambix/agent/cli.py:739, imas_ambix/agent/cli.py:2333, imas_ambix/agent/cli.py:2822, imas_ambix/agent/cli.py:251, imas_ambix/agent/litellm_service.py:21\nSCORE goal_fidelity: 18\nJUSTIFICATION goal_fidelity: imas_ambix/agent/profile.py:958 makes every consumer resolve ~/.config/ambix/credentials through SiteConfig.api_key_file, and the mode and required-key refusals are wired into the shared pre-submit path at imas_ambix/agent/cli.py:1713.\nSCORE evidence: 16\nJUSTIFICATION evidence: gate-head.log and gate-base.log record 7 passed (EXIT=0) and 5 failed (EXIT=1) and the base arm turns exactly the five new credential tests red, though gate-head.log's header names the base revision 87821fe38c7c for the head arm.\nSCORE scope_discipline: 16\nJUSTIFICATION scope_discipline: the diff is inside the declared paths except the three test files whose _require_engine_environment stubs had to accept the new keyword, plus incidental reformatting of two unrelated expressions at imas_ambix/agent/cli.py:2597 and imas_ambix/agent/cli.py:2643.\nSCORE durability: 18\nJUSTIFICATION durability: tests/test_agent_credentials_file.py:105 asserts the resolved path equals home/.config/ambix/credentials and tests/test_agent_credentials_file.py:97 fails if the site-directory reader is restored, but no CLI-level test drives the mode-640 refusal through the pre-submit path.\nSCORE fit: 18\nJUSTIFICATION fit: credentials_preflight at imas_ambix/agent/cli.py:171 mirrors the existing weights-preflight problem-list return and refusal wording, and no new name carries a plan label or version suffix.\nSCORE reuse: 19\nJUSTIFICATION reuse: the change adds no second resolver \u2014 SiteConfig.api_key_file at imas_ambix/agent/profile.py:958 remains the one owner \u2014 and a search of imas_ambix for an existing group/other credential-mode check found none.\nFINDING imas_ambix/agent/cli.py:210 non-blocking: _resolve_api_key still calls _load_dotenv(), which reads ./.env before the home file, so a credentials file placed in the shared project directory is still read whenever that directory is the working directory, contradicting AGENTS.md:497-500 and the deliverable's 'no code path reads a credentials file from the shared project directory'.\nFINDING imas_ambix/agent/cli.py:228 non-blocking: _serve_required_credentials inspects only os.environ and the --api-key argument, so a key that only ./.env supplies \u2014 a source _resolve_api_key honours at cli.py:210 \u2014 is reported missing and the serve is refused before submit, naming a key the resolver would have found.\nFINDING imas_ambix/agent/AGENTS.md:493 non-blocking: the bullet says 'The file is mode 600 and nothing else is accepted' but _credentials_mode_refusal at imas_ambix/agent/cli.py:161 accepts any mode without group or other bits, including 0o700 and 0o400.\nFINDING docs/evidence/fragments/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s3.html:23 non-blocking: the gate-head.log row records revision 87821fe38c7c for the head arm, the same revision as gate-base.log, because the head arm ran in an uncommitted worktree; the two logs differ only by their tree= header, so a reader reproducing from the revision alone reruns the base.\n",
+  "review_run_id": "r-20261203T122653299304-review-of-the-lane-restarts-from-git-and-home-s3-8b38c074c581",
+  "reviewed_base_sha": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "reviewed_head_sha": "8b38c074c581477750a7c8588921e67c4130d786",
+  "reviewed_run_id": "r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3",
+  "reviewer": {
+    "model": "deepseek-v4.1-flash"
+  },
+  "reviewer_run_id": "r-20261203T122653299304-review-of-the-lane-restarts-from-git-and-home-s3-8b38c074c581",
+  "scores": {
+    "durability": 18,
+    "evidence": 16,
+    "fit": 18,
+    "goal_fidelity": 18,
+    "reuse": 19,
+    "scope_discipline": 16
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T12:44:31.178143+00:00",
+  "total": 105
+}

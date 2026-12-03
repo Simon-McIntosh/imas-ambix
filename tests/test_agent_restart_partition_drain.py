@@ -89,6 +89,16 @@ def test_a_not_responding_marker_is_not_a_host():
     assert partition_replacement_refusal("p", query=_captured(sinfo)) is not None
 
 
+def test_a_blocked_node_with_no_reason_shows_its_state_alone():
+    """``sinfo`` prints lowercase ``none`` in the reason column for a node it
+    has no reason for, so the state alone names the node."""
+    sinfo = "node-a|down|none\n"
+    refusal = partition_replacement_refusal("p", query=_captured(sinfo))
+    assert refusal is not None
+    assert "node-a down" in refusal
+    assert "none" not in refusal.lower()
+
+
 def test_a_completing_node_is_a_host():
     """COMPLETING is cleanup that returns to idle by itself, not a held node."""
     sinfo = "node-a|completing|(null)\n"
@@ -133,7 +143,7 @@ def _restart_runner(monkeypatch, refusal):
             }
         ],
     )
-    monkeypatch.setattr(cli_mod, "_require_engine_environment", lambda *_a: None)
+    monkeypatch.setattr(cli_mod, "_require_engine_environment", lambda *_, **__: None)
     monkeypatch.setattr(cli_mod, "weights_preflight", lambda *_a: [])
     monkeypatch.setattr(
         slurm_mod, "partition_replacement_refusal", lambda _partition: refusal
@@ -213,7 +223,7 @@ def _serve_runner(monkeypatch, refusal):
         cli_mod, "_load_profile", lambda _slug: load_profile("deepseek-v4-1-flash")
     )
     monkeypatch.setattr(cli_mod, "_resolve_serve_auth", lambda *_a: None)
-    monkeypatch.setattr(cli_mod, "_require_engine_environment", lambda *_a: None)
+    monkeypatch.setattr(cli_mod, "_require_engine_environment", lambda *_, **__: None)
     monkeypatch.setattr(cli_mod, "_running_ambix_job_on_port", lambda *_a: None)
     monkeypatch.setattr(
         slurm_mod, "generate_serve_script", lambda *a, **k: "#!/bin/bash\n"
