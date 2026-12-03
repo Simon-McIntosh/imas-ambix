@@ -218,6 +218,63 @@ def snapshot_exists(*, directory: Path | None = None) -> bool:
     return bool(_snapshot_paths(SNAPSHOT_DIR if directory is None else directory))
 
 
+def read_window_rows(
+    index_path: str | Path,
+    start: float,
+    end: float,
+    *,
+    directory: Path | None = None,
+    timeout: float = 5.0,
+) -> list[dict[str, object]]:
+    """Records for ``[start, end)``, from the index or a snapshot that reaches it.
+
+    The live index keeps a bounded history, so a period older than the period
+    it now holds is no longer answerable from the same store, while every
+    snapshot under home is a complete copy of the index as it stood when it was
+    taken. A period the live index still covers is answered from it, because
+    that is the current store; a period it has shed is answered from the
+    newest verified snapshot that still carries a row in the window.
+    """
+    target = Path(index_path)
+    if target.exists():
+        try:
+            with TelemetryIndex.readonly(target, timeout=timeout) as index:
+                rows = index.rows(start, end)
+        except sqlite3.DatabaseError:
+            rows = []
+        if rows:
+            return rows
+    directory = SNAPSHOT_DIR if directory is None else directory
+    for source in _snapshot_paths(directory):
+        rows = _snapshot_window_rows(source, start, end, target)
+        if rows:
+            return rows
+    return []
+
+
+def _snapshot_window_rows(
+    source: Path, start: float, end: float, beside: Path
+) -> list[dict[str, object]]:
+    """Records for ``[start, end)`` from one snapshot, or none when it cannot."""
+    if not _snapshot_is_verified(source, beside.parent):
+        return []
+    needed = source.stat().st_size * SNAPSHOT_EXPANSION_BOUND
+    try:
+        with _scratch(scratch_parent(beside.parent, needed)) as scratch:
+            candidate = Path(scratch) / "snapshot.sqlite3"
+            _decompress_and_check(source, candidate)
+            with TelemetryIndex.readonly(candidate) as index:
+                return index.rows(start, end)
+    except (
+        OSError,
+        ValueError,
+        sqlite3.DatabaseError,
+        zstd.ZstdError,
+    ) as error:
+        print(f"snapshot read failed: {source}: {error}", file=sys.stderr, flush=True)
+        return []
+
+
 def _decompress_and_check(source: Path, destination: Path) -> None:
     with zstd.open(source, "rb") as compressed, destination.open("wb") as plain:
         shutil.copyfileobj(compressed, plain, length=1024 * 1024)

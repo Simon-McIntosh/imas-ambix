@@ -128,6 +128,10 @@ def retention_pass(
     rows and is vacuumed, so the space a deleted file's samples held returns to
     the filesystem. A failed source deletion is retried before vacuum; a locked
     vacuum is likewise retried on the next pass even when no file is eligible.
+    The index's own bound is applied on every pass, whether or not a file was
+    retired, because a store whose raw files are all still needed must still
+    shed its oldest history rather than grow without limit on the disk that
+    holds it.
     """
     manifest: Path | None = None
     removed: tuple[Path, ...] = ()
@@ -164,6 +168,10 @@ def retention_pass(
             error = error or exc
         else:
             vacuum_owed = False
+    try:
+        index.trim_to_bound()
+    except Exception as exc:
+        error = error or exc
     if error is not None:
         _LOG.error("telemetry retention pass failed: %s", error)
     return RetentionReport(

@@ -233,6 +233,26 @@ DEFAULT_BATCH_ROWS = 1000
 IDENTITY_PROBE_BYTES = 64 * 1024
 FULL_IDENTITY_INTERVAL = 3600.0
 
+#: The most the on-disk index -- the database file together with its
+#: write-ahead log -- may occupy. The index lives on the fleet node's 23 GB
+#: node-local disk, and every queued crew request is held once that disk falls
+#: under 4 GiB free, so the index keeps a bound well clear of it. A period the
+#: index has shed is still answerable from the snapshots under home
+#: (:func:`imas_ambix.agent.index_placement.read_window_rows`).
+DEFAULT_INDEX_BOUND_BYTES = 1_000_000_000
+
+#: The most recent span the bound never trims, measured from the newest sample
+#: the index holds. Keeping it means the monitor's one-hour and one-day figures
+#: describe the same data before and after a trim, even on a store busy enough
+#: the newest history alone can exceed the bound; a trim reports the bound
+#: unmet rather than deleting the figures the monitor is about to read.
+RETAINED_INDEX_SECONDS = 24 * 60 * 60.0
+
+#: How many estimate-then-reclaim rounds one trim may take. Each round's size
+#: estimate is derived from the pages the store holds, so a round can fall
+#: short; the cap bounds the work a single call can cost.
+TRIM_ROUNDS = 4
+
 
 @dataclasses.dataclass
 class _SourceHash:
@@ -341,6 +361,27 @@ class IngestReport:
     rows_duplicate: int
     malformed: int
     bytes_read: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return dataclasses.asdict(self)
+
+
+@dataclasses.dataclass(frozen=True)
+class TrimReport:
+    """What one bound pass removed, and the size before and after it.
+
+    ``after_bytes`` is read from the filesystem once the freed pages have been
+    reclaimed, so it is the figure a reader compares against ``limit_bytes``
+    rather than an estimate. ``retained_from`` is the epoch at which the
+    retained history now begins, and is ``None`` when the pass removed nothing.
+    """
+
+    before_bytes: int
+    after_bytes: int
+    limit_bytes: int
+    samples_removed: int
+    rollups_removed: int
+    retained_from: float | None
 
     def to_dict(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
@@ -922,16 +963,21 @@ class TelemetryIndex:
         host: str | None = None,
         boot_id: str | None = None,
         timeout: float = 5.0,
+        bound_bytes: int = DEFAULT_INDEX_BOUND_BYTES,
     ) -> None:
         """Open the index for writing, waiting at most *timeout* for its lock.
 
         *timeout* bounds how long a write waits on another connection holding
         the file before SQLite raises its lock error, matching
-        :meth:`readonly`'s parameter of the same name.
+        :meth:`readonly`'s parameter of the same name. *bound_bytes* is the
+        size this handle keeps the index at or below on every pass that trims
+        (:meth:`trim_to_bound`); the default is the stated bound, and a caller
+        with a smaller disk passes its own.
         """
         self.path = Path(path)
         self.host = resolve_host(host)
         self.boot_id = UNKNOWN_BOOT_ID if boot_id is None else boot_id
+        self.bound_bytes = int(bound_bytes)
         self._conn = sqlite3.connect(str(self.path), timeout=timeout)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
@@ -995,6 +1041,7 @@ class TelemetryIndex:
         index.path = target
         index.host = resolve_host(host)
         index.boot_id = UNKNOWN_BOOT_ID if boot_id is None else boot_id
+        index.bound_bytes = DEFAULT_INDEX_BOUND_BYTES
         uri = target.resolve().as_uri() + "?mode=ro"
         index._conn = sqlite3.connect(uri, uri=True, timeout=timeout)
         index._conn.row_factory = sqlite3.Row
@@ -1103,12 +1150,148 @@ class TelemetryIndex:
 
         SQLite frees the pages a deletion leaves but does not shrink the file,
         so a retirement that drops a retired source's rows leaves the bytes on
-        disk until they are reclaimed here. ``VACUUM`` rewrites the database, so
+        disk until they are reclaimed here. The bound is applied at the same
+        moment (:meth:`trim_to_bound`), because a retirement is not the only
+        way the index grows: the oldest history is shed whenever the file
+        outgrows its bound. ``VACUUM`` rewrites the database, so
         it is run outside a tick -- after the write that freed the pages, not
         between the statements of one.
         """
+        report = self.trim_to_bound()
+        if report.samples_removed == 0 and report.rollups_removed == 0:
+            self._reclaim()
+
+    def index_bytes(self) -> int:
+        """Bytes the index occupies on disk: its file and its write-ahead log.
+
+        The log is counted because a ``VACUUM`` in WAL mode writes the rewritten
+        database through it, so a figure that read only the database file could
+        report its bound met while the same bytes sat beside it, on the disk the
+        bound exists to protect.
+        """
+        total = 0
+        for suffix in ("", "-wal"):
+            try:
+                total += self.path.with_name(self.path.name + suffix).stat().st_size
+            except FileNotFoundError:
+                continue
+        return total
+
+    def trim_to_bound(self, limit_bytes: int | None = None) -> TrimReport:
+        """Shed the oldest history until the index fits under *limit_bytes*.
+
+        The index is a derived store, so shedding its oldest samples loses
+        nothing that cannot be rebuilt. A source row keeps the offset it has
+        consumed, so a later pass reads only what was appended rather than
+        re-reading what was shed, and a period the index no longer holds is
+        still answered from the snapshots under home.
+
+        History is cut at whole-hour boundaries, and the boundary hour is
+        dropped with the hours before it, because the hourly rollups are keyed
+        by hour: deleting a fraction of an hour's samples while its rollup still
+        described the whole hour would make the two disagree about that hour.
+        The most recent :data:`RETAINED_INDEX_SECONDS` are never trimmed,
+        measured from the newest sample the index holds. When that span alone
+        exceeds the bound the pass removes nothing further and reports the size
+        it reached, because those samples are exactly the figures the monitor is
+        about to read.
+
+        Each round estimates the pages it must free, deletes, then reclaims --
+        ``VACUUM`` rewrites the file and a WAL checkpoint truncates the log
+        beside it -- and measures the disk again. The estimate is derived from
+        the pages the store holds, so it can fall short; the round cap bounds
+        the work one call can cost.
+        """
+        limit = self.bound_bytes if limit_bytes is None else int(limit_bytes)
+        before = self.index_bytes()
+        samples_removed = 0
+        rollups_removed = 0
+        retained_from: float | None = None
+        for _ in range(TRIM_ROUNDS):
+            if self.index_bytes() <= limit:
+                break
+            cutoff = self._trim_cutoff(limit)
+            if cutoff is None:
+                break
+            with self._conn:
+                samples_removed += max(
+                    0,
+                    self._conn.execute(
+                        "DELETE FROM sample WHERE ts_epoch IS NULL OR ts_epoch < ?",
+                        (cutoff,),
+                    ).rowcount,
+                )
+                rollups_removed += max(
+                    0,
+                    self._conn.execute(
+                        "DELETE FROM hourly_rollup WHERE hour < ?",
+                        (int(cutoff // 3600),),
+                    ).rowcount,
+                )
+            if cutoff > 0:
+                retained_from = cutoff
+            self._reclaim()
+        return TrimReport(
+            before_bytes=before,
+            after_bytes=self.index_bytes(),
+            limit_bytes=limit,
+            samples_removed=samples_removed,
+            rollups_removed=rollups_removed,
+            retained_from=retained_from,
+        )
+
+    def _trim_cutoff(self, limit: int) -> float | None:
+        """The epoch the oldest history is cut at to bring *limit* within reach.
+
+        Whole hours are walked from the oldest, accumulating the samples in
+        each, until they account for the bytes the estimated excess needs. A
+        sample with no timestamp is always shed by a trim, because it belongs to
+        no period a reader can ask for; a store holding only such samples cuts
+        at zero.
+        """
+        newest = self._conn.execute("SELECT MAX(ts_epoch) FROM sample").fetchone()[0]
+        unplaced = int(
+            self._conn.execute(
+                "SELECT COUNT(*) FROM sample WHERE ts_epoch IS NULL"
+            ).fetchone()[0]
+        )
+        hours = self._conn.execute(
+            "SELECT CAST(ts_epoch / 3600 AS INTEGER) AS hour, COUNT(*) AS n "
+            "FROM sample WHERE ts_epoch IS NOT NULL "
+            "GROUP BY hour ORDER BY hour"
+        ).fetchall()
+        if newest is None and unplaced == 0:
+            return None
+        horizon = (
+            float("-inf") if newest is None else float(newest) - RETAINED_INDEX_SECONDS
+        )
+        eligible = [row for row in hours if (int(row["hour"]) + 1) * 3600.0 <= horizon]
+        if not eligible:
+            return 0.0 if unplaced else None
+        page_size = int(self._conn.execute("PRAGMA page_size").fetchone()[0])
+        pages = int(self._conn.execute("PRAGMA page_count").fetchone()[0])
+        free = int(self._conn.execute("PRAGMA freelist_count").fetchone()[0])
+        content = max(0, pages - free) * page_size
+        total_rows = unplaced + sum(int(row["n"]) for row in hours)
+        excess = max(1, self.index_bytes() - limit)
+        per_row = content / total_rows if total_rows else 0.0
+        needed = math.ceil(excess / per_row * 1.05) if per_row else excess
+        accumulated = unplaced
+        cutoff = 0.0
+        for row in eligible:
+            accumulated += int(row["n"])
+            cutoff = (int(row["hour"]) + 1) * 3600.0
+            if accumulated >= needed:
+                break
+        return cutoff
+
+    def _reclaim(self) -> None:
+        """Rewrite the file and truncate its log so freed pages leave the disk."""
         self._conn.commit()
         self._conn.execute("VACUUM")
+        mode = self._conn.execute("PRAGMA journal_mode").fetchone()[0]
+        if str(mode).lower() == "wal":
+            self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
     def __enter__(self) -> TelemetryIndex:
         return self
@@ -1301,6 +1484,10 @@ class TelemetryIndex:
         # leaves the job's previously held samples in place rather than
         # stripping them for a replacement that never arrived.
         self._drop_deselected_tiers(chosen)
+        # The index is a bounded store: a pass that grew it past the bound
+        # sheds its oldest history here, so no cadence of appends can grow it
+        # without limit between retirement passes.
+        self.trim_to_bound()
         return IngestReport(
             files_scanned=scanned,
             rows_inserted=inserted,
@@ -2297,12 +2484,15 @@ def _as_int(value: Any) -> int | None:
 __all__ = [
     "BOOT_SCOPE",
     "CUMULATIVE_MEASUREMENTS",
+    "DEFAULT_INDEX_BOUND_BYTES",
+    "RETAINED_INDEX_SECONDS",
     "HOST_SCOPE",
     "UNKNOWN_BOOT_ID",
     "UNKNOWN_HOST",
     "UNKNOWN_HOST_SCOPE",
     "IngestReport",
     "TelemetryIndex",
+    "TrimReport",
     "counter_run_continues",
     "discover",
     "key_scope",
