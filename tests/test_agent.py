@@ -1,5 +1,6 @@
 """Tests for the imas-ambix agent CLI and profile system."""
 
+import builtins
 import json
 import math
 import os
@@ -315,6 +316,9 @@ def _reads_inside_only(tmp_path):
     real_is_file = Path.is_file
     real_exists = Path.exists
     real_read_text = Path.read_text
+    real_read_bytes = Path.read_bytes
+    real_path_open = Path.open
+    real_builtin_open = builtins.open
     real_os_open = os.open
 
     def guarded_is_file(self):
@@ -329,6 +333,18 @@ def _reads_inside_only(tmp_path):
         _check(self)
         return real_read_text(self, *args, **kwargs)
 
+    def guarded_read_bytes(self, *args, **kwargs):
+        _check(self)
+        return real_read_bytes(self, *args, **kwargs)
+
+    def guarded_path_open(self, *args, **kwargs):
+        _check(self)
+        return real_path_open(self, *args, **kwargs)
+
+    def guarded_builtin_open(file, *args, **kwargs):
+        _check(file)
+        return real_builtin_open(file, *args, **kwargs)
+
     def guarded_os_open(path, *args, **kwargs):
         _check(path)
         return real_os_open(path, *args, **kwargs)
@@ -336,6 +352,9 @@ def _reads_inside_only(tmp_path):
     Path.is_file = guarded_is_file
     Path.exists = guarded_exists
     Path.read_text = guarded_read_text
+    Path.read_bytes = guarded_read_bytes
+    Path.open = guarded_path_open
+    builtins.open = guarded_builtin_open
     os.open = guarded_os_open
     try:
         yield
@@ -343,6 +362,9 @@ def _reads_inside_only(tmp_path):
         Path.is_file = real_is_file
         Path.exists = real_exists
         Path.read_text = real_read_text
+        Path.read_bytes = real_read_bytes
+        Path.open = real_path_open
+        builtins.open = real_builtin_open
         os.open = real_os_open
 
 
