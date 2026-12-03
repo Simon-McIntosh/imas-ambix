@@ -956,8 +956,17 @@ class SiteConfig(BaseModel):
 
     @property
     def api_key_file(self) -> Path:
-        """Shared API key file for model serving authentication."""
-        return Path(self.base_dir) / "agents" / ".env"
+        """The one credentials file serve, router and launcher read their keys from.
+
+        It lives under the operator's home rather than beside the model store.
+        The project tree is group-writable, is periodically reclaimed as a
+        whole, and is the tree an operator removes when space is needed; a
+        credentials file kept there goes with it, and the restart that follows
+        has nothing to authenticate with. Resolving it here gives every reader
+        one spelling, so a consumer cannot hold a private copy of the path that
+        survives a move and then reads a stale or missing file.
+        """
+        return Path.home() / ".config" / "ambix" / "credentials"
 
     @property
     def clive_path(self) -> Path:

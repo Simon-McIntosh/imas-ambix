@@ -484,8 +484,24 @@ prefix** and no `/v1/embeddings`. Qwen3-Embedding-0.6B on a P100, native
 dimension 1024 reduced to 256 on output, L2-normalised.
 
 **Auth:** a serve is open unless launched with `--auth` (§4). Where a key IS
-enforced it is `AMBIX_AGENT_API_KEY` in the shared `agents/.env`, and the engine
-accepts it **only** as `Authorization: Bearer` — never `x-api-key`.
+enforced it is `AMBIX_AGENT_API_KEY` in the one credentials file under the
+operator's home, `~/.config/ambix/credentials`, and the engine accepts it
+**only** as `Authorization: Bearer` — never `x-api-key`. The file is resolved by
+`SiteConfig.api_key_file` so the serve, router and proxy helper all read the
+same path.
+
+- **The file is mode 600 and nothing else is accepted.** A credentials file
+  readable or writable by group or other is refused by name and mode before a
+  job is submitted; the generated proxy helper applies the same rule at service
+  start. `imas-ambix agent key --rotate` creates it with the right mode.
+- **No credentials file is read from the shared project directory.** That tree
+  is group-writable and is reclaimed as a whole, so a key kept there goes with
+  it and the restart that follows has nothing to authenticate with. Placing one
+  at `<base_dir>/agents/.env` has no effect.
+- **A launch that asks the engine to enforce a key refuses an absent one before
+  it submits**, naming the key and the file. The refusal costs nothing; a job
+  that started without its key would surface later as an engine that is not
+  authenticated at all.
 
 ## 3c. Concurrency on the local lane — one global generation gate, then the engine scheduler
 

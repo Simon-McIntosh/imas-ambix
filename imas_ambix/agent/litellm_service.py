@@ -27,7 +27,12 @@ _out="${{XDG_RUNTIME_DIR:-/tmp}}/imas-ambix-llm.env"
 _or=""
 [[ -r "$HOME/.config/openrouter/key" ]] && _or="$(tr -d '[:space:]' < "$HOME/.config/openrouter/key")"
 _local="no-auth"
-if [[ -r "{local_key_file}" ]]; then
+if [[ -e "{local_key_file}" ]]; then
+    _mode="$(stat -c '%a' "{local_key_file}")"
+    if (( 8#$_mode & 8#077 )); then
+        printf 'credentials file %s is mode %s; group and other must have no access (use 600)\\n' "{local_key_file}" "$_mode" >&2
+        exit 1
+    fi
     _key="$(grep -E '^[[:space:]]*AMBIX_AGENT_API_KEY[[:space:]]*=' "{local_key_file}" 2>/dev/null | tail -1 | sed -E 's/[^=]*=//; s/^["'"'"']//; s/["'"'"']$//' || true)"
     [[ -n "$_key" ]] && _local="$_key"
 fi
