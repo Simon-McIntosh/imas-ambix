@@ -21,12 +21,12 @@
   <meta name="plan-owner" content="Simon McIntosh">
   <meta name="plan-tags" content="agent-serving,gpu-deployment">
   <meta name="plan-after" content="local-lane-admission-control">
-  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
+  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;done&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
   <meta name="plan-section-depends-on" content="{&quot;s10&quot;:[&quot;the-lane-restarts-from-git-and-home#s2&quot;,&quot;the-lane-restarts-from-git-and-home#s3&quot;,&quot;the-lane-restarts-from-git-and-home#s4&quot;,&quot;the-lane-restarts-from-git-and-home#s5&quot;,&quot;the-lane-restarts-from-git-and-home#s6&quot;,&quot;the-lane-restarts-from-git-and-home#s7&quot;,&quot;the-lane-restarts-from-git-and-home#s8&quot;]}">
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="15">
+<meta name="plan-version" content="16">
 <meta name="plan-modified" content="2026-12-03">
 </head>
 <body>
@@ -71,7 +71,7 @@
     <p><strong>Done when.</strong> A test builds a ledger with a seven-hour hole: the reported period is continuous, the credited hours equal the hole, the credited tokens equal the stand-in request log's total for the hole, and with no request log they equal the neighbouring mean times the hole. The recorded total is unchanged by the credit. With no hole the credited share is zero and no credit is shown. Negative control: at the base revision the same ledger reports two coverage spans. On the workstation the watch document then reports one coverage for the served model, with the span 00:08 to 07:14 UTC on 19 November marked as credited. Write paths: <code>imas_ambix/agent/gpu_watch</code>, <code>imas_ambix/agent/serving_receipts.py</code> and <code>tests/test_agent_watch_credited_gap.py</code>.</p>
 
     <h2 id="s6">§6 — The restart tests read no file outside the repository</h2>
-<section data-reckon="section" data-id="s6" data-effort-hours="0.75" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="standard" data-capability-verification="strict" data-capability-risk="low" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s6" data-effort-hours="0.75" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="standard" data-capability-verification="strict" data-capability-risk="low" data-status="done" data-links=""></section>
     <p><strong>Deliverable.</strong> The two restart cases in <code>tests/test_agent.py</code> that read a model's weights from the shared project directory build what they need in a temporary directory, and assert the same restart behaviour.</p>
     <p><strong>Done when.</strong> Both cases pass on a node where <code>/work/projects/imas_gpu</code> is not mounted or is empty, and open no path outside the temporary directory and the repository, shown by a test that fails on any such open. Each still fails when the restart behaviour it guards is reverted. Negative control: at the base revision both fail on that node. Tests run on <code>all_debug</code>. Write paths: <code>tests/test_agent.py</code>.</p>
 
@@ -148,6 +148,9 @@
 </div>
 <div class="r-comment" data-section="s6" data-id="c-run-r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6" data-who="reckon-build" data-when="2026-12-03T13:20:18Z">
     <div class="r-comment-body"><p>The two restart cases in tests/test_agent.py build a complete checkpoint through the shared _complete_checkpoint helper (88a23934), point the CLI SiteConfig at that temporary base through a fixed from_env, and run under a guard that raises on any read or probe outside tmp_path, the checkout and the interpreter installation through Path.is_file, Path.exists, Path.stat, Path.iterdir, Path.read_text, Path.read_bytes, Path.open, builtins.open, os.open, os.stat and os.listdir (widened at c0f4d41e and 6619eb91); with an empty site directory the head arm at the gated merge head 4e68ee9f (parents 8747993c and 207b604b) is 3 passed EXIT=0 on all_debug (also recorded at 6619eb91 and bebc4f81), the base arm is 2 failed on exactly those two cases EXIT=1, reverting the isolation gives 2 failed EXIT=1 with the guard naming the shared checkpoint index, reverting each guarded behaviour fails its own case at 1 failed, a probe script shows all eleven accessors refusing an outside path (four passing through with 6619eb91 reverted), and reverting 88a23934 restores the duplicated checkpoint layout.</p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-close-s6" data-who="reckon-build" data-when="2026-12-03T22:32:14.813921+00:00">
+    <div class="r-comment-body"><p>Landed r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s6">evidence</a></p></div>
 </div>
 <div class="r-comment" data-section="s8" data-id="c-run-r-20261203T124858341899-review-of-the-lane-restarts-from-git-and-home-s8-b71f8d254730" data-who="reckon-build" data-when="2026-12-03T13:04:26.743Z">
     <div class="r-comment-body"><p>Reviewed r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8 at b71f8d2547308e23d8f0bfe8d1c92142002c4951 (base 87821fe38c7cc98301ad66b70a8444ca56457310): the one-gigabyte bound, its WAL accounting, the whole-hour cut, the 24-hour retained floor and the negative control all hold, with two non-blocking findings — the snapshot read path has no production caller, and a window straddling the retained floor is answered only in part.</p></div>
