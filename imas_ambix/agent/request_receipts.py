@@ -387,6 +387,14 @@ class StreamAccounting:
         self.completion_tokens: int | None = None
         self.reasoning_tokens: int | None = None
         self.dialect: str = DIALECT_UNKNOWN
+        # Handed each event record this stream decodes, so a reader of the same
+        # lines (the tool-input markup watch) adds no second line split, no
+        # oversize-line rule and no second JSON-decoding stance.
+        self._observer: Callable[[Mapping[str, Any]], None] | None = None
+
+    def observe(self, observer: Callable[[Mapping[str, Any]], None]) -> None:
+        """Offer each decoded event record to *observer* as the body is relayed."""
+        self._observer = observer
 
     @property
     def time_to_first_token_s(self) -> float | None:
@@ -433,6 +441,8 @@ class StreamAccounting:
             return
         if isinstance(record, Mapping):
             self._apply(record)
+            if self._observer is not None:
+                self._observer(record)
 
     def _consume_line(self, line: bytes) -> None:
         stripped = line.strip()
@@ -452,6 +462,8 @@ class StreamAccounting:
             return
         self._saw_event = True
         self._apply(record)
+        if self._observer is not None:
+            self._observer(record)
 
     def _apply(self, record: Mapping[str, Any]) -> None:
         """Read one event's usage and first-token arrival, in any dialect.

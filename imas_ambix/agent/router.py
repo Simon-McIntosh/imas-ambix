@@ -47,6 +47,12 @@ from imas_ambix.agent.request_receipts import (
     StreamAccounting,
     identity_from_headers,
 )
+from imas_ambix.agent.tool_input_markup import (
+    ToolInputMarkupGuard,
+    ToolInputWatch,
+    markup_event,
+    messages_turn_key,
+)
 from imas_ambix.agent.vllm_catalog import validate_catalog_metadata
 
 AsgiMessage = dict[str, Any]
@@ -115,11 +121,24 @@ _GATE_CONFIG_REFRESH_SECONDS = 1.0
 # engine aborts it rather than finishing a generation nobody will read.
 GATE_CUT_FORMS = ("close", "error")
 DEFAULT_GATE_CUT_FORM = "close"
+# Each firing, pass-through and recognised retry appends one line here, beside
+# the request receipts, so a census counts firings from a record a reader can
+# reopen rather than from a log nobody kept.
+TOOL_INPUT_MARKUP_LOG = "tool-input-markup.jsonl"
 # The cut is discovered by polling the same gate file the rest of the settings
 # come from, so an operator edit reaches a relay already streaming without
 # anyone holding a handle to it. This interval bounds how long an in-flight
 # relay can survive a cut that has already been written.
 _CUT_POLL_SECONDS = 0.2
+
+
+def _turn_key_from_body(body: bytes) -> str:
+    """The turn key for a request body: the digest of its messages array."""
+    try:
+        payload = json.loads(body)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        payload = None
+    return messages_turn_key(payload)
 
 
 def _cut_error_frame() -> bytes:
@@ -2465,6 +2484,9 @@ class RouterApp:
             RECEIPT_WINDOW_S_ENV, receipt_window_s, DEFAULT_WINDOW_S
         )
         self._receipts: RequestReceiptSink | None = None
+        # The turns the relay stopped for model markup, so a retry of the same
+        # conversation is forwarded rather than stopped again.
+        self._tool_input_guard = ToolInputMarkupGuard()
         # The shared lane budget is published from here rather than from its own
         # allocation. A separate job spent a core of a 30-core GPU reservation
         # on one HTTP read every thirty seconds, while a peer's GPU work pended
@@ -3748,6 +3770,21 @@ class RouterApp:
         # its own, so the accounting is the relay's either way.
         if accounting is None:
             accounting = StreamAccounting()
+        # The turn is keyed on the conversation rather than the whole body, and
+        # the watch reads the tool input out of the same decoded events the
+        # accounting already parses.
+        turn_key = _turn_key_from_body(body)
+        body_digest = hashlib.sha256(body).hexdigest()
+        if self._tool_input_guard.note_request(turn_key):
+            self._record_markup_event(
+                kind="recognised-retry",
+                turn_key=turn_key,
+                body_digest=body_digest,
+                caller_hint=caller_hint,
+                opening=None,
+            )
+        watch = ToolInputWatch()
+        accounting.observe(watch.observe)
         began = time.perf_counter()
         # Anything that is not a 2xx reads as failed, so a request the engine
         # refused is recorded as such rather than dropped or counted as a
@@ -3840,7 +3877,7 @@ class RouterApp:
                         status = STATUS_ABORTED
                         next_chunk.cancel()
                         await asyncio.gather(next_chunk, return_exceptions=True)
-                        response.close()
+                        await self._end_stream_for_retry(response)
                         if gate.settings().cut_form == "error":
                             await send(
                                 {
@@ -3860,6 +3897,26 @@ class RouterApp:
                     if not chunk:
                         break
                     accounting.feed(chunk)
+                    opening = watch.consume_opening()
+                    if opening is not None:
+                        kind = self._tool_input_guard.classify(turn_key)
+                        self._record_markup_event(
+                            kind=kind,
+                            turn_key=turn_key,
+                            body_digest=body_digest,
+                            caller_hint=caller_hint,
+                            opening=opening,
+                        )
+                        if kind == "firing":
+                            # Stop the turn in the same retryable close the
+                            # operator cut uses, so the client re-samples it.
+                            self._tool_input_guard.record_stop(turn_key)
+                            status = STATUS_ABORTED
+                            reason = "tool input carried model markup"
+                            next_chunk.cancel()
+                            await asyncio.gather(next_chunk, return_exceptions=True)
+                            await self._end_stream_for_retry(response)
+                            return
                     await send(
                         {
                             "type": "http.response.body",
@@ -3910,6 +3967,56 @@ class RouterApp:
                 cut_task.cancel()
                 with suppress(asyncio.CancelledError):
                     await asyncio.gather(cut_task, return_exceptions=True)
+
+    async def _end_stream_for_retry(self, response: aiohttp.ClientResponse) -> None:
+        """End an in-flight response so a streaming client retries the turn.
+
+        No terminal chunk is sent: an ASGI app that returns without completing
+        its response makes the server drop the connection, and a streaming
+        client retries a stream closed mid-stream rather than treating it as a
+        finished turn. The caller returns immediately after this, and the
+        return is half of the ending this helper performs.
+        """
+        response.close()
+
+    def _record_markup_event(
+        self,
+        *,
+        kind: str,
+        turn_key: str,
+        body_digest: str,
+        caller_hint: str,
+        opening: str | None,
+    ) -> None:
+        """Append one guard event beside the request receipts, never raising.
+
+        The line is the census instrument: a firing is recorded on its receipt
+        as an ordinary abort, so only this record tells a guard stop from an
+        operator cut. A router with no receipts path keeps the guard but names
+        nowhere to write, which is the same choice the receipt sink itself makes.
+        """
+        if self._receipts_path is None:
+            return
+        path = self._receipts_path.parent / TOOL_INPUT_MARKUP_LOG
+        row = markup_event(
+            kind=kind,
+            turn_key=turn_key,
+            body_digest=body_digest,
+            caller_hint=caller_hint,
+            opening=opening,
+            now=datetime.now(UTC).isoformat(),
+        )
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(row) + "\n")
+        except OSError as error:
+            logger.warning(
+                "tool-input-markup event dropped kind=%s error=%s: %s",
+                kind,
+                type(error).__name__,
+                error,
+            )
 
     def _receipt_sink(self) -> RequestReceiptSink | None:
         """The process's receipt sink, built on first use.

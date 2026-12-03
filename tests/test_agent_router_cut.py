@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import aiohttp
+import pytest
 from aiohttp import web
 
 from imas_ambix.agent.router import RouterApp, Upstream
@@ -31,6 +32,15 @@ from tests.test_agent_router_gate import (
     _status,
 )
 from tests.test_request_receipts import _read_rows, _router_with_receipts
+from tests.tool_input_markup_streams import (
+    ToolUseEngine,
+    chunk_text,
+    engine_app,
+    fixture_names,
+    leaked_fixtures_gone,
+    load_fixture,
+    sse_frames,
+)
 
 AsgiMessage = dict[str, Any]
 
@@ -305,9 +315,9 @@ def test_cut_pause_holds_new_requests_and_resume_admits_them_in_order(
             assert _terminal_chunks(first_sent) == []
 
             held = [
-                _start_call(
-                    app, "POST", "/v1/messages", _body_bytes(f"held-{index}")
-                )[0]
+                _start_call(app, "POST", "/v1/messages", _body_bytes(f"held-{index}"))[
+                    0
+                ]
                 for index in range(2)
             ]
             await _await_gate(lambda: app._generation_gate.waiting == 2)
@@ -464,9 +474,7 @@ def test_pause_cut_ends_a_non_streaming_relay_with_a_retryable_overload(
                 body = json.dumps(
                     {"model": "streamer", "stream": False, "label": "held"}
                 ).encode()
-                task, _, sent = _start_call(
-                    app, "POST", "/v1/chat/completions", body
-                )
+                task, _, sent = _start_call(app, "POST", "/v1/chat/completions", body)
                 await _wait_started(engine)
                 began = asyncio.get_running_loop().time()
                 _write_gate(
@@ -488,5 +496,105 @@ def test_pause_cut_ends_a_non_streaming_relay_with_a_retryable_overload(
         rows = _read_rows(receipts)
         assert len(rows) == 3
         assert {row["status"] for row in rows} == {"aborted"}
+
+    asyncio.run(exercise())
+
+
+def _tool_body(label: str, messages: list[dict[str, Any]] | None = None) -> bytes:
+    payload = {
+        "model": "streamer",
+        "stream": True,
+        "label": label,
+        "messages": (
+            messages
+            if messages is not None
+            else [{"role": "user", "content": "run it"}]
+        ),
+    }
+    return json.dumps(payload).encode()
+
+
+def _markup_log(tmp_path: Path) -> list[dict[str, Any]]:
+    path = tmp_path / "tool-input-markup.jsonl"
+    if not path.is_file():
+        return []
+    return [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
+@pytest.mark.skipif(leaked_fixtures_gone(), reason="origin fixtures are not present")
+@pytest.mark.parametrize("name", fixture_names("leak") or [""])
+def test_a_leaked_tool_input_stream_is_stopped_before_the_call_completes(
+    tmp_path: Path, name: str
+) -> None:
+    """A streamed leak ends in the cut's close form and records an abort.
+
+    The tool input is streamed at the serve's tokenizer cuts and at every cut
+    inside the opening token, so the guard must join the fragments and stop the
+    response before the block's ``content_block_stop`` or the ``message_stop``
+    reaches the client. Without either, the tool call never completes.
+    """
+
+    async def exercise() -> None:
+        receipts = tmp_path / "requests.jsonl"
+        engine = ToolUseEngine()
+        argument = load_fixture(name)["delivered_argument"]
+        engine.add("leak", sse_frames(argument, chunk_text(name)))
+        async with (
+            _server(engine_app(engine)) as upstream,
+            _router_with_receipts(
+                [Upstream(upstream)],
+                receipts,
+                receipt_max_rows_per_s=float("inf"),
+            ) as app,
+        ):
+            task, _, sent = _start_call(app, "POST", "/v1/messages", _tool_body("leak"))
+            await asyncio.wait_for(task, timeout=60)
+
+        received = _body(sent)
+        assert b'"content_block_stop"' not in received
+        assert b'"message_stop"' not in received
+        assert _terminal_chunks(sent) == []
+        rows = _read_rows(receipts)
+        assert [row["status"] for row in rows] == ["aborted"]
+        kinds = [line["kind"] for line in _markup_log(tmp_path)]
+        assert "firing" in kinds
+
+    asyncio.run(exercise())
+
+
+def test_a_json_escaped_opening_is_stopped_too(tmp_path: Path) -> None:
+    """The serve may write the opening as a JSON escape; the guard decodes it."""
+
+    async def exercise() -> None:
+        receipts = tmp_path / "requests.jsonl"
+        engine = ToolUseEngine()
+        name = (
+            fixture_names("leak") or ["leak-r-20261020T044535799579-review-of-.json"]
+        )[0]
+        argument = load_fixture(name)["delivered_argument"]
+        frames = sse_frames(argument, chunk_text(name), escaped=True)
+        assert b"\\u003c" in frames
+        engine.add("escaped", frames)
+        async with (
+            _server(engine_app(engine)) as upstream,
+            _router_with_receipts(
+                [Upstream(upstream)],
+                receipts,
+                receipt_max_rows_per_s=float("inf"),
+            ) as app,
+        ):
+            task, _, sent = _start_call(
+                app, "POST", "/v1/messages", _tool_body("escaped")
+            )
+            await asyncio.wait_for(task, timeout=60)
+
+        received = _body(sent)
+        assert b'"content_block_stop"' not in received
+        assert b'"message_stop"' not in received
+        assert [row["status"] for row in _read_rows(receipts)] == ["aborted"]
 
     asyncio.run(exercise())
