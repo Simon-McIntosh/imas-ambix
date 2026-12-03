@@ -89,6 +89,16 @@ def test_a_not_responding_marker_is_not_a_host():
     assert partition_replacement_refusal("p", query=_captured(sinfo)) is not None
 
 
+def test_a_blocked_node_with_no_reason_shows_its_state_alone():
+    """``sinfo`` prints lowercase ``none`` in the reason column for a node it
+    has no reason for, so the state alone names the node."""
+    sinfo = "node-a|down|none\n"
+    refusal = partition_replacement_refusal("p", query=_captured(sinfo))
+    assert refusal is not None
+    assert "node-a down" in refusal
+    assert "none" not in refusal.lower()
+
+
 def test_a_completing_node_is_a_host():
     """COMPLETING is cleanup that returns to idle by itself, not a held node."""
     sinfo = "node-a|completing|(null)\n"
