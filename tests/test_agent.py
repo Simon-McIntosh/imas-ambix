@@ -1,7 +1,6 @@
 """Tests for the imas-ambix agent CLI and profile system."""
 
 import builtins
-import json
 import math
 import os
 from contextlib import contextmanager
@@ -269,16 +268,10 @@ def _temporary_site(tmp_path, monkeypatch, slug):
     directory, which a node running these tests may not hold.
     """
     from imas_ambix.agent import cli as cli_mod
+    from tests.test_agent_site_servers import _complete_checkpoint
 
     site = SiteConfig(base_dir=str(tmp_path))
-    model_dir = site.model_dir(load_profile(slug))
-    model_dir.mkdir(parents=True)
-    shard = "model-00001-of-00001.safetensors"
-    (model_dir / "model.safetensors.index.json").write_text(
-        json.dumps({"metadata": {}, "weight_map": {"t0": shard}}),
-        encoding="utf-8",
-    )
-    (model_dir / shard).write_bytes(b"x")
+    _complete_checkpoint(tmp_path, slug)
     monkeypatch.setattr(
         cli_mod,
         "SiteConfig",
