@@ -26,7 +26,7 @@
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="12">
+<meta name="plan-version" content="13">
 <meta name="plan-modified" content="2026-12-03">
 </head>
 <body>
@@ -139,6 +139,9 @@
 </div>
 <div class="r-comment" data-section="s6" data-id="c-run-r-20261203T122637547530-review-of-the-lane-restarts-from-git-and-home-s6-bebc4f81ef90" data-who="reckon-build" data-when="2026-12-03T12:41:21.850Z">
     <div class="r-comment-body"><p>Reviewed r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6 against base 87821fe38c7c and head bebc4f81ef909; the record scores goal_fidelity 20, evidence 12, scope_discipline 18, durability 19, fit 19, reuse 5, carries one blocking finding (the delivered bebc4f81 test file was never gated — every arm ran at 5980a97c and c0f4d41e postdates them) and two non-blocking findings, and is stored in review-records/.</p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20261203T125452121003-review-of-the-lane-restarts-from-git-and-home-s6-8747993cfb97" data-who="reckon-build" data-when="2026-12-03T13:10:45.068Z">
+    <div class="r-comment-body"><p>Second review of run r-20261201T013645970262 over the commits gained since the bebc4f81 record: the prior blocking finding is answered (the head arm now has recorded runs at the delivered 6619eb91 in logs/arms-6619eb91/head.log, 3 passed EXIT=0 against an empty site directory, and at bebc4f81), the reuse finding is answered (tests/test_agent.py now calls the shared _complete_checkpoint, reuse-reverted.log shows one helper call against two layout lines beforehand), and the guard-breadth finding is answered (Path.stat, Path.iterdir, os.stat and os.listdir are wrapped, guard-probe.log refusing all eleven accessors). Scores goal_fidelity 19, evidence 18, scope_discipline 18, durability 18, fit 18, reuse 19, total 110; one non-blocking finding records that the manifest after_suite names revision d65f49c1 while the logs/head.log it cites is headed 6619eb91.</p></div>
 </div>
 <div class="r-comment" data-section="s8" data-id="c-run-r-20261203T124858341899-review-of-the-lane-restarts-from-git-and-home-s8-b71f8d254730" data-who="reckon-build" data-when="2026-12-03T13:04:26.743Z">
     <div class="r-comment-body"><p>Reviewed r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8 at b71f8d2547308e23d8f0bfe8d1c92142002c4951 (base 87821fe38c7cc98301ad66b70a8444ca56457310): the one-gigabyte bound, its WAL accounting, the whole-hour cut, the 24-hour retained floor and the negative control all hold, with two non-blocking findings — the snapshot read path has no production caller, and a window straddling the retained floor is answered only in part.</p></div>
