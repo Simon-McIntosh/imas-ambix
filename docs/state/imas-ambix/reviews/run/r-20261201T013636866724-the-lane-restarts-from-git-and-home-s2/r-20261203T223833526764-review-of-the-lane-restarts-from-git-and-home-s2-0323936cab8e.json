@@ -1,0 +1,64 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/agent/cli.py:2361",
+    "imas_ambix/agent/cli.py:2429",
+    "imas_ambix/agent/profile.py:963",
+    "scripts/refresh_clive_context_window.py:126"
+  ],
+  "completed_at": "2026-12-03T22:52:41.879Z",
+  "dispatched_at": "2026-12-03T22:39:07Z",
+  "findings": [
+    {
+      "file": "scripts/refresh_clive_context_window.py",
+      "line": 30,
+      "severity": "blocking",
+      "text": "The runtime default LAUNCHER still resolves /work/projects/imas_gpu/agents/clive, so output_reservation() at line 30/134 raises FileNotFoundError once this section's own removal step runs; the deliverable requires every consumer that resolved the old location to resolve the new one, and no test covers this default."
+    },
+    {
+      "file": "imas_ambix/agent/profile.py",
+      "line": 969,
+      "severity": "non-blocking",
+      "text": "The docstring narrates history ('The shared project directory used to hold it, and a group-writable directory there let any worker replace the executable') where the repository naming rules require stating the rule or mechanism, so the comment rots with the incident instead of explaining the current invariant."
+    },
+    {
+      "file": "/home/ITER/mcintos/.config/reckon/crew/runs/r-20261201T013636866724-the-lane-restarts-from-git-and-home-s2/head-gate.log",
+      "line": 4,
+      "severity": "non-blocking",
+      "text": "The receipt's first '# command:' line is truncated at /home/ITER/mcintos/Code/imas-ambix with no interpreter, so a reader taking that line as the gate command has an unrunnable receipt; the following '# command:' line is correct and the recorded 28 passed EXIT=0 reproduces independently."
+    }
+  ],
+  "justifications": {
+    "durability": "tests/test_agent_launcher_location.py:36-42 reddens if clive_path reverts to the site directory (the base arm shows exactly those 2 failures) and :46-60 reddens if the group-writable refusal is removed.",
+    "evidence": "tests/test_agent_launcher_location.py:33-60 asserts the done_when's temporary-home measure and an independent re-run of the named gate at 0323936c gave 28 passed EXIT=0, while the workstation half of the done_when is unexecuted and recorded as blocked.",
+    "fit": "The ClickException refusal and preflight naming follow imas_ambix/agent/cli.py:2457 weights_preflight, but imas_ambix/agent/profile.py:969 narrates the past state ('used to hold it'), which the repository naming rules forbid in docstrings.",
+    "goal_fidelity": "imas_ambix/agent/profile.py:975 and imas_ambix/agent/cli.py:2361 satisfy three of the four deliverable clauses, but scripts/refresh_clive_context_window.py:30 still defaults to the launcher path this section moves away from, so 'every consumer resolves the new one' is unmet.",
+    "reuse": "A search of imas_ambix for S_IWGRP/S_IWOTH/st_mode found no owner for a group-writable refusal (only imas_ambix/maps_cli.py:357 copies a mode), so launcher_directory_preflight extends the existing deploy path at imas_ambix/agent/cli.py:2361 rather than duplicating a mechanism.",
+    "scope_discipline": "Five of the six changed paths are declared, and the sixth, tests/test_agent.py:2354, is a stale expectation that the path move itself invalidated and the manifest discloses."
+  },
+  "project": "imas-ambix",
+  "review_run_id": "r-20261203T223833526764-review-of-the-lane-restarts-from-git-and-home-s2-0323936cab8e",
+  "reviewed_base_sha": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "reviewed_head_sha": "0323936cab8ec80f6640b839e0812aee02c0ea78",
+  "reviewed_run_id": "r-20261201T013636866724-the-lane-restarts-from-git-and-home-s2",
+  "scores": {
+    "durability": 18,
+    "evidence": 15,
+    "fit": 14,
+    "goal_fidelity": 13,
+    "reuse": 19,
+    "scope_discipline": 17
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T22:53:18.693945+00:00",
+  "total": 96,
+  "verdicts": {
+    "diff": "Read commit by commit from 87821fe3: e16b42e75 moves clive_path to ~/.local/bin/clive, adds launcher_directory_preflight, modes the created directory 0755, adds the regenerating header, updates one stale test and adds the new test file; 0323936ca removes the group remap and the now-unused import, and both commits are inside the goal apart from the untouched consumer at scripts/refresh_clive_context_window.py:30.",
+    "done_when": "The temporary-home measure is asserted by tests/test_agent_launcher_location.py:33-60 (no group or other write on file or directory, group-writable target refused by name, header names the regenerating command), its negative control is recorded at negative-control-base-deploy.log as 2 failed EXIT=1 at 87821fe3, and the gate re-runs green at 0323936c (28 passed, EXIT=0); the workstation half (old location empty, new shell resolution, two-project watcher) is not done and the manifest records it fenced out under blockers and outside_scope.",
+    "goal": "The plan's deliverable is a deploy that writes the launcher under the operator's home in a directory no group or other user can write, leaves the shared project directory with no launcher, has every consumer resolve the new location, and records its regenerating command; profile.py:975, cli.py:2429-2450 and clive.py:65-70 deliver the first, third and fourth, but scripts/refresh_clive_context_window.py:30 still resolves the old path so the second consumer clause is unmet.",
+    "manifest": "Read in full; it records status blocked (not complete) naming the fence refusal under the operator's home, head-gate 28 passed EXIT=0 at 0323936c, the base arm 2 failed EXIT=1, rubric self-checks per dimension, and the remaining workstation steps under outside_scope.",
+    "write_paths": "The declared paths are profile.py, cli.py, clive.py, agent/AGENTS.md, tests/test_agent_launcher_location.py and two docs paths; the diff touches all four code paths and the new test, delivers neither declared docs path, and additionally edits tests/test_agent.py:2354, disclosed in the manifest as a stale expectation."
+  }
+}
