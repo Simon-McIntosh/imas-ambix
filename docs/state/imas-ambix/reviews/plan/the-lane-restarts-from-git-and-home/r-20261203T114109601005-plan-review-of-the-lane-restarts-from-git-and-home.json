@@ -179,6 +179,16 @@
       "note": "The queued requests for s2, s3 and s7 each direct their refusal into the existing pre-submit validation path, not a new call site.",
       "reason": "",
       "when": "2026-12-03T11:48:08.619062+00:00"
+    },
+    {
+      "action": "acted",
+      "by": "",
+      "commit": "bf6bf9524004afe4a25258c22491775f29287620",
+      "commit_basis": "edit",
+      "finding": "interface_budget-1",
+      "note": "The same three requests keep the new refusals in the one existing pre-submit validation path and its wording, so no separate refusal family is added per section.",
+      "reason": "",
+      "when": "2026-12-03T11:48:10.774731+00:00"
     }
   ],
   "responses": {
@@ -244,6 +254,15 @@
       "note": "The queued request for s7 now carries profile.py as a write path and tells the worker to extend the existing agent setup path.",
       "reason": "",
       "when": "2026-12-03T11:48:06.526155+00:00"
+    },
+    "interface_budget-1": {
+      "action": "acted",
+      "by": "",
+      "commit": "bf6bf9524004afe4a25258c22491775f29287620",
+      "commit_basis": "edit",
+      "note": "The same three requests keep the new refusals in the one existing pre-submit validation path and its wording, so no separate refusal family is added per section.",
+      "reason": "",
+      "when": "2026-12-03T11:48:10.774731+00:00"
     },
     "reuse_search-1": {
       "action": "acted",
