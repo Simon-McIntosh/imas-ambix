@@ -21,12 +21,12 @@
   <meta name="plan-owner" content="Simon McIntosh">
   <meta name="plan-tags" content="agent-serving,gpu-deployment">
   <meta name="plan-after" content="local-lane-admission-control">
-  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;implementable&quot;,&quot;s4&quot;:&quot;implementable&quot;,&quot;s5&quot;:&quot;implementable&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;deferred&quot;,&quot;s10&quot;:&quot;implementable&quot;}">
+  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;implementable&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;implementable&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
   <meta name="plan-section-depends-on" content="{&quot;s10&quot;:[&quot;the-lane-restarts-from-git-and-home#s2&quot;,&quot;the-lane-restarts-from-git-and-home#s3&quot;,&quot;the-lane-restarts-from-git-and-home#s4&quot;,&quot;the-lane-restarts-from-git-and-home#s5&quot;,&quot;the-lane-restarts-from-git-and-home#s6&quot;,&quot;the-lane-restarts-from-git-and-home#s7&quot;,&quot;the-lane-restarts-from-git-and-home#s8&quot;]}">
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="2">
+<meta name="plan-version" content="3">
 <meta name="plan-modified" content="2026-12-03">
 </head>
 <body>
@@ -60,7 +60,7 @@
     <p><strong>Done when.</strong> A test with a temporary home shows: a mode-600 file supplies each named key; the same file at mode 640 is refused, naming the file and its mode; a credentials file placed in the temporary site directory is not read; a start with a required key absent exits before any scheduler call, naming the key. Negative control: at the base revision the site-directory file is read. The tests use made-up key values and read no real credentials file. The lead re-enters the keys once the section has landed; the section is done on its tests and does not wait for that. Write paths: <code>imas_ambix/agent/cli.py</code>, <code>imas_ambix/agent/slurm.py</code>, <code>imas_ambix/agent/litellm_service.py</code>, <code>imas_ambix/agent/AGENTS.md</code> and <code>tests/test_agent_credentials_file.py</code>.</p>
 
     <h2 id="s4">§4 — The serve registry is rebuilt from what is running</h2>
-<section data-reckon="section" data-id="s4" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s4" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="done" data-links=""></section>
     <p><strong>Deliverable.</strong> The registry lives under home with a dated copy. One command rebuilds an entry for a running serve from the scheduler's own record of the job and the committed profile, and status and reload then manage that serve as they did before the loss. With no registry and no running serve, status says so and names the rebuild command.</p>
     <p><strong>Done when.</strong> A test with a stand-in scheduler listing one running serve job and an empty temporary home: the rebuild writes an entry whose model, port, node and job id equal the stand-in's, status reports the serve, and a second rebuild changes nothing. With the registry file removed, status names the rebuild command and exits non-zero. Negative control: at the base revision status with no registry reports no serve and exits zero. On the workstation the rebuild is run once for the running serve and status then reports it; nothing is restarted. Write paths: <code>imas_ambix/agent/registry.py</code>, <code>imas_ambix/agent/cli.py</code> and <code>tests/test_agent_registry_rebuild.py</code>.</p>
 
@@ -112,6 +112,9 @@
 </div>
 <div class="r-comment" data-section="s4" data-id="c-run-r-20261201T013641717546-the-lane-restarts-from-git-and-home-s4" data-who="reckon-build" data-when="2026-12-03T12:22:56.843Z">
     <div class="r-comment-body"><p>`agent registry-rebuild` reconstructs a serve record from a running serve job and the committed profile, writes a dated copy beside the registry, and leaves a repeat rebuild byte-identical; status names the command and exits 1 when a serve is running with no record (6 tests green, 253 passed at the head gate).</p></div>
+</div>
+<div class="r-comment" data-section="s4" data-id="c-close-s4" data-who="reckon-build" data-when="2026-12-03T12:38:39.947900+00:00">
+    <div class="r-comment-body"><p>Landed r-20261201T013641717546-the-lane-restarts-from-git-and-home-s4 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s4">evidence</a></p></div>
 </div>
 </section>
   </main>
