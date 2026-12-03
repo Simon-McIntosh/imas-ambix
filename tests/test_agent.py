@@ -464,6 +464,7 @@ def test_restart_forwards_serve_walltime_and_speculative_override(monkeypatch):
     from imas_ambix.agent import cli as cli_mod
 
     runner = _serve_cli(monkeypatch, None)
+    monkeypatch.setattr(cli_mod, "weights_preflight", lambda *_: [])
     monkeypatch.setattr(
         cli_mod.subprocess,
         "run",
@@ -496,6 +497,7 @@ def test_restart_dry_run_cancels_nothing_when_a_serve_is_live(monkeypatch):
     from imas_ambix.agent import cli as cli_mod
 
     runner = _serve_cli(monkeypatch, None)
+    monkeypatch.setattr(cli_mod, "weights_preflight", lambda *_: [])
     calls: list[list[str]] = []
 
     def fake_run(cmd, *args, **kwargs):
