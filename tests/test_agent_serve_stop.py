@@ -198,7 +198,7 @@ def test_restart_threads_force_into_the_stop(monkeypatch):
     old_job = {"jobid": "101", "name": profile.slug, "state": "RUNNING"}
     captured = {}
     monkeypatch.setattr(cli, "_load_profile", lambda *_: profile)
-    monkeypatch.setattr(cli, "_require_engine_environment", lambda *_: None)
+    monkeypatch.setattr(cli, "_require_engine_environment", lambda *_, **__: None)
     monkeypatch.setattr(cli, "_resolve_serve_auth", lambda *_: None)
     monkeypatch.setattr(cli, "_profile_jobs", lambda *_: [old_job])
     monkeypatch.setattr(cli, "weights_preflight", lambda *_: [])

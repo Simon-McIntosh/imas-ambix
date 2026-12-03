@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="docs-project" content="imas-ambix">
+  <meta name="plan-slug" content="the-lane-restarts-from-git-and-home">
+  <title>Credentials are read from one file under home</title>
+</head>
+<body>
+  <main class="plan-doc">
+    <h2 id="the-lane-restarts-from-git-and-home-s3-credentials">Credentials come from one mode-600 file under home</h2>
+    <p id="the-lane-restarts-from-git-and-home-s3-path"><code>SiteConfig.api_key_file</code> now resolves to <code>~/.config/ambix/credentials</code>. Every reader follows it: the serve and restart submit path, <code>status</code>, key rotation, the router's upstream discovery, and the generated per-user proxy helper. Nothing reads <code>&lt;base_dir&gt;/agents/.env</code> any more.</p>
+    <h3 id="the-lane-restarts-from-git-and-home-s3-refusals">Refusals</h3>
+    <ul>
+      <li id="the-lane-restarts-from-git-and-home-s3-mode">A credentials file with any group or other permission bit is refused by name and octal mode, in the shared pre-submit validation path (<code>_require_engine_environment</code>) that serve, restart and key rotation already call, and again by the generated proxy helper at service start.</li>
+      <li id="the-lane-restarts-from-git-and-home-s3-required">A launch that will authenticate refuses a key that is absent from the file before any scheduler call, naming the key and the file. A key supplied by <code>--api-key</code> or the environment is not demanded of the file.</li>
+    </ul>
+    <h3 id="the-lane-restarts-from-git-and-home-s3-evidence">Evidence</h3>
+    <p id="the-lane-restarts-from-git-and-home-s3-gate-placeholder">Seven tests in <code>tests/test_agent_credentials_file.py</code> pass at head (EXIT=0). The same file at the base revision fails five of the seven, including the site-directory case that proves the shared tree is no longer read (EXIT=1). Every key in the tests is made up; no test opens a real credentials file.</p>
+    <p id="the-lane-restarts-from-git-and-home-s3-figures">No figure: the done-when is a set of test outcomes, not a measured quantity.</p>
+  </main>
+</body>
+</html>

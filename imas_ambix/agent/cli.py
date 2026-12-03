@@ -126,8 +126,15 @@ def _load_dotenv() -> dict[str, str]:
     return values
 
 
-def _read_key_file(path: Path) -> str | None:
-    """Read ``AMBIX_AGENT_API_KEY`` from a dotenv-style file."""
+CREDENTIAL_KEY_NAME = "AMBIX_AGENT_API_KEY"
+
+# Where group and other may hold no permission at all on a credentials file.
+CREDENTIAL_EXPECTED_MODE = 0o600
+_CREDENTIAL_FORBIDDEN_BITS = 0o077
+
+
+def _dotenv_value(path: Path, name: str) -> str | None:
+    """Return the value *name* holds in a dotenv-style file, or ``None``."""
     if not path.is_file():
         return None
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -135,13 +142,66 @@ def _read_key_file(path: Path) -> str | None:
         if line.startswith("#") or "=" not in line:
             continue
         key, _, val = line.partition("=")
-        if key.strip() == "AMBIX_AGENT_API_KEY":
+        if key.strip() == name:
             return val.strip().strip("\"'") or None
     return None
 
 
+def _read_key_file(path: Path) -> str | None:
+    """Read ``AMBIX_AGENT_API_KEY`` from a dotenv-style file."""
+    return _dotenv_value(path, CREDENTIAL_KEY_NAME)
+
+
+def _credentials_mode_refusal(path: Path) -> str | None:
+    """Return the refusal for a credentials file group or other can reach.
+
+    A credential is only as private as its file mode, so the check names the
+    file and the mode in force rather than leaving the operator to run ``ls``.
+    """
+    mode = path.stat().st_mode & 0o777
+    if not mode & _CREDENTIAL_FORBIDDEN_BITS:
+        return None
+    return (
+        f"Credentials preflight failed; {path} is mode {mode:o}, and a "
+        "credentials file must not be readable or writable by group or other. "
+        f"Set it to {CREDENTIAL_EXPECTED_MODE:o}."
+    )
+
+
+def credentials_preflight(
+    site: SiteConfig, *, required: tuple[str, ...] = ()
+) -> list[str]:
+    """Return the reasons a start must not read *site*'s credentials file.
+
+    A start that will authenticate must be refused before it submits a job,
+    because the job runs on a node that cannot see the submitting operator's
+    environment: a key missing here would surface there as an engine that comes
+    up without the key it was asked to enforce. An absent file is only a
+    problem when a key is *required* -- an open endpoint is the serve default,
+    and a machine with no key file is a legitimate configuration for it.
+    """
+    path = site.api_key_file
+    if not path.is_file():
+        if not required:
+            return []
+        names = ", ".join(required)
+        return [
+            f"Credentials preflight failed; {path} does not exist, so the "
+            f"required key {names} cannot be read from it."
+        ]
+    refusal = _credentials_mode_refusal(path)
+    if refusal is not None:
+        return [refusal]
+    return [
+        f"Credentials preflight failed; the required key {name} is missing "
+        f"from {path} and no other source supplies it."
+        for name in required
+        if _dotenv_value(path, name) is None
+    ]
+
+
 def _resolve_api_key(cli_value: str | None) -> str | None:
-    """Resolve API key: CLI flag > envvar > CWD .env > shared agents/.env."""
+    """Resolve API key: CLI flag > envvar > CWD .env > home credentials file."""
     if cli_value:
         return cli_value
     env_key = os.environ.get("AMBIX_AGENT_API_KEY")
@@ -153,6 +213,21 @@ def _resolve_api_key(cli_value: str | None) -> str | None:
         return env_key
     site = SiteConfig.from_env()
     return _read_key_file(site.api_key_file)
+
+
+def _serve_required_credentials(auth: bool, api_key: str | None) -> tuple[str, ...]:
+    """The credentials-file keys a serve must find in the file to authenticate.
+
+    A key named on the command line or already in the environment means the
+    file is not consulted for it, so requiring it there would refuse a launch
+    whose key is present by another source. Only the last remaining source is
+    required, which is what makes the refusal name a key that truly is absent.
+    """
+    if not auth or api_key is not None:
+        return ()
+    if os.environ.get(CREDENTIAL_KEY_NAME):
+        return ()
+    return (CREDENTIAL_KEY_NAME,)
 
 
 def _resolve_serve_auth(auth: bool, cli_value: str | None, site) -> str | None:
@@ -534,7 +609,7 @@ def download(
     "auth",
     is_flag=True,
     help="Require an API key on /v1/* requests, resolved from --api-key, "
-    "AMBIX_AGENT_API_KEY, or the shared key file. The default is an open "
+    "AMBIX_AGENT_API_KEY, or the home credentials file. The default is open "
     "endpoint: the cluster is already the authentication boundary, and a key "
     "readable only inside one storage group would lock consumers out of it.",
 )
@@ -661,7 +736,11 @@ def serve(
         console.print(script, markup=False, highlight=False, soft_wrap=True)
         return
 
-    _require_engine_environment(profile, site)
+    _require_engine_environment(
+        profile,
+        site,
+        required_credentials=_serve_required_credentials(auth, api_key),
+    )
 
     holder = _running_ambix_job_on_port(site, resolved_port)
     if holder is not None:
@@ -737,8 +816,9 @@ def status(reveal: bool) -> None:
     Each endpoint is probed unauthenticated to establish whether it enforces
     a key, because an open endpoint is the serve default and the shared key
     file existing says nothing about what a given port requires. Where a key
-    IS enforced it is read from the shared mode-640 ``agents/.env``; if you
-    lack read permission it shows ``(no access)`` — the filesystem is the gate.
+    IS enforced it is read from the mode-600 credentials file under the
+    operator's home; if you lack read permission it shows ``(no access)`` —
+    the filesystem is the gate.
     """
     site = SiteConfig.from_env()
     jobs = _running_jobs(site)
@@ -1517,7 +1597,7 @@ def _serving_slugs(site: SiteConfig) -> set[str]:
 def _endpoint_requires_key(url: str, timeout: float = 4.0) -> bool | None:
     """Whether ``{url}/v1/models`` rejects an unauthenticated request.
 
-    The serve default is an open endpoint, so the shared key file existing says
+    The serve default is an open endpoint, so the credentials file existing says
     nothing about what a given endpoint enforces. Reporting the file's key
     beside an open port tells an operator the opposite of the truth, and the
     endpoint can answer the question directly. ``None`` means the probe itself
@@ -1614,15 +1694,23 @@ def _router_port(comment: str) -> int | None:
     return _comment_port(comment, _ROUTER_COMMENT_PREFIX)
 
 
-def _require_engine_environment(profile: ModelProfile, site: SiteConfig) -> None:
-    """Refuse to submit a serve whose engine environment or image is missing.
+def _require_engine_environment(
+    profile: ModelProfile,
+    site: SiteConfig,
+    *,
+    required_credentials: tuple[str, ...] = (),
+) -> None:
+    """Refuse to submit a serve whose engine environment or credentials fail.
 
     Called at submit rather than at render, so ``--dry-run`` still prints a
-    script on a machine that has neither.
+    script on a machine that has neither. *required_credentials* names the keys
+    the launch will ask the engine to enforce; an empty tuple means the launch
+    is an open endpoint and needs no key.
     """
     from imas_ambix.agent.slurm import engine_environment_problems
 
     problems = engine_environment_problems(profile, site)
+    problems += credentials_preflight(site, required=required_credentials)
     if problems:
         raise click.ClickException("\n".join(problems))
 
@@ -2125,6 +2213,7 @@ def _update_dotenv_key(
             lines.append(header)
         lines.append(f"{key}={value}")
 
+    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
     tmp.chmod(mode)
@@ -2145,7 +2234,7 @@ def key_command(reveal: bool, rotate: bool, yes: bool) -> None:
     With --reveal, shows the full key.
     With --rotate, performs a full key rotation:
       1. Generates a new API key.
-      2. Saves to agents/.env (mode 600, owner-only).
+      2. Saves to the home credentials file (mode 600, owner-only).
       3. Updates ~/.hermes/.env with OPENAI_API_KEY.
       4. Restarts the model server with the new key.
 
@@ -2192,7 +2281,7 @@ def key_command(reveal: bool, rotate: bool, yes: bool) -> None:
 
     token = secrets.token_urlsafe(32)
 
-    # 1. Write to shared agents/.env (owner-only)
+    # 1. Write to the home credentials file (owner-only)
     _update_dotenv_key(
         key_path,
         "AMBIX_AGENT_API_KEY",
@@ -2505,9 +2594,10 @@ def _completion_verdict(
         return False
     usage = result.get("usage", {})
     choice = (result.get("choices") or [{}])[0]
-    return usage.get("completion_tokens", 0) >= 200 and choice.get(
-        "finish_reason"
-    ) in {"stop", "length"}
+    return usage.get("completion_tokens", 0) >= 200 and choice.get("finish_reason") in {
+        "stop",
+        "length",
+    }
 
 
 def _dialect_probe_failures(
@@ -2550,9 +2640,7 @@ def _serving_validator(
             routed=routed,
         ):
             return False
-        return not _dialect_probe_failures(
-            base_url, profile.model.served_name, api_key
-        )
+        return not _dialect_probe_failures(base_url, profile.model.served_name, api_key)
 
     return validate
 
@@ -2601,7 +2689,7 @@ def _serving_validator(
     "auth",
     is_flag=True,
     help="Require an API key on /v1/* requests, resolved from --api-key, "
-    "AMBIX_AGENT_API_KEY, or the shared key file. The default is an open "
+    "AMBIX_AGENT_API_KEY, or the home credentials file. The default is open "
     "endpoint: the cluster is already the authentication boundary, and a key "
     "readable only inside one storage group would lock consumers out of it.",
 )
@@ -2731,7 +2819,11 @@ def restart(
     if time_limit is not None:
         settings_changed["time_limit"] = time_limit
     if not dry_run:
-        _require_engine_environment(profile, site)
+        _require_engine_environment(
+            profile,
+            site,
+            required_credentials=_serve_required_credentials(auth, api_key),
+        )
 
     missing_weights = weights_preflight(profile, site)
     if missing_weights:
@@ -3000,9 +3092,7 @@ def _execute_restart_cycle(
                 and _probe_endpoint(base_url, resolved_key).readiness == "ready"
             )
 
-        validate = _serving_validator(
-            profile, resolved_key, router_origin, job_url
-        )
+        validate = _serving_validator(profile, resolved_key, router_origin, job_url)
 
         def paused_cycle(batch: str) -> reload_module.ReloadResult:
             return reload_module.run_reload(

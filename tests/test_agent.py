@@ -2074,22 +2074,23 @@ def test_resolve_api_key_none(monkeypatch, tmp_path):
 
     monkeypatch.delenv("AMBIX_AGENT_API_KEY", raising=False)
     monkeypatch.chdir(tmp_path)
-    # Isolate the shared-file lookup from any real /work/projects key file.
-    monkeypatch.setenv("AMBIX_AGENT_BASE_DIR", str(tmp_path))
+    # Isolate the credentials lookup from any real file under the user's home.
+    monkeypatch.setenv("HOME", str(tmp_path))
     assert _resolve_api_key(None) is None
 
 
-def test_resolve_api_key_shared_file(monkeypatch, tmp_path):
-    """Falls back to shared agents/.env when no other source."""
+def test_resolve_api_key_home_credentials_file(monkeypatch, tmp_path):
+    """Falls back to the home credentials file when no other source supplies."""
     from imas_ambix.agent.cli import _resolve_api_key
 
     monkeypatch.delenv("AMBIX_AGENT_API_KEY", raising=False)
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("AMBIX_AGENT_BASE_DIR", str(tmp_path))
-    agents_dir = tmp_path / "agents"
-    agents_dir.mkdir()
-    (agents_dir / ".env").write_text("AMBIX_AGENT_API_KEY=sk-shared-key\n")
-    assert _resolve_api_key(None) == "sk-shared-key"
+    monkeypatch.setenv("HOME", str(tmp_path))
+    credentials = tmp_path / ".config" / "ambix" / "credentials"
+    credentials.parent.mkdir(parents=True)
+    credentials.write_text("AMBIX_AGENT_API_KEY=sk-home-key\n")
+    credentials.chmod(0o600)
+    assert _resolve_api_key(None) == "sk-home-key"
 
 
 def test_read_key_file_missing(tmp_path):
