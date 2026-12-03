@@ -16,7 +16,7 @@
       <li id="the-lane-restarts-from-git-and-home-s3-required">A launch that will authenticate refuses a key that is absent from the file before any scheduler call, naming the key and the file. A key supplied by <code>--api-key</code> or the environment is not demanded of the file.</li>
     </ul>
     <h3 id="the-lane-restarts-from-git-and-home-s3-evidence">Evidence</h3>
-    <p id="the-lane-restarts-from-git-and-home-s3-gate-placeholder">Seven tests in <code>tests/test_agent_credentials_file.py</code> pass at head (EXIT=0). The same file at the base revision fails five of the seven, including the site-directory case that proves the shared tree is no longer read (EXIT=1). Every key in the tests is made up; no test opens a real credentials file.</p>
+    <p id="the-lane-restarts-from-git-and-home-s3-gate-placeholder">Seven tests in <code>tests/test_agent_credentials_file.py</code> pass at head (EXIT=0). The same file against base revision <code>87821fe38c7c</code> fails five of the seven, including the site-directory case that proves the shared tree is no longer read (EXIT=1). The wider affected suites fail 19 tests at head and 24 at that same base revision; the five extra base failures are exactly the new credential tests and nothing else. Every key in the tests is made up; no test opens a real credentials file.</p>
     <p id="the-lane-restarts-from-git-and-home-s3-figures">No figure: the done-when is a set of test outcomes, not a measured quantity.</p>
   </main>
 </body>
