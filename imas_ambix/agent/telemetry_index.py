@@ -2096,7 +2096,7 @@ class TelemetryIndex:
         return PartitionedTotal(
             name,
             total,
-            sum(finish - begin for begin, finish in merged),
+            _union_length(spans),
             contributing,
             tuple(merged),
         )
