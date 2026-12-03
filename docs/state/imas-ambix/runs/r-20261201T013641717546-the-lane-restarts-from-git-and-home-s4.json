@@ -2381,6 +2381,25 @@
     "reason": "section-implementable",
     "verdict": "section-open"
   },
+  "integrated_gate_check": {
+    "base_verdict": "passed",
+    "exit_status": 0,
+    "failure_ids": [],
+    "finding": null,
+    "gate_command": "/home/ITER/mcintos/Code/imas-ambix/.venv/bin/python -m pytest -p no:cacheprovider tests/test_agent_registry_rebuild.py tests/test_agent_registry_lives_under_home.py tests/test_agent_serve_registry.py tests/test_agent_router_resolution.py tests/test_agent_endpoint_discovery.py tests/test_agent.py --deselect tests/test_agent.py::test_restart_forwards_serve_walltime_and_speculative_override --deselect tests/test_agent.py::test_restart_dry_run_cancels_nothing_when_a_serve_is_live -q",
+    "integrated_revision": "3229f295a26dc387e5475f4a4fe62f1ea7a33e15",
+    "integrated_verdict": "passed",
+    "log_path": "/home/ITER/mcintos/.config/reckon/crew/archive/runs/r-20261201T013641717546-the-lane-restarts-from-git-and-home-s4/review-landing/gate-3229f295a26dc387e5475f4a4fe62f1ea7a33e15.log",
+    "measure_partition": "all_debug",
+    "ok": true,
+    "ran": true,
+    "reason": "",
+    "replayed_command": "sh -c './.venv/bin/python -m pytest -p no:cacheprovider tests/test_agent_registry_rebuild.py tests/test_agent_registry_lives_under_home.py tests/test_agent_serve_registry.py tests/test_agent_router_resolution.py tests/test_agent_endpoint_discovery.py tests/test_agent.py --deselect tests/test_agent.py::test_restart_forwards_serve_walltime_and_speculative_override --deselect tests/test_agent.py::test_restart_dry_run_cancels_nothing_when_a_serve_is_live -q'",
+    "timed_out": false,
+    "worktree_roots_rewritten": [
+      "/home/ITER/mcintos/Code/imas-ambix"
+    ]
+  },
   "lane": "clive",
   "lane_advisory": {
     "backend": "clive",
