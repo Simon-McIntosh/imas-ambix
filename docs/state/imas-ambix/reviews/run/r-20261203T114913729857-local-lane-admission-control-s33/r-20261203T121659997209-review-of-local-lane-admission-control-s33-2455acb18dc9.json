@@ -1,0 +1,42 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/agent/cli.py:restart",
+    "imas_ambix/agent/cli.py:_restart_mode",
+    "imas_ambix/agent/cli.py:weights_preflight",
+    "imas_ambix/agent/reload.py:_execute_restart_cycle",
+    "imas_ambix/agent/profile.py:SiteConfig.router_origin",
+    "imas_ambix/agent/registry.py:published_router_origin"
+  ],
+  "completed_at": "2026-12-03T12:29:06.308Z",
+  "dispatched_at": "2026-12-03T12:17:23Z",
+  "findings": [
+    "tests/test_agent.py:467 non-blocking: stubbing weights_preflight to `lambda *_: []` removes the live weights-tree read from the test entirely, so on a host with no live weights tree the repaired test passes whether or not restart's preflight wiring regresses; the fixture makes the test independent of site state at the cost of no longer guarding that call on a clean machine. tests/test_agent.py:498 is the same shape for the dry-run test."
+  ],
+  "project": "imas-ambix",
+  "review_run_id": "r-20261203T121659997209-review-of-local-lane-admission-control-s33-2455acb18dc9",
+  "reviewed_base_sha": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "reviewed_head_sha": "2455acb18dc9ab73bb99ca50ed12811da988812c",
+  "reviewed_run_id": "r-20261203T114913729857-local-lane-admission-control-s33",
+  "scores": {
+    "durability": 16,
+    "evidence": 15,
+    "fit": 19,
+    "goal_fidelity": 19,
+    "reuse": 20,
+    "scope_discipline": 19
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T12:29:49.795510+00:00",
+  "total": 108,
+  "verdicts": {
+    "call_sites": "imas_ambix/agent/cli.py restart, _restart_mode and weights_preflight; imas_ambix/agent/reload.py _execute_restart_cycle; imas_ambix/agent/profile.py SiteConfig.router_origin; imas_ambix/agent/registry.py published_router_origin.",
+    "diff": "Read commit by commit: one commit adds a weights-preflight stub and a private endpoint document path, answers tool-call probes in both serving dialects, and removes an over-strict scheduler-read assertion; all changes are test-side.",
+    "done_when": "The done_when names the seven-file pytest command, exit 0 at head, the same at base failing nineteen ids, no test deleted/skipped, and ruff clean; the manifest records head-gate.log EXIT=0 and base-gate-fresh.log EXIT=1 with 19 FAILED lines, and claims ruff exit 1-free.",
+    "goal": "The node goal is to make the nineteen restart/reload tests pass; the diff's fixtures and the head gate at 2455acb1 (258 passed for the three changed files, 339 passed for the seven-file command) deliver it.",
+    "manifest": "Read; it states the head gate passed (339 passed, EXIT=0), the base arm failed nineteen (EXIT=1), and names both logs, the measurement module and cwd.",
+    "write_paths": "The diff changes only tests/test_agent.py, tests/test_agent_reload_overlap.py and tests/test_agent_restart_validation.py, all inside the declared write paths."
+  }
+}
