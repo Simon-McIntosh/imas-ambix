@@ -1,0 +1,75 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "base_log_revision": "24dbd7247d0f43b99563103db4471fe17d5586d9",
+  "completed_at": "2026-12-03T12:43:53.759Z",
+  "dispatched_at": "2026-12-03T12:26:23Z",
+  "findings": [
+    {
+      "file": "docs/evidence/fragments/a-tool-call-carries-no-model-markup/population_pass.py",
+      "line": "44",
+      "severity": "non-blocking",
+      "text": "non-blocking: walk_runs is a second copy of the run walk that census.py keeps inline in its own main(), so the done_when's requirement that the pass import the walk and that the walk be extracted into one function both call is not met; the read-only reports directory recorded under outside_scope made the edit impossible in this run, so the duplication should be folded into a follow-up that either edits census.py or moves the walk to a repo module."
+    },
+    {
+      "file": "docs/evidence/fragments/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s3.html",
+      "line": "23",
+      "severity": "non-blocking",
+      "text": "non-blocking: the fragment states the pass 'reuses the census's run walk' and that 'the walk was extracted into a function', but population_pass.py:44 defines its own walk and census.py is untouched, so the document overstates the sharing it delivered; say instead that the walk is duplicated under the read-only constraint."
+    },
+    {
+      "file": "docs/evidence/fragments/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s3.html",
+      "line": "2",
+      "severity": "non-blocking",
+      "text": "non-blocking: plan \u00a73 requires the node to name the limit that a non-streaming response passes unguarded, and neither the fragment nor the manifest states it; a reader cannot tell from the evidence that the guard covers streamed responses only."
+    },
+    {
+      "file": "docs/evidence/fragments/a-tool-call-carries-no-model-markup/population_pass.py",
+      "line": "187",
+      "severity": "non-blocking",
+      "text": "non-blocking: the 'firings outside the twenty leaked calls' list is set to every retained firing and is never differenced against the leaked set, so the line is correct only because the retained firing count is zero and would misreport if a retained call fired; difference the retained firings against the census's leaked run/tool pairs."
+    },
+    {
+      "file": "tests/test_agent_tool_input_markup.py",
+      "line": "49",
+      "severity": "non-blocking",
+      "text": "non-blocking: find_structural_opening is STRUCTURAL_OPENING.search plus the escape decode, so the assertion at :49 is implied by the one at :48 and cannot fail on its own; it is redundant rather than independent, and the parametrised inputs at :32-39 still exercise the matcher."
+    }
+  ],
+  "head_log_revision": "af966995e5543ac93de019eaa42b9a644d43dbce",
+  "item_verdicts": {
+    "call_sites": "RouterApp.__call__, RouterApp._relay and StreamAccounting.feed/_consume_line reach the change.",
+    "diff": "read commit by commit against 24dbd724; the guard, observer hook, relay watch, factored ending helper, fixtures and tests are all present with no unrelated path.",
+    "done_when": "the tests carry the unit, relay, retry, clean and bare-token clauses; the population clause is met only by preserved fixtures and the census walk was not shared.",
+    "goal": "the node goal is \"\u00a73 \u2014 Stop the markup at the layer that leaks it\"; the landed router at imas_ambix/agent/router.py:3900 stops a stream whose tool input carries a structural opening.",
+    "manifest": "read; status complete, commits 37cf161e..af966995, 116 passed, negative control 22 failed, reports directory read-only recorded under outside_scope.",
+    "write_paths": "declared paths were the evidence fragment and figures directory; the diff also changes the source and tests plan \u00a73 requires, so the declaration was incomplete."
+  },
+  "justifications": {
+    "durability": "negative-control.log records 22 failed EXIT=1 with the watch's verdict ignored, so tests/test_agent_router_cut.py:535-537 and tests/test_agent_router.py:626-630 redden when the guard is removed; the redundant pair at tests/test_agent_tool_input_markup.py:48-49 cannot fail independently but the matcher itself is still guarded.",
+    "evidence": "the reviewed gate-tests.log records 116 passed EXIT=0 at c53aa320 and I reproduced 116 passed EXIT=0 at af966995 in review-head-gate.log against 55 passed EXIT=0 at 24dbd724 in review-base-gate.log, but the population clause of the done_when is evidenced only by the twenty preserved fixtures, not by the baseline window's calls, which the pass's own log records as pruned.",
+    "fit": "imas_ambix/agent/tool_input_markup.py follows the surrounding module idiom (module docstring stating the mechanism, frozenset-style constants at :42-56, dataclass-free guard at :131) and none of ToolInputWatch, ToolInputMarkupGuard or markup_event carries a plan, sprint or ticket identifier.",
+    "goal_fidelity": "imas_ambix/agent/router.py:3898-3915 stops the relay on the watch's verdict with STATUS_ABORTED through imas_ambix/agent/router.py:3969 _end_stream_for_retry, and imas_ambix/agent/tool_input_markup.py:40-70 decodes JSON escapes, but population_pass.py:44 re-implements the census walk instead of importing it and the evidence fragment never names the plan-required non-streaming limit.",
+    "reuse": "no repository owner for DSML recognition existed before this change (a search for the token over imas_ambix/ found nothing), so the matcher is not a fork, but population_pass.py:44 duplicates the run walk census.py writes inline in its own main(), which the done_when explicitly forbade writing twice.",
+    "scope_discipline": "every path in git diff 24dbd724..af966995 is one plan \u00a73 names (the new markup module, router.py, request_receipts.py, the four test files, the fixture, the population pass and the evidence fragment), and the only paths outside the declared write paths are the source and tests the section's Change paragraph requires."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node goal is \"\u00a73 \u2014 Stop the markup at the layer that leaks it\"; the landed router at imas_ambix/agent/router.py:3900 reads a per-response ToolInputWatch and stops a stream whose tool input carries a structural opening, which is the goal.\nVERDICT done_when: the done_when names unit tests, relay tests over the leaked fixtures, a twice-sent turn, clean and bare-token streams, a population pass and a negative control; tests/test_agent_tool_input_markup.py, tests/test_agent_router_cut.py and tests/test_agent_router.py carry each clause, but the population clause is met only by rendering preserved fixtures because the baseline runs are pruned, and the census walk was not imported from census.py.\nVERDICT write_paths: the reviewed node declared only docs/evidence/fragments/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s3.html and docs/figures/a-tool-call-carries-no-model-markup/a-tool-call-carries-no-model-markup-s3; the diff also changes imas_ambix/agent/router.py, request_receipts.py, tool_input_markup.py and four test files, which plan \u00a73's Change paragraph names, so the declaration was incomplete rather than the work out of its section.\nVERDICT manifest: read; it reports status complete, commits 37cf161e..af966995, the gate command over four test files, 116 passed, the negative control of 22 failed, and records the read-only reports directory under outside_scope.\nVERDICT diff: read commit by commit against 24dbd724; the guard module, the StreamAccounting observer hook, the relay watch, the factored ending helper, the fixtures and the tests are all present, with no path unrelated to plan \u00a73.\nCALL_SITES: imas_ambix/agent/router.py:RouterApp.__call__ (relay dispatch), imas_ambix/agent/router.py:_relay, imas_ambix/agent/request_receipts.py:StreamAccounting.feed/_consume_line",
+  "review_run_id": "r-20261203T122602650662-review-of-a-tool-call-carries-no-model-markup-s3-af966995e554",
+  "reviewed_base_sha": "24dbd7247d0f43b99563103db4471fe17d5586d9",
+  "reviewed_head_sha": "af966995e5543ac93de019eaa42b9a644d43dbce",
+  "reviewed_run_id": "r-20261201T013614403336-a-tool-call-carries-no-model-markup-s3",
+  "reviewer_run_id": "r-20261203T122602650662-review-of-a-tool-call-carries-no-model-markup-s3-af966995e554",
+  "scores": {
+    "durability": 18,
+    "evidence": 15,
+    "fit": 19,
+    "goal_fidelity": 16,
+    "reuse": 12,
+    "scope_discipline": 17
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T12:44:37.643337+00:00",
+  "total": 97
+}
