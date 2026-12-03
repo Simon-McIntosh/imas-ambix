@@ -1,0 +1,21 @@
+<section data-reckon="fragment" data-node="the-lane-restarts-from-git-and-home-s6" id="the-lane-restarts-from-git-and-home-s6-fragment">
+  <p id="the-lane-restarts-from-git-and-home-s6-repro"><strong>Reproduction at the base revision.</strong> The two restart cases in <code>tests/test_agent.py</code> drove the real <code>SiteConfig</code>, whose default <code>base_dir</code> is <code>/work/projects/imas_gpu</code>, and the restart command reads the checkpoint index before it does anything else. On this node the served checkpoints are absent from the shared directory, so at <code>87821fe38c7c</code> both cases fail on the preflight rather than on the behaviour they guard: the dry run prints <code>Weights preflight failed; missing /work/projects/imas_gpu/agents/glm-5-2/model/model.safetensors.index.json</code>, so <code>test_restart_forwards_serve_walltime_and_speculative_override</code> fails its script assertion and <code>test_restart_dry_run_cancels_nothing_when_a_serve_is_live</code> fails on <code>would replace job 4242</code>. That is the same read that fails on a node where the shared directory is not mounted.</p>
+
+  <p id="the-lane-restarts-from-git-and-home-s6-fix"><strong>Repair.</strong> Both cases now build a complete checkpoint — an index naming one shard, and the shard — under <code>tmp_path</code> and point the CLI at that base directory through a fixed <code>SiteConfig.from_env</code>, so the restart path resolves entirely inside the temporary tree. A scoped guard wraps the command's work: while it is active, <code>Path.is_file</code>, <code>Path.exists</code>, <code>Path.read_text</code> and <code>os.open</code> raise on any path outside <code>tmp_path</code> and the checkout, and each case asserts the command raised nothing. The guard is restored before pytest formats a result, so its refusal reports as a normal test failure.</p>
+
+  <p id="the-lane-restarts-from-git-and-home-s6-arms"><strong>Arms</strong>, all run on <code>all_debug</code> with the site directory set to an empty temporary directory:</p>
+  <table>
+    <thead><tr><th>arm</th><th>mutation</th><th>result</th></tr></thead>
+    <tbody>
+      <tr><td>head</td><td>none</td><td>3 passed, <code>EXIT=0</code></td></tr>
+      <tr><td>base</td><td>base revision <code>87821fe38c7c</code></td><td>2 failed (both restart cases), <code>EXIT=1</code></td></tr>
+      <tr><td>isolation reverted</td><td><code>_temporary_site</code> call removed</td><td>2 failed, <code>EXIT=1</code>; the guard refuses <code>.../agents/glm-5-2/model/model.safetensors.index.json</code></td></tr>
+      <tr><td>walltime reverted</td><td>the <code>time_limit</code> forwarding block removed</td><td>1 failed (the forwards case), <code>EXIT=1</code></td></tr>
+      <tr><td>dry-run report reverted</td><td>the "would replace job" line removed</td><td>1 failed (the cancels-nothing case), <code>EXIT=1</code></td></tr>
+    </tbody>
+  </table>
+
+  <p id="the-lane-restarts-from-git-and-home-s6-logs">Logs: <code>~/.config/reckon/crew/runs/r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6/logs/head.log</code>, <code>base.log</code>, <code>mutation-site.log</code>, <code>mutation-walltime.log</code>, <code>mutation-dryrun.log</code>.</p>
+
+  <p id="the-lane-restarts-from-git-and-home-s6-adjacent"><strong>Adjacent repair.</strong> <code>test_restart_refuses_a_missing_shard_before_pausing</code> in <code>tests/test_agent_restart_validation.py</code> was already red at the base revision: it asserted <code>_profile_jobs</code> was never called, while the restart command lists the matching jobs before the preflight to resolve the replacement's placement. The test now keeps the promise it exists for — the refusal names the missing shard and nothing is paused — and no longer asserts on the job listing.</p>
+</section>

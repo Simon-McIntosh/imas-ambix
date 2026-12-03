@@ -1,6 +1,9 @@
 """Tests for the imas-ambix agent CLI and profile system."""
 
+import json
 import math
+import os
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -253,6 +256,96 @@ def _serve_cli(monkeypatch, resolved_key):
     return CliRunner()
 
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _temporary_site(tmp_path, monkeypatch, slug):
+    """Point the CLI's site at a temporary base directory holding a checkpoint.
+
+    The restart command reads the checkpoint's own index before it pauses
+    anything, so a case that drives it needs a complete checkpoint to resolve.
+    Building it under ``tmp_path`` keeps the case off the shared project
+    directory, which a node running these tests may not hold.
+    """
+    from imas_ambix.agent import cli as cli_mod
+
+    site = SiteConfig(base_dir=str(tmp_path))
+    model_dir = site.model_dir(load_profile(slug))
+    model_dir.mkdir(parents=True)
+    shard = "model-00001-of-00001.safetensors"
+    (model_dir / "model.safetensors.index.json").write_text(
+        json.dumps({"metadata": {}, "weight_map": {"t0": shard}}),
+        encoding="utf-8",
+    )
+    (model_dir / shard).write_bytes(b"x")
+    monkeypatch.setattr(
+        cli_mod,
+        "SiteConfig",
+        type(
+            "TemporarySite",
+            (SiteConfig,),
+            {"from_env": classmethod(lambda cls: site)},
+        ),
+    )
+    return site
+
+
+@contextmanager
+def _reads_inside_only(tmp_path):
+    """Refuse any read outside ``tmp_path`` and the checkout while active.
+
+    The restart cases must read no path beyond the temporary directory and the
+    repository. Each guarded accessor raises rather than recording, so the
+    promise is checked by the refusal and a reverted case fails here instead of
+    passing on a path that happens to exist on the machine. The guard is scoped
+    to the command's own work so pytest's reporting is not caught by it.
+    """
+    allowed = (os.path.abspath(str(tmp_path)), os.path.abspath(str(REPO_ROOT)))
+
+    def _check(target):
+        if isinstance(target, int):
+            return
+        path = os.path.abspath(os.fspath(target))
+        if not any(path == root or path.startswith(root + os.sep) for root in allowed):
+            raise AssertionError(
+                f"restart case read {path}, outside the temporary directory "
+                "and the repository"
+            )
+
+    real_is_file = Path.is_file
+    real_exists = Path.exists
+    real_read_text = Path.read_text
+    real_os_open = os.open
+
+    def guarded_is_file(self):
+        _check(self)
+        return real_is_file(self)
+
+    def guarded_exists(self):
+        _check(self)
+        return real_exists(self)
+
+    def guarded_read_text(self, *args, **kwargs):
+        _check(self)
+        return real_read_text(self, *args, **kwargs)
+
+    def guarded_os_open(path, *args, **kwargs):
+        _check(path)
+        return real_os_open(path, *args, **kwargs)
+
+    Path.is_file = guarded_is_file
+    Path.exists = guarded_exists
+    Path.read_text = guarded_read_text
+    os.open = guarded_os_open
+    try:
+        yield
+    finally:
+        Path.is_file = real_is_file
+        Path.exists = real_exists
+        Path.read_text = real_read_text
+        os.open = real_os_open
+
+
 @pytest.mark.parametrize(
     ("gres", "expected"),
     [
@@ -458,44 +551,52 @@ def test_serve_dry_run_prints_script_while_the_port_is_held(monkeypatch):
     assert calls == []
 
 
-def test_restart_forwards_serve_walltime_and_speculative_override(monkeypatch):
+def test_restart_forwards_serve_walltime_and_speculative_override(
+    tmp_path, monkeypatch
+):
     from types import SimpleNamespace
 
     from imas_ambix.agent import cli as cli_mod
 
     runner = _serve_cli(monkeypatch, None)
+    _temporary_site(tmp_path, monkeypatch, "glm-5-2")
     monkeypatch.setattr(
         cli_mod.subprocess,
         "run",
         lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout="", stderr=""),
     )
 
-    result = runner.invoke(
-        main,
-        [
-            "agent",
-            "restart",
-            "glm-5-2",
-            "--reason",
-            "testing the generated launch command",
-            "--time",
-            "1:23:45",
-            "--no-speculative",
-            "--dry-run",
-        ],
-    )
+    with _reads_inside_only(tmp_path):
+        result = runner.invoke(
+            main,
+            [
+                "agent",
+                "restart",
+                "glm-5-2",
+                "--reason",
+                "testing the generated launch command",
+                "--time",
+                "1:23:45",
+                "--no-speculative",
+                "--dry-run",
+            ],
+        )
 
+    assert result.exception is None, result.exception
     assert result.exit_code == 0
     assert "#SBATCH --time=1:23:45" in result.output
     assert "--speculative-config" not in result.output
 
 
-def test_restart_dry_run_cancels_nothing_when_a_serve_is_live(monkeypatch):
+def test_restart_dry_run_cancels_nothing_when_a_serve_is_live(
+    tmp_path, monkeypatch
+):
     from types import SimpleNamespace
 
     from imas_ambix.agent import cli as cli_mod
 
     runner = _serve_cli(monkeypatch, None)
+    _temporary_site(tmp_path, monkeypatch, "glm-5-2")
     calls: list[list[str]] = []
 
     def fake_run(cmd, *args, **kwargs):
@@ -509,11 +610,13 @@ def test_restart_dry_run_cancels_nothing_when_a_serve_is_live(monkeypatch):
 
     monkeypatch.setattr(cli_mod.subprocess, "run", fake_run)
 
-    result = runner.invoke(
-        main,
-        ["agent", "restart", "glm-5-2", "--reason", "test", "--dry-run"],
-    )
+    with _reads_inside_only(tmp_path):
+        result = runner.invoke(
+            main,
+            ["agent", "restart", "glm-5-2", "--reason", "test", "--dry-run"],
+        )
 
+    assert result.exception is None, result.exception
     assert result.exit_code == 0
     assert "would replace job 4242" in result.output
     assert not [cmd for cmd in calls if cmd[0] == "scancel"]

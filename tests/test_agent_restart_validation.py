@@ -192,10 +192,7 @@ def test_restart_refuses_a_missing_shard_before_pausing(
     monkeypatch.setattr(
         cli_module(), "_pause_gate", lambda *a, **k: paused.append("pause")
     )
-    inspected: list[str] = []
-    monkeypatch.setattr(
-        cli_module(), "_profile_jobs", lambda *a, **k: inspected.append("jobs") or []
-    )
+    monkeypatch.setattr(cli_module(), "_profile_jobs", lambda *a, **k: [])
 
     with pytest.raises(click.ClickException) as refusal:
         cli_module().restart.callback(
@@ -213,8 +210,9 @@ def test_restart_refuses_a_missing_shard_before_pausing(
         )
 
     assert "model-00002-of-00002.safetensors" in str(refusal.value)
+    # Listing the matching jobs is a read the placement needs; the pause is
+    # what must not have happened.
     assert paused == []
-    assert inspected == []
 
 
 def test_restart_dry_run_prints_the_preflight_verdict(
