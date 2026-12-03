@@ -1,0 +1,38 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "2026-12-03T13:28:24.444Z",
+  "dispatched_at": "2026-12-03T13:22:20Z",
+  "findings": [
+    {
+      "file": "docs/evidence/fragments/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s6.html",
+      "line": "19",
+      "severity": "non-blocking",
+      "text": "the logs paragraph opens <code> for logs/arms-5a09fd9f/ and does not close it before opening <code> for logs/arms-4e68ee9f/, so the file carries 78 open tags against 77 close tags (balanced at the reviewed base 8747993c); introduced by cb3c340a and it is the one rendered evidence paragraph a reader sees."
+    },
+    {
+      "file": "docs/evidence/fragments/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s6.html",
+      "line": "19",
+      "severity": "non-blocking",
+      "text": "the paragraph cites logs/arms-5a09fd9f/ but the manifest's test_logs records only arms-bebc4f81, arms-6619eb91 and arms-4e68ee9f, so an arm the evidence points at has no manifest entry a reader can reconcile, and the phrase 'the later directory' is now ambiguous across four directories."
+    }
+  ],
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the reviewed node's goal is that the two restart cases in tests/test_agent.py drive restart entirely inside tmp_path; at the reviewed head tests/test_agent.py:607 and :644 still call _temporary_site and wrap the command in _reads_inside_only.\nVERDICT done_when: the done_when asserts both cases pass on an empty site directory with a guard that fails on any outside open, a red base arm and all_debug; logs/arms-4e68ee9f/head.log is headed 4e68ee9f with '# site directory: /tmp/mcintos-1356660-restart-1gwZ/empty-site (empty)' and closes '3 passed, 191 deselected in 0.37s' EXIT=0, logs/arms-4e68ee9f/base.log closes '2 failed, 1 passed' EXIT=1 naming exactly the two restart cases, and gate-all_debug-4e68ee9f.out exists.\nVERDICT write_paths: the node declared tests/test_agent.py, tests/test_agent_restart_validation.py, the s6 evidence fragment and a figures directory; git diff 207b604b..cb3c340a for the node's own work touches only tests/test_agent.py (+198/-22 plus the merged credentials tests), the fragment (+22) and one line of test_agent_restart_validation.py, all inside the declared set; the remaining 50 paths in 8747993c..cb3c340a are production work brought in by the merge of primary 207b604b, not authored by this node.\nVERDICT manifest: read; it is status complete, records commits d65f49c1..cb3c340a with 4e68ee9f the gate revision, states the merge kept the temporary site over primary's weights_preflight stub, and records baseline_suite failure_count 2 against after_suite failure_count 0; its test_logs list omits the arms-5a09fd9f directory the evidence fragment cites.\nVERDICT diff: read the two commits since the prior review at 8747993c: 4e68ee9f merges primary 207b604b and resolves the conflict in tests/test_agent.py by keeping _temporary_site and dropping the stub (net diff to the file is only primary's credentials rename), and cb3c340a rewrites the arms and logs paragraphs of the fragment; both are within the section's scope.\nCALL_SITES: imas_ambix/agent/cli.py:2860 restart, imas_ambix/agent/cli.py:2636 weights_preflight\nSCORE goal_fidelity: 18\nJUSTIFICATION goal_fidelity: tests/test_agent.py:615 and :659 still call _temporary_site and wrap the invoke in _reads_inside_only at the reviewed head, so the merge preserved the isolation the goal describes.\nSCORE evidence: 19\nJUSTIFICATION evidence: logs/arms-4e68ee9f/head.log records '3 passed, 191 deselected in 0.37s' EXIT=0 against an empty site directory, and logs/arms-4e68ee9f/base.log records '2 failed, 1 passed' EXIT=1 on exactly the two cases.\nSCORE scope_discipline: 19\nJUSTIFICATION scope_discipline: the node's own diff 207b604b..cb3c340a touches only its declared tests and fragment; every other path in the reviewed range came from primary's merge and is a reconciliation, not node work.\nSCORE durability: 18\nJUSTIFICATION durability: tests/test_agent.py:289 _reads_inside_only raises on any path outside tmp_path, the checkout and the interpreter, so reverting the temporary site reddens both restart cases as the recorded isolation-reverted arm shows.\nSCORE fit: 18\nJUSTIFICATION fit: the fragment follows the surrounding evidence-fragment idiom and the tests keep the _temporary_site and _reads_inside_only helpers already introduced before the reviewed range.\nSCORE reuse: 20\nJUSTIFICATION reuse: tests/test_agent.py:263 _temporary_site calls tests/test_agent_site_servers._complete_checkpoint rather than duplicating the checkpoint layout, and the increment adds no new capability.\nFINDING docs/evidence/fragments/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s6.html:19 non-blocking: the logs paragraph leaves a <code> element unclosed (78 open against 77 close) so the remainder of the sentence renders as code.\nFINDING docs/evidence/fragments/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s6.html:19 non-blocking: it cites logs/arms-5a09fd9f/ which the manifest's test_logs does not record, leaving that arm unreconciled with the run record.",
+  "review_run_id": "r-20261203T132138635947-review-of-the-lane-restarts-from-git-and-home-s6-cb3c340aaf52",
+  "reviewed_base_sha": "8747993cfb97a4213f2c13866edc14cf0675a9d1",
+  "reviewed_head_sha": "cb3c340aaf521152bba1bd71768e87f9ec07fd4f",
+  "reviewed_run_id": "r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6",
+  "scores": {
+    "durability": 18,
+    "evidence": 19,
+    "fit": 18,
+    "goal_fidelity": 18,
+    "reuse": 20,
+    "scope_discipline": 19
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T13:29:58.721201+00:00",
+  "total": 112
+}
