@@ -24,8 +24,8 @@
   <title>Serving Across Servers | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="106">
-<meta name="plan-modified" content="2026-10-27">
+<meta name="plan-version" content="107">
+<meta name="plan-modified" content="2026-12-03">
 <meta name="plan-section-depends-on" content="{&quot;s9&quot;:[&quot;serving-across-servers#s8&quot;],&quot;s10&quot;:[&quot;serving-across-servers#s3&quot;,&quot;serving-across-servers#s9&quot;],&quot;s14&quot;:[&quot;serving-across-servers#s5&quot;,&quot;serving-across-servers#s6&quot;,&quot;serving-across-servers#s9&quot;,&quot;serving-across-servers#s10&quot;],&quot;s15&quot;:[&quot;serving-across-servers#s16&quot;,&quot;serving-across-servers#s5&quot;],&quot;s7&quot;:[&quot;serving-across-servers#s5&quot;],&quot;s4&quot;:[&quot;serving-across-servers#s16&quot;],&quot;s5&quot;:[&quot;serving-across-servers#s4&quot;,&quot;serving-across-servers#s9&quot;],&quot;s6&quot;:[&quot;serving-across-servers#s9&quot;]}">
 </head>
 <body>
@@ -583,11 +583,9 @@ history 30m   dsv4.1 gpu-0003   ▁▂▃▅▇█████████▇▆
     <h2 id="s11">&sect;11 &mdash; Rollout, and who does each step</h2>
 <section data-reckon="section" data-id="s11" data-effort-hours="1.0" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="standard" data-capability-verification="strict" data-capability-risk="elevated" data-status="implementable" data-links=""></section>
     <ol>
-      <li><strong>No service impact.</strong> On today's single engine, the sections still
-      to land are &sect;6, the rest of &sect;9 (retiring <code>agent watch</code>'s text view, and
-      the ten-minute live run) and &sect;10, and any worker node can build them. &sect;3,
-      &sect;8, &sect;13 and &sect;9's view have landed; their landing comments are the
-      record. The
+      <li><strong>No service impact.</strong> On today's single engine nothing in this step remains to
+      build: &sect;3, &sect;6, &sect;8, &sect;9, &sect;10 and &sect;13 have landed, and their
+      landing comments are the record. The
       coordinator regenerates the installed clive script now that &sect;13 has landed. Until
       step 2 deploys &sect;13's router change, every live caller reads
       <code>unattributed</code> in llm-watch's accounts table.</li>
@@ -606,10 +604,10 @@ history 30m   dsv4.1 gpu-0003   ▁▂▃▅▇█████████▇▆
       and confirm the router lists the engines and their pool documents appear. For a new
       model, add a reckon backend whose <code>lane_document</code> names
       <code>lanes/&lt;model id&gt;.json</code>.</li>
-      <li><strong>The watch learns engines.</strong> &sect;14 lands after step 2's lane cycle
-      has deployed &sect;5 and &sect;6, because it reads the per-pool documents and per-engine
-      figures they publish. It changes no service. Any worker node can build it, and the
-      single-engine view is unchanged until a second engine registers.</li>
+      <li><strong>The watch learns engines.</strong> &sect;14 has landed and changes no service: the
+      single-engine view is unchanged until a second engine registers. What remains is to
+      check the render once step 2's lane cycle has deployed &sect;5 and &sect;6 and a second
+      engine publishes its per-pool document and per-engine figures.</li>
       <li><strong>Retire the alias.</strong> <code>agent watch --json --live</code> is removed
       once nothing reads it.</li>
     </ol>
