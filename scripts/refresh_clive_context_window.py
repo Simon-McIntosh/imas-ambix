@@ -25,9 +25,14 @@ import sys
 import urllib.request
 from pathlib import Path
 
+from imas_ambix.agent.profile import SiteConfig
+
 DEFAULT_ORIGIN = "http://98dci4-gpu-0003:18802"
 DEFAULT_CONFIG = Path.home() / ".config" / "reckon" / "flight.yaml"
-LAUNCHER = Path("/work/projects/imas_gpu/agents/clive")
+# The launcher's deployed location is owned by SiteConfig, so this default
+# follows a move rather than keeping a second spelling that a removal of the
+# old directory turns into a missing file at run time.
+LAUNCHER = SiteConfig().clive_path
 SERVED_MODEL_ALIASES = {
     "deepseek-v4-flash": "dsv4-flash",
     "deepseek-v4.1-flash": "dsv4.1-flash",

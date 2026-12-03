@@ -10,13 +10,30 @@ the copy.
 
 from __future__ import annotations
 
+import importlib.util
 import stat
+from pathlib import Path
+from types import ModuleType
 
 from click.testing import CliRunner
 
 from imas_ambix.cli import main
 
 GROUP_OR_OTHER_WRITE = stat.S_IWGRP | stat.S_IWOTH
+REFRESH_SCRIPT = (
+    Path(__file__).parents[1] / "scripts" / "refresh_clive_context_window.py"
+)
+
+
+def _refresh_module() -> ModuleType:
+    """Load the reservation-refresh script as a module under the current HOME."""
+    spec = importlib.util.spec_from_file_location(
+        "refresh_clive_context_window", REFRESH_SCRIPT
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _invoke_deploy(monkeypatch, tmp_path):
@@ -58,3 +75,14 @@ def test_deploy_refuses_group_writable_target_directory(monkeypatch, tmp_path):
     assert result.exit_code != 0
     assert str(target_dir) in result.output
     assert not (target_dir / "clive").exists()
+
+
+def test_refresh_script_default_launcher_is_the_deploy_target(monkeypatch, tmp_path):
+    home, _site, result = _invoke_deploy(monkeypatch, tmp_path)
+    assert result.exit_code == 0, result.output
+
+    module = _refresh_module()
+    launcher = home / ".local" / "bin" / "clive"
+
+    assert launcher == module.LAUNCHER
+    assert module.output_reservation(module.LAUNCHER) > 0
