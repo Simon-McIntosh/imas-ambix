@@ -64,7 +64,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from imas_ambix.agent import provider_prices
+from imas_ambix.agent import provider_prices, request_receipts
 from imas_ambix.agent.index_placement import resolve_index_path
 from imas_ambix.agent.telemetry_index import TelemetryIndex
 
@@ -88,6 +88,21 @@ def default_record_dir() -> Path:
 
 
 PUBLISHED_WATCH_PATH = Path.home() / "public" / "imas-ambix" / "watch.json"
+
+
+def default_request_log() -> RequestLog:
+    """The router's request record that sits beside the published lane document.
+
+    The router writes one row per completed request into the directory holding
+    the lane and endpoint documents, so a credit for a hole reads that record
+    from where the router already put it rather than from a second
+    configuration that could name a different place.
+    """
+    from imas_ambix.agent.live_panel import LANE_FILENAME
+    from imas_ambix.agent.profile import SiteConfig
+
+    endpoint = SiteConfig.from_env().endpoint_document
+    return RequestLog(endpoint.with_name(LANE_FILENAME).parent)
 
 #: The canonical engine section of a receipt row, as settled by
 #: :mod:`imas_ambix.agent.engine_metrics`. These are the names the ledger
@@ -194,6 +209,21 @@ class Period:
     #: models, and on a single-model row that was derived without naming one,
     #: because a row prices one model's tokens or sums rows that each did.
     model: str | None = None
+    #: The seconds of the period the record itself accounts for. ``covered`` is
+    #: this plus :attr:`credited`, so the two are reported apart and a credit
+    #: can be replaced by a measurement when the gap is later recorded.
+    recorded: float = 0.0
+    #: The seconds of the period no receipt covers but the serve is known to
+    #: have run, credited from another source. Zero when the record has no hole.
+    credited: float = 0.0
+    #: The tokens credited to the holes, held apart from ``tokens_in`` and
+    #: ``tokens_out`` so the recorded totals are never inflated by a credit and
+    #: remain exactly the counter advances the record carries.
+    credited_tokens_in: float | None = None
+    credited_tokens_out: float | None = None
+    #: The holes themselves, so a reader can see which stretch was credited and
+    #: from which source rather than only its total.
+    credits: tuple[GapCredit, ...] = ()
 
     @property
     def cached_share(self) -> float | None:
@@ -201,6 +231,121 @@ class Period:
         if self.tokens_in is None or self.cached is None or self.tokens_in <= 0:
             return None
         return 100.0 * self.cached / self.tokens_in
+
+
+@dataclasses.dataclass(frozen=True)
+class GapCredit:
+    """One unrecorded stretch of a period, and what was credited to it.
+
+    The hole is bounded by two runs the record does account for, so the serve
+    is known to have been running across it: the recorder stopped, not the
+    lane. ``tokens_in`` and ``tokens_out`` come from the request record when it
+    covers the stretch, which is the measurement; otherwise they are the mean
+    of the recorded rate either side, and ``source`` says which, so a borrowed
+    figure is never presented as an observed one.
+    """
+
+    start: float
+    end: float
+    seconds: float
+    tokens_in: float | None
+    tokens_out: float | None
+    source: str
+
+
+@dataclasses.dataclass(frozen=True)
+class RequestLogTotals:
+    """The prompt and completion tokens a request-record row set totals."""
+
+    prompt: float
+    completion: float
+
+
+class RequestLog:
+    """Token totals from the router's per-request record over a span.
+
+    Every completed request the router relays writes one row carrying the
+    provider's own usage counts, so the record is a measurement of traffic the
+    serving receipts may have missed while the recorder was down. Only the day
+    files a span can touch are opened, so crediting a hole months old reads one
+    or two files rather than the whole record. A span the record holds no file
+    for reports ``None``, and the caller credits the recorded mean instead of
+    inventing a measurement.
+    """
+
+    def __init__(self, directory: str | Path) -> None:
+        self._directory = Path(directory)
+
+    def totals(
+        self, start: float, end: float, model: str | None = None
+    ) -> RequestLogTotals | None:
+        """Tokens in one span, or ``None`` when no record file covers it.
+
+        A row's ``model`` is the id the caller sent, which is the same release
+        name the receipts carry; where the span holds rows naming *model* only
+        those are totalled, so a server routing two releases does not credit
+        one model's hole with the other's traffic. A span whose rows name no
+        model at all is totalled whole rather than declined, because a refusal
+        written before a model was chosen still states the load on the lane.
+        """
+        files = self._files(start, end)
+        if not files:
+            return None
+        rows: list[dict[str, Any]] = []
+        try:
+            for path in files:
+                rows.extend(request_receipts.read_receipt_rows(path))
+        except (OSError, ValueError):
+            return None
+        inside = [
+            row
+            for row in rows
+            if (stamp := _request_epoch(row.get("timestamp"))) is not None
+            and start < stamp <= end
+        ]
+        if model is not None:
+            named = [row for row in inside if row.get("model") == model]
+            if named:
+                inside = named
+        prompt = sum(_request_count(row, "prompt_tokens") for row in inside)
+        completion = sum(_request_count(row, "completion_tokens") for row in inside)
+        return RequestLogTotals(prompt=prompt, completion=completion)
+
+    def _files(self, start: float, end: float) -> list[Path]:
+        """The record files a span can touch: its day files, then the legacy one."""
+        base = self._directory / request_receipts.RECEIPTS_FILENAME
+        first = _dt.datetime.fromtimestamp(start, _dt.UTC).date()
+        last = _dt.datetime.fromtimestamp(end, _dt.UTC).date()
+        files: list[Path] = []
+        day = first
+        while day <= last:
+            plain = request_receipts.day_file_path(base, day)
+            compressed = plain.with_suffix(plain.suffix + ".gz")
+            files.extend(path for path in (plain, compressed) if path.is_file())
+            day += _dt.timedelta(days=1)
+        if base.is_file():
+            files.append(base)
+        return files
+
+
+def _request_epoch(value: object) -> float | None:
+    """A request row's timestamp as epoch seconds, or ``None`` when unreadable."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return _dt.datetime.fromisoformat(
+            value.replace("Z", "+00:00")
+        ).timestamp()
+    except ValueError:
+        return None
+
+
+def _request_count(row: Mapping[str, Any], name: str) -> float:
+    """One usage count, read from either body shape the record writes."""
+    value = row.get(name)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return 0.0
+    return float(value)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1031,6 +1176,7 @@ def period_row(
     estimate: CacheRateEstimate | None = None,
     history: Sequence[dict] | None = None,
     series: Mapping[str, list[Mapping[str, Any]]] | None = None,
+    requests: RequestLog | None = None,
 ) -> Period | None:
     """One ledger row derived from the record, or ``None`` when unbacked.
 
@@ -1047,6 +1193,11 @@ def period_row(
     totalled over the whole record: the same figure when the window holds one
     model, and the only figure available to a caller that has not grouped its
     readings.
+
+    *requests*, when given, measures the tokens served inside a hole the
+    receipts do not cover, so the credited share is an observation rather than
+    a rate borrowed from either side. It is consulted only for a hole, so a
+    period the record fully covers reads no request record at all.
     """
     if series is None:
         stamps = _timestamps(index, start, end)
@@ -1055,7 +1206,7 @@ def period_row(
         tokens_in = _span(index, PROMPT_TOKENS, start, end)
         tokens_out = _span(index, GENERATION_TOKENS, start, end)
         cached = _cached_span(index, start, end)
-        coverage = index.partitioned_total(PROMPT_TOKENS, start, end).coverage
+        total = index.partitioned_total(PROMPT_TOKENS, start, end)
     else:
         stamps = _series_stamps(series)
         if len(stamps) < 2:
@@ -1063,9 +1214,10 @@ def period_row(
         tokens_in = _series_total(series, PROMPT_TOKENS, start, end)
         tokens_out = _series_total(series, GENERATION_TOKENS, start, end)
         cached = _series_cached(series, start, end)
-        coverage = TelemetryIndex._partitioned_rows(
+        total = TelemetryIndex._partitioned_rows(
             PROMPT_TOKENS, start, end, series.get(PROMPT_TOKENS, ())
-        ).coverage
+        )
+    coverage = total.coverage
 
     cost, walk = None, None
     if prices and estimate is not None:
@@ -1085,11 +1237,25 @@ def period_row(
             )
             cost = walk.cost
 
-    covered = min(period, coverage)
+    recorded = min(period, coverage)
+    holes = _gap_credits(
+        index,
+        start,
+        end,
+        total.spans,
+        series=series,
+        requests=requests,
+        model=model,
+        tokens_in=tokens_in,
+        tokens_out=tokens_out,
+        recorded=recorded,
+    )
+    gaps = tuple(holes)
+    credited = sum(gap.seconds for gap in gaps)
     return Period(
         label=label,
         period=period,
-        covered=covered,
+        covered=min(period, recorded + credited),
         tokens_in=tokens_in,
         cached=cached,
         tokens_out=tokens_out,
@@ -1100,7 +1266,140 @@ def period_row(
         price_policy=None if walk is None else walk.policy,
         price_history_from=None if walk is None else walk.history_from,
         model=model,
+        recorded=recorded,
+        credited=credited,
+        credited_tokens_in=_credited_total(gaps, "tokens_in"),
+        credited_tokens_out=_credited_total(gaps, "tokens_out"),
+        credits=gaps,
     )
+
+
+def _gap_credits(
+    index: TelemetryIndex,
+    start: float,
+    end: float,
+    spans: Sequence[tuple[float, float]],
+    *,
+    series: Mapping[str, list[Mapping[str, Any]]] | None,
+    requests: RequestLog | None,
+    model: str | None,
+    tokens_in: float | None,
+    tokens_out: float | None,
+    recorded: float,
+) -> tuple[GapCredit, ...]:
+    """Credit every hole the record leaves between two of its own spans.
+
+    Only an interior hole qualifies. A stretch before the record's first span
+    or after its last has nothing to say the serve was running through it, so
+    crediting one would invent coverage; a hole *between* two spans is bounded
+    by a serve that was recording on both sides, which is what says the
+    recorder, not the lane, stopped. Each hole is credited from the request
+    record when that covers it, and otherwise at the mean of the recorded rate
+    either side, so a borrowed figure is labelled as one.
+    """
+    holes: list[GapCredit] = []
+    for left, right in itertools.pairwise(spans):
+        hole_start, hole_end = max(left[1], start), min(right[0], end)
+        seconds = hole_end - hole_start
+        if seconds <= 0:
+            continue
+        measured = requests.totals(hole_start, hole_end, model) if requests else None
+        if measured is not None:
+            holes.append(
+                GapCredit(
+                    start=hole_start,
+                    end=hole_end,
+                    seconds=seconds,
+                    tokens_in=measured.prompt,
+                    tokens_out=measured.completion,
+                    source="request log",
+                )
+            )
+            continue
+        rate_in = _neighbour_rate(
+            index, PROMPT_TOKENS, series, left, right, tokens_in, recorded
+        )
+        rate_out = _neighbour_rate(
+            index, GENERATION_TOKENS, series, left, right, tokens_out, recorded
+        )
+        holes.append(
+            GapCredit(
+                start=hole_start,
+                end=hole_end,
+                seconds=seconds,
+                tokens_in=None if rate_in is None else rate_in * seconds,
+                tokens_out=None if rate_out is None else rate_out * seconds,
+                source="recorded mean either side",
+            )
+        )
+    return tuple(holes)
+
+
+def _neighbour_rate(
+    index: TelemetryIndex,
+    name: str,
+    series: Mapping[str, list[Mapping[str, Any]]] | None,
+    left: tuple[float, float],
+    right: tuple[float, float],
+    period_tokens: float | None,
+    recorded: float,
+) -> float | None:
+    """Tokens per second across the two recorded spans beside a hole.
+
+    The two neighbours' own rates are averaged, which is the literal reading of
+    "the mean rate of the recorded hours either side". A neighbour too short to
+    carry a total contributes nothing and the other one answers alone; when
+    neither does, the period's own recorded rate is used, and when the period
+    recorded nothing there is no rate and the credit states hours without
+    inventing tokens.
+    """
+    rates = [
+        rate
+        for span in (left, right)
+        if (rate := _span_rate(index, name, series, span)) is not None
+    ]
+    if rates:
+        return sum(rates) / len(rates)
+    if period_tokens is not None and recorded > 0:
+        return period_tokens / recorded
+    return None
+
+
+def _span_rate(
+    index: TelemetryIndex,
+    name: str,
+    series: Mapping[str, list[Mapping[str, Any]]] | None,
+    span: tuple[float, float],
+) -> float | None:
+    """One recorded span's own token rate, or ``None`` when it has no total.
+
+    The rate is per recorded second, so the denominator is the span's own
+    coverage rather than its nominal length. The window read stops at the last
+    reading strictly inside the bound, which is up to one sample interval short
+    of it; dividing by the nominal length would charge that unmeasured tail to
+    the rate and understate every hole credited from it.
+    """
+    start, end = span
+    if end <= start:
+        return None
+    if series is None:
+        part = index.partitioned_total(name, start, end)
+    else:
+        part = TelemetryIndex._partitioned_rows(
+            name, start, end, series.get(name, ())
+        )
+    if part.total is None or part.coverage <= 0:
+        return None
+    return part.total / part.coverage
+
+
+def _credited_total(gaps: Sequence[GapCredit], name: str) -> float | None:
+    """Sum one credited count over the holes, or ``None`` when none is known."""
+    values = [getattr(gap, name) for gap in gaps]
+    known = [value for value in values if value is not None]
+    if not known:
+        return None
+    return sum(known)
 
 
 def _priced_for(model: str | None, label: str | None) -> str | None:
@@ -1124,6 +1423,7 @@ def ledger(
     model: str | None = None,
     estimate: CacheRateEstimate | None = None,
     history: Sequence[dict] | None = None,
+    requests: RequestLog | None = None,
 ) -> list[Period]:
     """Every period the record spans, longest last.
 
@@ -1166,6 +1466,7 @@ def ledger(
                         estimate=estimate,
                         history=history,
                         series=grouped.get(name, {}),
+                        requests=requests,
                     )
                 )
                 is not None
@@ -1190,6 +1491,7 @@ def ledger(
             model=model if model is not None else (present[0] if present else None),
             estimate=estimate,
             history=history,
+            requests=requests,
         )
         if row is None:
             continue
@@ -1236,6 +1538,10 @@ def _total_row(
         price_segments=_summed(period_rows, "price_segments"),
         price_policy=_uniform(period_rows, "price_policy"),
         price_history_from=_uniform(period_rows, "price_history_from"),
+        recorded=max(row.recorded for row in period_rows),
+        credited=max(row.credited for row in period_rows),
+        credited_tokens_in=_summed(period_rows, "credited_tokens_in"),
+        credited_tokens_out=_summed(period_rows, "credited_tokens_out"),
     )
 
 
@@ -1376,6 +1682,7 @@ def document(
     price_age: float | None = None,
     estimate: CacheRateEstimate | None = None,
     history: Sequence[dict] | None = None,
+    requests: RequestLog | None = None,
 ) -> dict:
     """The same figures the ledger carries, as plain data.
 
@@ -1400,6 +1707,7 @@ def document(
         model=reading.get("model_id"),
         estimate=estimate,
         history=history,
+        requests=requests,
     )
     return {
         "record": reading,
@@ -1447,6 +1755,7 @@ def watch_document(
     prices: Sequence[dict] | None = None,
     price_age: float | None = None,
     estimate: CacheRateEstimate | None = None,
+    requests: RequestLog | None = None,
     timeout: float = 5.0,
 ) -> dict:
     """Query the full document read-only, then return the panels' figures as data.
@@ -1496,6 +1805,9 @@ def watch_document(
                     price_age=price_age,
                     estimate=estimate,
                     history=_owned_history(),
+                    requests=(
+                        requests if requests is not None else default_request_log()
+                    ),
                 )
             status["readable"] = True
         except sqlite3.DatabaseError as error:
@@ -1529,7 +1841,9 @@ __all__ = [
     "CacheRateEstimate",
     "default_record_dir",
     "LEDGER_PERIODS",
+    "GapCredit",
     "Period",
+    "RequestLog",
     "bar",
     "card_utilisation",
     "citation_text",
