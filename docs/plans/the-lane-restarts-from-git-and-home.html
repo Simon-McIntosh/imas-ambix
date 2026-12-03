@@ -21,12 +21,12 @@
   <meta name="plan-owner" content="Simon McIntosh">
   <meta name="plan-tags" content="agent-serving,gpu-deployment">
   <meta name="plan-after" content="local-lane-admission-control">
-  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;implementable&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;implementable&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
+  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;implementable&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
   <meta name="plan-section-depends-on" content="{&quot;s10&quot;:[&quot;the-lane-restarts-from-git-and-home#s2&quot;,&quot;the-lane-restarts-from-git-and-home#s3&quot;,&quot;the-lane-restarts-from-git-and-home#s4&quot;,&quot;the-lane-restarts-from-git-and-home#s5&quot;,&quot;the-lane-restarts-from-git-and-home#s6&quot;,&quot;the-lane-restarts-from-git-and-home#s7&quot;,&quot;the-lane-restarts-from-git-and-home#s8&quot;]}">
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="6">
+<meta name="plan-version" content="7">
 <meta name="plan-modified" content="2026-12-03">
 </head>
 <body>
@@ -55,7 +55,7 @@
     <p><strong>Done when.</strong> A test deploys into a temporary home: the launcher is written there with no group or other write bit on it or its directory, and its header names its regenerating command. A deploy whose target directory is group-writable is refused, naming the directory. Negative control: at the base revision the deploy writes into the group-writable target. On the workstation, the old location holds no launcher, a new shell resolves the launcher to the home path, and one crew watcher in each of two projects starts through it. The workstation steps change no running serve or router job. Write paths: <code>imas_ambix/agent/cli.py</code>, <code>imas_ambix/agent/clive.py</code>, <code>imas_ambix/agent/AGENTS.md</code> and <code>tests/test_agent_launcher_location.py</code>.</p>
 
     <h2 id="s3">§3 — Credentials are read from one file under home</h2>
-<section data-reckon="section" data-id="s3" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s3" data-effort-hours="1.5" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="done" data-links=""></section>
     <p><strong>Deliverable.</strong> Serve, router and launcher read their keys from one file under home. A file readable or writable by group or other is refused. No code path reads a credentials file from the shared project directory, and a start with a required key missing fails before it submits a job, naming the key and the file.</p>
     <p><strong>Done when.</strong> A test with a temporary home shows: a mode-600 file supplies each named key; the same file at mode 640 is refused, naming the file and its mode; a credentials file placed in the temporary site directory is not read; a start with a required key absent exits before any scheduler call, naming the key. Negative control: at the base revision the site-directory file is read. The tests use made-up key values and read no real credentials file. The lead re-enters the keys once the section has landed; the section is done on its tests and does not wait for that. Write paths: <code>imas_ambix/agent/cli.py</code>, <code>imas_ambix/agent/slurm.py</code>, <code>imas_ambix/agent/litellm_service.py</code>, <code>imas_ambix/agent/AGENTS.md</code> and <code>tests/test_agent_credentials_file.py</code>.</p>
 
@@ -112,6 +112,9 @@
 </div>
 <div class="r-comment" data-section="s3" data-id="c-run-r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3" data-who="reckon-build" data-when="2026-12-03T12:26:32.348Z">
     <div class="r-comment-body"><p>Credentials now resolve to the single mode-600 file `~/.config/ambix/credentials` via `SiteConfig.api_key_file`, with the refusal for a group/other-reachable file and for an absent required key placed in the shared pre-submit validation path; seven credential tests pass at head (EXIT=0) while five of the same seven fail at the base revision (EXIT=1).</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-close-s3" data-who="reckon-build" data-when="2026-12-03T12:46:34.129245+00:00">
+    <div class="r-comment-body"><p>Landed r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s3">evidence</a></p></div>
 </div>
 <div class="r-comment" data-section="s4" data-id="c-run-r-20261203T122348736132-review-of-the-lane-restarts-from-git-and-home-s4-47fe23958f8a" data-who="reckon-build" data-when="2026-12-03T12:36:28.151Z">
     <div class="r-comment-body"><p>Reviewed 87821fe38c7cc98301ad66b70a8444ca56457310..47fe2395 (feat(agent): rebuild the serve registry from the scheduler's running serves): parsed record scoring goal_fidelity 17, evidence 15, scope_discipline 19, durability 18, fit 19, reuse 20; three non-blocking findings (hint limited to the zero-jobs branch, two weakly-independent test assertions, and the unrun workstation clause).</p></div>
