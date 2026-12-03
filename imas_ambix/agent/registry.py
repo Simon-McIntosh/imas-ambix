@@ -8,6 +8,7 @@ before using it as an upstream.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fcntl
 import json
 import logging
@@ -16,6 +17,7 @@ import re
 import sys
 import tempfile
 from dataclasses import asdict, dataclass, replace
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
@@ -863,6 +865,200 @@ def publish_registrations(
     return PublishResult(
         write_endpoint_document(endpoints, output, routing_origins=origins)
     )
+
+
+@dataclass(frozen=True, slots=True)
+class RebuildResult:
+    """What a registry rebuild wrote, and what it left as it found it.
+
+    ``written`` and ``unchanged`` are record paths; a second rebuild of an
+    unchanged scheduler read reports the same records under ``unchanged`` rather
+    than rewriting them, so an operator can tell a no-op from a repair.
+    ``skipped`` names serve jobs the rebuild could not turn into a record, such
+    as a profile this repository no longer ships. ``snapshot`` is the dated copy
+    written beside the registry, or ``None`` when none could be written.
+    """
+
+    written: tuple[Path, ...] = ()
+    unchanged: tuple[Path, ...] = ()
+    skipped: tuple[str, ...] = ()
+    snapshot: Path | None = None
+
+
+def snapshot_path(directory: str | Path, *, today: date | None = None) -> Path:
+    """The dated copy of one registry, written beside the registry directory.
+
+    The registry is operator state under home. A copy dated by the day it was
+    taken sits beside the live directory so a lost or damaged registry can be
+    compared against what it held, without putting the copy inside a tree that
+    is replaced as a whole.
+    """
+    day = today or date.today()
+    return Path(directory).parent / f"serve-registry-{day.isoformat()}.json"
+
+
+def registration_from_scheduler_job(
+    job: Mapping[str, str],
+    *,
+    profile_for: Callable[[str], object] | None = None,
+    servers: Sequence[SiteServerConfig] = (),
+) -> ServeRegistration | None:
+    """Build the record a running serve would have written, from its job alone.
+
+    The scheduler row carries the identity a record cannot lose: the job id, the
+    node the allocation landed on, the GPU count it holds, and the port its
+    comment declares. Everything else about the serve is the committed profile's
+    to state, which is why this reads the profile rather than guessing. A row
+    that is not a running serve (a router, a download, a pending job) returns
+    ``None``, as does one whose profile this repository no longer ships.
+    """
+    from imas_ambix.agent.cli import _allocated_gpus, _job_node, _serve_port
+
+    if job.get("state") != "RUNNING":
+        return None
+    port = _serve_port(job.get("comment", ""))
+    node = _job_node(job)
+    job_id = job.get("jobid", "").strip()
+    if port is None or node is None or not job_id:
+        return None
+    if profile_for is None:
+        from imas_ambix.agent.profile import load_profile as profile_for
+    try:
+        profile = profile_for(job.get("name", ""))
+    except (OSError, ValueError):
+        return None
+    placement = next(
+        (server for server in servers if host_name(server.host) == host_name(node)),
+        None,
+    )
+    # A profile that declares a closed set of topologies for a server is not
+    # asked for a card count it does not describe; its base sizing is a better
+    # record than refusing the job outright.
+    with contextlib.suppress(AttributeError, ValueError):
+        profile = profile.for_gpus(
+            _allocated_gpus(job.get("gres", "")) or profile.slurm.gpus,
+            placement.name if placement is not None else None,
+        )
+    accelerator_count = _allocated_gpus(job.get("gres", "")) or profile.slurm.gpus
+    if not isinstance(accelerator_count, int) or accelerator_count < 1:
+        return None
+    from imas_ambix.agent.slurm import _SITE_ENGINE_ACCELERATOR_FAMILY
+
+    family = (
+        placement.accelerator_family
+        if placement is not None and placement.accelerator_family
+        else _SITE_ENGINE_ACCELERATOR_FAMILY
+    )
+    return ServeRegistration(
+        model_id=profile.model.served_name,
+        host=node,
+        port=port,
+        job_id=job_id,
+        accelerator_count=accelerator_count,
+        checkpoint_precision=profile.model.checkpoint_precision or "unknown",
+        accelerator_family=family,
+        server=placement.name if placement is not None else "",
+        checkpoint=(
+            f"{profile.model.hf_repo}@{profile.model.revision or 'unpinned'}"
+        ),
+    )
+
+
+def rebuild_registrations(
+    jobs: Sequence[Mapping[str, str]],
+    directory: str | Path,
+    *,
+    servers: Sequence[SiteServerConfig] = (),
+    profile_for: Callable[[str], object] | None = None,
+    today: date | None = None,
+) -> RebuildResult:
+    """Rebuild the registry from the scheduler's record of the running serves.
+
+    Every running serve job becomes the record its own launch would have
+    written, so a registry lost with a reclaimed tree is recovered from what is
+    still running rather than from a backup that may not exist. A record already
+    present and equal to the rebuilt one is left untouched, so a refresh after
+    the first rebuild is a no-op. Records the schedule does not explain are not
+    removed: a serve that has only just left the queue would otherwise lose the
+    record its successor has not yet replaced.
+
+    The rebuild also writes a dated copy of the rebuilt state beside the
+    registry, so the operator state has a second reading that does not live
+    inside the directory a repair replaces.
+    """
+    target_dir = Path(directory)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    unchanged: list[Path] = []
+    skipped: list[str] = []
+    rebuilt: dict[str, dict[str, object]] = {}
+    for job in jobs:
+        registration = registration_from_scheduler_job(
+            job, profile_for=profile_for, servers=servers
+        )
+        if registration is None:
+            if job.get("comment", "").startswith("ambix-serve;"):
+                skipped.append(str(job.get("jobid", "") or "?"))
+            continue
+        target = _record_path(target_dir, registration.job_id)
+        existing: ServeRegistration | None = None
+        if target.exists():
+            try:
+                raw = json.loads(target.read_text(encoding="utf-8"))
+                existing = ServeRegistration(**raw)
+            except (OSError, TypeError, ValueError, json.JSONDecodeError):
+                existing = None
+        if existing is not None:
+            registration = replace(registration, held=existing.held)
+        rebuilt[registration.job_id] = asdict(registration)
+        if existing == registration:
+            unchanged.append(target)
+            continue
+        write_registration(registration, target_dir)
+        written.append(target)
+    snapshot = _write_snapshot(target_dir, rebuilt, today=today)
+    return RebuildResult(
+        tuple(written), tuple(unchanged), tuple(skipped), snapshot
+    )
+
+
+def _write_snapshot(
+    directory: Path, records: Mapping[str, dict[str, object]], *, today: date | None
+) -> Path | None:
+    """Write the dated registry copy when its content differs from the last one."""
+    path = snapshot_path(directory, today=today)
+    text = json.dumps(
+        {"records": {key: records[key] for key in sorted(records)}},
+        sort_keys=True,
+        indent=2,
+    )
+    text += "\n"
+    try:
+        if path.exists() and path.read_text(encoding="utf-8") == text:
+            return path
+    except OSError:
+        pass
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            temporary.write(text.encode("utf-8"))
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        os.chmod(temporary_path, 0o600)
+        os.replace(temporary_path, path)
+    except OSError:
+        return None
+    finally:
+        if temporary_path is not None and temporary_path.exists():
+            temporary_path.unlink()
+    return path
 
 
 def published_router_origin(path: str | Path) -> str | None:

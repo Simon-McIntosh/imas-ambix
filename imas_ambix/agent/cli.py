@@ -720,6 +720,24 @@ def _job_node(job: dict[str, str]) -> str | None:
     return node if node and "(" not in node else None
 
 
+def _current_registry_records(site: SiteConfig) -> tuple:
+    """Every valid serve registration, without asking the scheduler about liveness.
+
+    ``status`` needs to know which running serves the registry already names;
+    reconciling a record against its job is the caller's business, so this reads
+    the records as written. A registry that is missing or unreadable is an empty
+    tuple rather than an error: "no record" is exactly what the caller reports.
+    """
+    from imas_ambix.agent.registry import read_registrations
+
+    try:
+        return read_registrations(
+            site.serve_registry_dir, job_is_running=lambda _job_id: True
+        ).current
+    except OSError:
+        return ()
+
+
 @agent.command()
 @click.option("--reveal", is_flag=True, help="Show the full API key in plaintext.")
 def status(reveal: bool) -> None:
@@ -745,6 +763,11 @@ def status(reveal: bool) -> None:
 
     if not jobs:
         console.print("No imas-ambix agent jobs found.")
+        if not _current_registry_records(site):
+            console.print(
+                "No serve registry either; when a serve is running, "
+                "run [bold]imas-ambix agent registry-rebuild[/] to rebuild it."
+            )
         _print_endpoint_document_warnings(site, ())
         return
 
@@ -762,7 +785,20 @@ def status(reveal: bool) -> None:
         job for job in jobs if _router_port(job.get("comment", "")) is not None
     ]
     live_job_ids = {route.job_id for route in routes}
-    represented_job_ids = live_job_ids | {job["jobid"] for job in router_jobs}
+    registry_records = _current_registry_records(site)
+    registered_job_ids = {record.job_id for record in registry_records}
+    serve_jobs = [
+        job
+        for job in jobs
+        if job.get("state") == "RUNNING"
+        and _serve_port(job.get("comment", "")) is not None
+    ]
+    missing_registry = [
+        job["jobid"] for job in serve_jobs if job["jobid"] not in registered_job_ids
+    ]
+    represented_job_ids = live_job_ids | registered_job_ids | {
+        job["jobid"] for job in router_jobs
+    }
     pending = [job for job in jobs if job["jobid"] not in represented_job_ids]
 
     # -- Header line -------------------------------------------------------
@@ -877,6 +913,44 @@ def status(reveal: bool) -> None:
         for reason in rejected:
             console.print(f"  [yellow]{reason}[/]")
 
+    # -- Serves the registry names but the live probe did not reach ---------
+    registered_by_id = {record.job_id: record for record in registry_records}
+    for job in serve_jobs:
+        if job["jobid"] in live_job_ids or job["jobid"] not in registered_by_id:
+            continue
+        record = registered_by_id[job["jobid"]]
+        probe = _probe_endpoint(record.origin, None)
+        body = Table.grid(padding=(0, 2))
+        body.add_column(style="cyan", no_wrap=True)
+        body.add_column()
+        body.add_row("URL", record.origin)
+        body.add_row("Model", record.model_id)
+        body.add_row("Job", record.job_id)
+        body.add_row("Readiness", probe.readiness)
+        console.print()
+        console.print(
+            Panel(
+                body,
+                title=f"[bold]registered serve[/] · {record.model_id}",
+                title_align="left",
+                subtitle=f"[yellow]{probe.readiness.upper()}[/]",
+                subtitle_align="right",
+                border_style="yellow",
+                padding=(0, 1),
+            )
+        )
+
+    if missing_registry:
+        console.print()
+        console.print(
+            "[red]serve job(s) running with no registry record:[/] "
+            + ", ".join(missing_registry)
+        )
+        console.print(
+            "Run [bold]imas-ambix agent registry-rebuild[/] to rebuild the "
+            + "registry from the scheduler."
+        )
+
     # -- Pending / non-serve jobs (download, setup, queued) ----------------
     if pending:
         ptable = Table.grid(padding=(0, 2))
@@ -896,6 +970,8 @@ def status(reveal: bool) -> None:
         console.print(ptable)
 
     _print_endpoint_document_warnings(site, routes)
+    if missing_registry:
+        raise SystemExit(1)
 
 
 def _same_node(first: str, second: str) -> bool:
@@ -1377,6 +1453,50 @@ def _republish_endpoint_document(
     if result.reason is not None:
         console.print(f"[yellow]warning: {result.reason}[/]")
     return result.path
+
+
+@agent.command(name="registry-rebuild")
+@click.option(
+    "--directory",
+    type=click.Path(file_okay=False),
+    default=None,
+    help="Registry directory to write; defaults to the operator state home.",
+)
+def registry_rebuild(directory: str | None) -> None:
+    """Rebuild the serve registry from the scheduler's record of running serves.
+
+    Each running serve job is turned into the record its own launch wrote, from
+    the job id, node, GPU count and comment port the scheduler holds together
+    with the committed profile. This is the recovery path for a registry lost
+    with a reclaimed tree: the serves were never restarted, so the scheduler
+    still knows everything a record needs, and a second run changes nothing. A
+    dated copy of the rebuilt state is written beside the registry.
+    """
+    from imas_ambix.agent.registry import rebuild_registrations
+
+    site = SiteConfig.from_env()
+    jobs = _running_jobs(site)
+    result = rebuild_registrations(
+        jobs,
+        directory or site.serve_registry_dir,
+        servers=site.declared_servers,
+    )
+    for path in result.written:
+        console.print(f"[green]wrote[/] {path}")
+    for path in result.unchanged:
+        console.print(f"[dim]unchanged[/] {path}")
+    if not result.written and not result.unchanged:
+        console.print(
+            "No running serve jobs found; nothing to rebuild. Start a serve, "
+            "or pass --directory to rebuild another registry."
+        )
+    if result.skipped:
+        console.print(
+            "[yellow]skipped[/] serve job(s) with no rebuildable profile: "
+            + ", ".join(result.skipped)
+        )
+    if result.snapshot is not None:
+        console.print(f"dated copy: {result.snapshot}")
 
 
 def _remove_cancelled_registrations(site: SiteConfig, job_ids: Sequence[str]) -> None:
