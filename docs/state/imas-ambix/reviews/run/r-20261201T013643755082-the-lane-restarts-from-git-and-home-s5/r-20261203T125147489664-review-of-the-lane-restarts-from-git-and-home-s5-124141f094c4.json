@@ -1,0 +1,76 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "base_log_revision": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "call_site_count": 3,
+  "call_sites": [
+    "imas_ambix/agent/cli.py:3687",
+    "imas_ambix/agent/watch_publish.py:111",
+    "imas_ambix/agent/gpu_watch/panels.py:339"
+  ],
+  "completed_at": "2026-12-03T12:58:01Z",
+  "dispatched_at": "2026-12-03T12:52:11Z",
+  "finding_dispositions": {},
+  "findings": [
+    {
+      "file": "imas_ambix/agent/watch.py",
+      "id": "f8fe587ff34",
+      "line": "307",
+      "severity": "non-blocking",
+      "text": "non-blocking: RequestLog.totals narrows to rows naming the model only when at least one row does (named = [...]; if named: inside = named), so a hole whose request rows all name a different model is totalled whole and credits one model's silence with another model's traffic, contradicting the method's own docstring that 'where the span holds rows naming model only those are totalled'."
+    },
+    {
+      "file": "imas_ambix/agent/watch.py",
+      "id": "f177e6d06ad",
+      "line": "1541",
+      "severity": "non-blocking",
+      "text": "non-blocking: _total_row takes max() of recorded and credited across models, so a multi-model total row reports only the largest single-model credit rather than the union of disjoint holes; it matches the pre-existing covered=max idiom but understates the credit in the published all-models row."
+    },
+    {
+      "file": "imas_ambix/agent/llm_watch.py",
+      "id": "f46083f9567",
+      "line": "1288",
+      "severity": "non-blocking",
+      "text": "non-blocking: the credited-share cell added to the ledger table has no test, so a regression that drops the '(credited)' label the deliverable asks to show beside the coverage passes the suite."
+    }
+  ],
+  "head_log_revision": "124141f094c47a1867bb9e3a9a83844dac88a12b",
+  "item_aggregate": 5,
+  "item_verdicts": {
+    "diff": "Read commit by commit from 87821fe3 to 124141f0: f357dbee carries the watch credit, the telemetry-index spans refactor and the six new tests; 124141f0 adds only the figure script and SVG under the declared figure directory.",
+    "done_when": "The named test tests/test_agent_watch_credited_gap.py is in the gate command and its six cases assert the period is continuous, the credited seconds equal the seven-hour hole, the request-log total is the credit when it covers the hole, the neighbouring mean times the hole is the credit with no log, the recorded total is unchanged, and a no-hole period shows zero credit; gate.log records 60 passed EXIT=0 at 124141f0.",
+    "goal": "The node's goal is that a span the serve ran through while the recorder was silent is credited and the period reported as one coverage with recorded and credited held apart; imas_ambix/agent/watch.py:1237-1272 computes recorded, credited and covered from the record's own spans, and the workstation measure (month row) reports 2,591,998.9 s of 2,592,000 s covered with 25,555.2 s credited across 2026-11-19T00:09:07Z-07:14:57Z.",
+    "manifest": "Read; it records status complete, 60 passed EXIT=0 in gate.log, 24 passed in gate-telemetry-index.log, a base negative control of 5 failed and 1 passed, the workstation month row, and the outside-scope files it added.",
+    "write_paths": "The node declared imas_ambix/agent/watch.py, imas_ambix/agent/gpu_watch, imas_ambix/agent/serving_receipts.py, tests/test_agent_watch_credited_gap.py, the s5 evidence fragment and the s5 figure directory; the diff touches watch.py and the test (declared) plus imas_ambix/agent/telemetry_index.py and imas_ambix/agent/llm_watch.py (outside the declared paths), and writes no evidence fragment though one was declared."
+  },
+  "justifications": {
+    "durability": "tests/test_agent_watch_credited_gap.py:150-186 asserts credited equals the hole and covered equals the period against independent constants, so reinstating an uncredited period reddens them; no test covers the credited rendering at imas_ambix/agent/llm_watch.py:1292.",
+    "evidence": "negative-control.log records 5 failed and 1 passed (EXIT=1) at the base revision 87821fe3 and gate.log records 60 passed (EXIT=0) at 124141f0, so the gate measures the done_when's credit behaviour arming at head and absent at base.",
+    "fit": "imas_ambix/agent/watch.py:238-262 uses the module's existing frozen-dataclass idiom and neither the added symbols nor their docstrings carry a plan, ticket or version label.",
+    "goal_fidelity": "imas_ambix/agent/watch.py:1237-1272 reports recorded and credited apart and sets covered to min(period, recorded+credited), which is the one-coverage-with-credit the deliverable asks for.",
+    "reuse": "The spans are exposed by the existing coverage owner at imas_ambix/agent/telemetry_index.py:2092 (refactoring _union_length into _merge_spans) rather than recomputed in watch.py, and RequestLog reuses request_receipts.read_receipt_rows and day_file_path rather than adding a second request-record reader.",
+    "scope_discipline": "imas_ambix/agent/telemetry_index.py:2092 and imas_ambix/agent/llm_watch.py:1292 are outside the node's declared write paths, and the declared s5 evidence fragment was never written."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: The node's goal is that a span the serve ran through while the recorder was silent is credited and the period reported as one coverage with recorded and credited held apart; imas_ambix/agent/watch.py:1237-1272 computes recorded, credited and covered from the record's own spans, and the workstation measure (month row) reports 2,591,998.9 s of 2,592,000 s covered with 25,555.2 s credited across 2026-11-19T00:09:07Z-07:14:57Z.\nVERDICT done_when: The named test tests/test_agent_watch_credited_gap.py is in the gate command and its six cases assert the period is continuous, the credited seconds equal the seven-hour hole, the request-log total is the credit when it covers the hole, the neighbouring mean times the hole is the credit with no log, the recorded total is unchanged, and a no-hole period shows zero credit; gate.log records 60 passed EXIT=0 at 124141f094c47a1867bb9e3a9a83844dac88a12b.\nVERDICT write_paths: The node declared imas_ambix/agent/watch.py, imas_ambix/agent/gpu_watch, imas_ambix/agent/serving_receipts.py, tests/test_agent_watch_credited_gap.py, the s5 evidence fragment and the s5 figure directory; the diff touches watch.py and the test (declared) plus imas_ambix/agent/telemetry_index.py and imas_ambix/agent/llm_watch.py (outside the declared paths), and writes no evidence fragment though one was declared.\nVERDICT manifest: Read; it records status complete, 60 passed EXIT=0 in gate.log, 24 passed in gate-telemetry-index.log, a base negative control of 5 failed and 1 passed, the workstation month row, and the outside-scope files it added.\nVERDICT diff: Read commit by commit from 87821fe38c7cc98301ad66b70a8444ca56457310 to 124141f094c47a1867bb9e3a9a83844dac88a12b; f357dbee carries the watch credit, the telemetry-index spans refactor and the six new tests, and 124141f0 adds only the figure script and SVG under the declared figure directory.\nCALL_SITES: imas_ambix/agent/cli.py:3687, imas_ambix/agent/watch_publish.py:111, imas_ambix/agent/gpu_watch/panels.py:339\nSCORE goal_fidelity: 18\nJUSTIFICATION goal_fidelity: imas_ambix/agent/watch.py:1237-1272 reports recorded and credited apart and sets covered to min(period, recorded+credited), which is the one-coverage-with-credit the deliverable asks for.\nSCORE evidence: 17\nJUSTIFICATION evidence: negative-control.log records 5 failed and 1 passed (EXIT=1) at the base revision 87821fe3 and gate.log records 60 passed (EXIT=0) at 124141f0, so the gate measures the done_when's credit behaviour.\nSCORE scope_discipline: 13\nJUSTIFICATION scope_discipline: imas_ambix/agent/telemetry_index.py:2092 and imas_ambix/agent/llm_watch.py:1292 are outside the node's declared write paths, and the declared s5 evidence fragment was never written.\nSCORE durability: 17\nJUSTIFICATION durability: tests/test_agent_watch_credited_gap.py:150-186 asserts credited equals the hole and covered equals the period against independent constants, so reinstating an uncredited period reddens them; no test covers the credited rendering at imas_ambix/agent/llm_watch.py:1292.\nSCORE fit: 18\nJUSTIFICATION fit: imas_ambix/agent/watch.py:238-262 uses the module's existing frozen-dataclass idiom and no added symbol or docstring carries a plan, ticket or version label.\nSCORE reuse: 18\nJUSTIFICATION reuse: the spans are exposed by the existing coverage owner at imas_ambix/agent/telemetry_index.py:2092 rather than recomputed in watch.py, and RequestLog reuses request_receipts.read_receipt_rows and day_file_path rather than adding a second request-record reader.\nFINDING imas_ambix/agent/watch.py:307 non-blocking: RequestLog.totals narrows to rows naming the model only when at least one row does, so a hole whose request rows all name a different model is totalled whole and credits one model's silence with another model's traffic, contradicting the method's own docstring.\nFINDING imas_ambix/agent/watch.py:1541 non-blocking: _total_row takes max() of recorded and credited across models, so a multi-model total row reports only the largest single-model credit rather than the union of disjoint holes, understating the credit in the published all-models row.\nFINDING imas_ambix/agent/llm_watch.py:1288 non-blocking: the credited-share cell added to the ledger table has no test, so a regression that drops the '(credited)' label the deliverable asks to show beside the coverage passes the suite.",
+  "review_run_id": "r-20261203T125147489664-review-of-the-lane-restarts-from-git-and-home-s5-124141f094c4",
+  "reviewed_base_sha": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "reviewed_head_sha": "124141f094c47a1867bb9e3a9a83844dac88a12b",
+  "reviewed_run_id": "r-20261201T013643755082-the-lane-restarts-from-git-and-home-s5",
+  "reviewer": {
+    "model": "deepseek-v4.1-flash"
+  },
+  "reviewer_run_id": "r-20261203T125147489664-review-of-the-lane-restarts-from-git-and-home-s5-124141f094c4",
+  "scores": {
+    "durability": 17,
+    "evidence": 17,
+    "fit": 18,
+    "goal_fidelity": 18,
+    "reuse": 18,
+    "scope_discipline": 13
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T12:58:01.622022+00:00",
+  "total": 101
+}

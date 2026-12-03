@@ -1,0 +1,38 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "2026-12-03T13:00:31.319Z",
+  "dispatched_at": "2026-12-03T12:53:36Z",
+  "findings": [
+    {
+      "file": "docs/figures/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s5/credit_timeline.py",
+      "line": 109,
+      "severity": "non-blocking",
+      "summary": "The credited annotation ('credited 7.10 h / request log') is drawn in the credited green #2e8b57, which measures about 4.25:1 against the white background - legible, but under the 4.5:1 AA threshold for 14 pt regular text. It is the only text in the figure outside the near-black used everywhere else. A reader still reads it; darkening the text while keeping the green leader line would clear the threshold without losing the series colour."
+    },
+    {
+      "file": "docs/figures/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s5/credit_timeline.py",
+      "line": 93,
+      "severity": "non-blocking",
+      "summary": "The figure is drawn on a 14 x 4.6 in canvas, not the repository's declared 14 x 7.2 in slide canvas, so a 1400 x 460 px image sits shorter than its siblings when pages are assembled as a build sequence. The rendering itself is sound and the reduced height removes dead space between the two rows; the note is that it departs from the shared canvas rather than from anything a reader of this image would notice."
+    }
+  ],
+  "project": "imas-ambix",
+  "review_run_id": "r-20261203T125239466370-review-of-the-lane-restarts-from-git-and-home-s5-124141f094c4-figure",
+  "reviewed_base_sha": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "reviewed_head_sha": "124141f094c47a1867bb9e3a9a83844dac88a12b",
+  "reviewed_run_id": "r-20261201T013643755082-the-lane-restarts-from-git-and-home-s5",
+  "rubric": "figure",
+  "rubric_items": {
+    "contrast": "Pass with one non-blocking note. All text except the credited annotation is near-black on white and clears contrast easily; the annotation is drawn in the credited green (#2e8b57) at about 4.25:1 against white, legible but marginally under the 4.5:1 AA threshold for 14 pt regular text (recorded below).",
+    "data_ink": "Pass. Two 0.34-height bars and one leader line carry the whole figure; there is no gridline, fill band or ornament competing with them.",
+    "decoration": "Pass. No gradients, background fills, drop shadows or styled theme; the only non-data mark is the single leader line from the credited span to its label, which names the series it belongs to.",
+    "label_collision": "Pass. Nothing is clipped at the canvas edge (the '12' tick, the legend and the left row labels all sit inside the frame), the annotation text sits below the bars in clear space, and no label overlaps the data or another label.",
+    "legibility": "Pass. The two-row timeline reads at a glance: row labels name both conditions, the legend names the two colours, the credited span carries its own annotation, and the time axis is titled with its day and unit. The spans the figure draws match the run's own figure log (recorded 0-0.15 h, 7.25-10.22 h, 10.22-12.0 h; one 7.097 h credit), so the picture is the data. Small print at 1400 px, but no text is unreadable.",
+    "table_form": "Pass. A span-over-time comparison is naturally a timeline; the same facts as a table would lose the gap the figure exists to show."
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-03T13:01:48.343899+00:00",
+  "total": null
+}
