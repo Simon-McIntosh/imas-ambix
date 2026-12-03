@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="docs-project" content="imas-ambix">
+  <meta name="reckon-type" content="evidence">
+  <meta name="plan-slug" content="serving-across-servers">
+</head>
+<body>
+  <main class="plan-doc">
+    <section id="serving-across-servers-s11-state">
+      <p><strong>What the rollout has already reached.</strong> Every code
+      section §11 sequences is landed (<code>data-status="done"</code> on §3,
+      §4, §5, §6, §7, §8, §9, §10, §13, §14, §15 and §16), and the live lane
+      carries the deployed result. Read from
+      <code>~/public/imas-ambix/lane.json</code> at
+      <code>2026-12-03T12:32:34Z</code>:</p>
+      <ul>
+        <li id="serving-across-servers-s11-lane-keys">34 keys; the
+        <code>lanes</code> index is present and maps the default pool,
+        <code>{"deepseek-v4.1-flash": "lane.json"}</code>, which is the §5
+        composer's publication. No schema-version key exists, so §5 did not
+        bump one.</li>
+        <li id="serving-across-servers-s11-gate">The router generation gate
+        holds <code>width 12</code>, <code>effective_width 12</code>,
+        <code>paused false</code>, with <code>in_flight 12</code> and
+        <code>waiting 1</code>; the admission block publishes
+        <code>verdict "congested"</code> with <code>worker_slots 5</code> and
+        <code>new_session_worker_slots 4</code>. The §4/§5/§13 admission
+        arithmetic is live in the running process.</li>
+        <li id="serving-across-servers-s11-preflight">A read of the live
+        document through <code>reckon.crew.lane_document.read_lane_document</code>
+        resolves every field: <code>unknown_fields []</code>,
+        <code>state "measured"</code>, no unknown admission field. This is the
+        dispatch-preflight condition §11 asks for, observed on the deployed
+        lane rather than after a cycle this run performed.</li>
+        <li id="serving-across-servers-s11-catalog">The router catalog lists
+        one engine, <code>deepseek-v4.1-flash</code> (H200,
+        <code>98dci4-gpu-0003:18810</code>, <code>max_model_len 262144</code>),
+        and <code>endpoints.json</code> carries a single server,
+        <code>98dci4-gpu-0003</code>. No B300 engine is registered.</li>
+      </ul>
+    </section>
+
+    <section id="serving-across-servers-s11-step5">
+      <p><strong>Step 5: the <code>--live</code> reader search.</strong>
+      Searched <code>~/Code/dotfiles</code>, <code>~/Code/reckon</code> and
+      <code>~/Code/imas-ambix</code> (plus <code>~/.agents</code> and
+      <code>~/.claude/skills</code> for completeness), excluding
+      <code>.git</code>, <code>.venv</code> and <code>node_modules</code>, for
+      <code>--live</code>, with <code>--live-dir</code> separated out because
+      it is an unrelated flag on a research scanner.</p>
+      <ul>
+        <li id="serving-across-servers-s11-step5-dotfiles">dotfiles: 0
+        occurrences.</li>
+        <li id="serving-across-servers-s11-step5-reckon">reckon: 0 alias uses.
+        Two <code>--live-dir</code> occurrences exist
+        (<code>tests/test_death_scan_after_window.py</code>,
+        <code>docs/research/scripts/scan_local_lane_deaths.py</code>) and name
+        a directory, not the alias.</li>
+        <li id="serving-across-servers-s11-step5-ambix">imas-ambix: the alias
+        appears only in its own definition and documentation —
+        <code>cli.py</code> (the option, its help text and the
+        <code>watch</code> path at <code>live_document</code>),
+        <code>watch.py</code>'s path docstring, its tests
+        (<code>tests/test_agent_watch_live.py</code>,
+        <code>tests/test_agent.py</code>) and the plan/evidence docs. The
+        <code>--live</code> flags on <code>llm_watch.py</code> and
+        <code>gpu_watch/app.py</code> belong to those separate console
+        scripts and are not this alias.</li>
+        <li id="serving-across-servers-s11-step5-verdict">No production reader
+        of <code>agent watch --json --live</code> exists outside its own
+        implementation. Removing the alias is safe; the in-repo tests that
+        exercise it must be retired in the same change, which is
+        implementation work in <code>cli.py</code> and
+        <code>tests/test_agent_watch_live.py</code> and is not this node's
+        declared write path.</li>
+      </ul>
+    </section>
+
+    <section id="serving-across-servers-s11-negative-controls">
+      <p><strong>Negative controls, run before any cycle.</strong> Each was run
+      against a copy of the live document under the run's scratch directory,
+      with a positive control beside it that shows the instrument is not
+      simply always reporting the failure.</p>
+      <ul>
+        <li id="serving-across-servers-s11-nc-a"><strong>The
+        <code>admission</code> block removed.</strong> The key comparison
+        reports exactly <code>{"missing_after": ["admission"], "added_after":
+        [], "common": 33}</code>, and
+        <code>read_lane_admission</code> reports
+        <code>present false</code>, <code>state "unknown"</code>, and every
+        one of the eight admission fields unknown
+        (<code>worker_slots</code>, <code>new_session_*</code>,
+        <code>active_sessions</code>, <code>fair_share</code>,
+        <code>borrow_reserve</code>, <code>requests_per_run</code>,
+        <code>live_runs</code>, <code>observed_seconds</code>) with
+        <code>detail "lane document publishes no admission block"</code>. The
+        comparison reports the missing key and the preflight reports the
+        admission fields unknown, as the contract requires.</li>
+        <li id="serving-across-servers-s11-nc-b"><strong>A pool document older
+        than its shelf life.</strong> With <code>observed_at</code> moved to
+        three shelf lives ago (<code>135 s</code> against a
+        <code>45 s</code> shelf life), <code>read_lane_document</code> reports
+        <code>stale true</code>, <code>age_seconds 135</code>,
+        <code>detail "reading is 135s old, older than its shelf life"</code>.
+        The positive control, the same document stamped now, reports
+        <code>stale false</code> and <code>age_seconds 0</code>, so the stale
+        verdict is discriminating rather than defaulted.</li>
+      </ul>
+      <p>The gate that measures the deployed shape passes:
+      <code>tests/test_lane_pool_documents.py</code> and
+      <code>tests/test_llm_watch.py</code> ran <strong>54 passed, 1 skipped
+      (reckon not importable in that interpreter)</strong> at revision
+      <code>456150e0</code>. The skip is the documented contract test; the
+      one-engine golden (<code>test_one_engine_golden_document_is_the_base_shape_plus_the_lanes_index</code>)
+      and the §14 one-engine and three-engine render goldens
+      (<code>test_render_matches_its_golden</code>,
+      <code>test_a_three_engine_render_matches_its_golden</code>) all pass, so
+      the one-engine render is byte-identical to §9's committed golden.</p>
+    </section>
+
+    <section id="serving-across-servers-s11-blocked">
+      <p><strong>What remains, and why this node could not do it.</strong> The
+      rollout's operator steps need authority and hardware this dispatch does
+      not carry.</p>
+      <ul>
+        <li id="serving-across-servers-s11-blocked-cycle"><strong>The step 2
+        lane cycle.</strong> §11 says router deployment is operator work
+        (<code>imas_ambix/agent/AGENTS.md</code> §4, "Operator authority"): it
+        starts, stops and restarts shared services, so only a node explicitly
+        assigned that authority runs it. This run was dispatched as
+        <code>implement</code> with no operator-authority grant, and a router
+        restart affects every live consumer on the lane. The before/after
+        pair from that cycle is therefore not recorded here. The deployed
+        state above shows the cycle's outcome is already in force — the
+        <code>lanes</code> index proves §5's composer is running, and §16
+        landed <code>2026-10-27</code>, before the most recent router start
+        (<code>2026-12-02T11:42Z</code>, job <code>1354153</code>).</li>
+        <li id="serving-across-servers-s11-blocked-b300"><strong>The B300
+        (step 3) and the engine-count render (step 4).</strong> No B300 node
+        is in the scheduler. <code>sinfo -N</code> lists two GPU nodes only:
+        <code>98dci4-gpu-0002</code> (<code>gpu:p100:8</code>, titan) and
+        <code>98dci4-gpu-0003</code> (<code>gpu:h200:8</code>, betelgeuse
+        mix); <code>scontrol show node 98dci4-gpu-0004</code> reports "Node
+        98dci4-gpu-0004 not found", and no node in any partition reports a
+        B300 GRES. So the server cannot be declared and served, the router
+        catalog cannot list a B300 engine, and "after the engines arrive"
+        cannot be reached. This is a hardware-availability blocker, not a
+        code defect.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
