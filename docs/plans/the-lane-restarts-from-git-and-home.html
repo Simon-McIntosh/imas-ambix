@@ -26,7 +26,7 @@
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="14">
+<meta name="plan-version" content="15">
 <meta name="plan-modified" content="2026-12-03">
 </head>
 <body>
@@ -145,6 +145,9 @@
 </div>
 <div class="r-comment" data-section="s6" data-id="c-run-r-20261203T132138635947-review-of-the-lane-restarts-from-git-and-home-s6-cb3c340aaf52" data-who="reckon-build" data-when="2026-12-03T13:28:24.444Z">
     <div class="r-comment-body"><p>none (review-only run)</p></div>
+</div>
+<div class="r-comment" data-section="s6" data-id="c-run-r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6" data-who="reckon-build" data-when="2026-12-03T13:20:18Z">
+    <div class="r-comment-body"><p>The two restart cases in tests/test_agent.py build a complete checkpoint through the shared _complete_checkpoint helper (88a23934), point the CLI SiteConfig at that temporary base through a fixed from_env, and run under a guard that raises on any read or probe outside tmp_path, the checkout and the interpreter installation through Path.is_file, Path.exists, Path.stat, Path.iterdir, Path.read_text, Path.read_bytes, Path.open, builtins.open, os.open, os.stat and os.listdir (widened at c0f4d41e and 6619eb91); with an empty site directory the head arm at the gated merge head 4e68ee9f (parents 8747993c and 207b604b) is 3 passed EXIT=0 on all_debug (also recorded at 6619eb91 and bebc4f81), the base arm is 2 failed on exactly those two cases EXIT=1, reverting the isolation gives 2 failed EXIT=1 with the guard naming the shared checkpoint index, reverting each guarded behaviour fails its own case at 1 failed, a probe script shows all eleven accessors refusing an outside path (four passing through with 6619eb91 reverted), and reverting 88a23934 restores the duplicated checkpoint layout.</p></div>
 </div>
 <div class="r-comment" data-section="s8" data-id="c-run-r-20261203T124858341899-review-of-the-lane-restarts-from-git-and-home-s8-b71f8d254730" data-who="reckon-build" data-when="2026-12-03T13:04:26.743Z">
     <div class="r-comment-body"><p>Reviewed r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8 at b71f8d2547308e23d8f0bfe8d1c92142002c4951 (base 87821fe38c7cc98301ad66b70a8444ca56457310): the one-gigabyte bound, its WAL accounting, the whole-hour cut, the 24-hour retained floor and the negative control all hold, with two non-blocking findings — the snapshot read path has no production caller, and a window straddling the retained floor is answered only in part.</p></div>
