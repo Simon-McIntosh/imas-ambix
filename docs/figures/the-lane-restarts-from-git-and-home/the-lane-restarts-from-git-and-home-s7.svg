@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="720" viewBox="0 0 1400 720" font-family="DejaVu Sans, Liberation Sans, sans-serif">
+  <rect width="1400" height="720" fill="#ffffff"/>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 10 5 L 0 10 z" fill="#555555"/>
+    </marker>
+  </defs>
+
+  <text x="400" y="92" font-size="15" fill="#666666" text-anchor="middle">setup &lt;engine&gt; --record</text>
+
+  <!-- row 1: vllm -->
+  <rect x="30" y="110" width="330" height="80" rx="4" fill="#f7f7f7" stroke="#929292" stroke-width="1.4"/>
+  <text x="48" y="142" font-size="20" fill="#1a1a1a">vllm environment</text>
+  <text x="48" y="168" font-size="14" fill="#666666">195 distributions &#183; CPython 3.12.11</text>
+  <line x1="368" y1="150" x2="462" y2="150" stroke="#555555" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="470" y="110" width="390" height="80" rx="4" fill="#ffffff" stroke="#1f6feb" stroke-width="1.6"/>
+  <text x="488" y="142" font-size="19" fill="#1a1a1a">vllm record</text>
+  <text x="842" y="142" font-size="15" fill="#1f6feb" text-anchor="end">measured</text>
+  <text x="488" y="168" font-size="13" font-family="DejaVu Sans Mono, monospace" fill="#666666">envs/vllm/env-record.json</text>
+  <line x1="868" y1="150" x2="952" y2="150" stroke="#555555" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- row 2: sglang -->
+  <rect x="30" y="270" width="330" height="80" rx="4" fill="#f7f7f7" stroke="#929292" stroke-width="1.4"/>
+  <text x="48" y="302" font-size="20" fill="#1a1a1a">sglang environment</text>
+  <text x="48" y="328" font-size="14" fill="#666666">206 distributions &#183; CPython 3.12.11</text>
+  <line x1="368" y1="310" x2="462" y2="310" stroke="#555555" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="470" y="270" width="390" height="80" rx="4" fill="#ffffff" stroke="#1f6feb" stroke-width="1.6"/>
+  <text x="488" y="302" font-size="19" fill="#1a1a1a">sglang record</text>
+  <text x="842" y="302" font-size="15" fill="#1f6feb" text-anchor="end">measured</text>
+  <text x="488" y="328" font-size="13" font-family="DejaVu Sans Mono, monospace" fill="#666666">envs/sglang/env-record.json</text>
+  <line x1="868" y1="310" x2="952" y2="310" stroke="#555555" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- row 3: ktransformers -->
+  <rect x="30" y="430" width="330" height="80" rx="4" fill="#f7f7f7" stroke="#929292" stroke-width="1.4"/>
+  <text x="48" y="462" font-size="20" fill="#1a1a1a">ktransformers environment</text>
+  <text x="48" y="488" font-size="14" fill="#666666">not provisioned &#183; declared dependencies</text>
+  <line x1="368" y1="470" x2="462" y2="470" stroke="#555555" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+
+  <rect x="470" y="430" width="390" height="80" rx="4" fill="#ffffff" stroke="#1f6feb" stroke-width="1.6"/>
+  <text x="488" y="462" font-size="19" fill="#1a1a1a">ktransformers record</text>
+  <text x="842" y="462" font-size="15" fill="#1f6feb" text-anchor="end">resolved</text>
+  <text x="488" y="488" font-size="13" font-family="DejaVu Sans Mono, monospace" fill="#666666">envs/ktransformers/env-record.json</text>
+  <line x1="868" y1="470" x2="952" y2="470" stroke="#555555" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- the check -->
+  <rect x="960" y="100" width="410" height="400" rx="4" fill="#fbfbfb" stroke="#333333" stroke-width="1.6"/>
+  <text x="1165" y="165" font-size="21" fill="#1a1a1a" text-anchor="middle">pre-submit validation</text>
+  <text x="1165" y="193" font-size="16" fill="#666666" text-anchor="middle">serve &#183; key &#183; restart all call it</text>
+
+  <text x="1165" y="262" font-size="17" fill="#1a1a1a" text-anchor="middle">reads the engine's committed record</text>
+  <text x="1165" y="290" font-size="17" fill="#1a1a1a" text-anchor="middle">interpreter &#183; packages &#183; patches</text>
+  <text x="1165" y="336" font-size="17" fill="#666666" text-anchor="middle">the first difference is the one named</text>
+
+  <!-- split to outcomes -->
+  <line x1="1165" y1="500" x2="1165" y2="530" stroke="#555555" stroke-width="1.6"/>
+  <line x1="1055" y1="530" x2="1275" y2="530" stroke="#555555" stroke-width="1.6"/>
+  <line x1="1055" y1="530" x2="1055" y2="554" stroke="#555555" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="1275" y1="530" x2="1275" y2="554" stroke="#555555" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="960" y="560" width="190" height="92" rx="4" fill="#ffffff" stroke="#2e8b57" stroke-width="2"/>
+  <text x="1055" y="595" font-size="21" fill="#2e8b57" text-anchor="middle">accepted</text>
+  <text x="1055" y="622" font-size="15" fill="#555555" text-anchor="middle">the serve proceeds</text>
+
+  <rect x="1180" y="560" width="190" height="92" rx="4" fill="#ffffff" stroke="#b8323e" stroke-width="2"/>
+  <text x="1275" y="592" font-size="21" fill="#b8323e" text-anchor="middle">refused</text>
+  <text x="1275" y="616" font-size="15" fill="#555555" text-anchor="middle">names the first</text>
+  <text x="1275" y="635" font-size="15" fill="#555555" text-anchor="middle">difference</text>
+</svg>
