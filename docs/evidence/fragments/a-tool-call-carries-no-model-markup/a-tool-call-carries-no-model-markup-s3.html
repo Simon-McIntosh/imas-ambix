@@ -1,0 +1,30 @@
+<section data-reckon="fragment" data-node="a-tool-call-carries-no-model-markup-s3">
+  <p><strong>Result: the relay stops a response whose tool input carries the block markup.</strong> A watch over each streamed tool input matches a structural opening — the block token followed by <code>calls</code>, <code>invoke</code> or <code>parameter</code> — and the relay then ends the stream before the block can complete. No terminal event reaches the client, so the tool call is never offered for execution and the caller retries. The response is closed through the same ending helper the operator cut uses, and the request receipt reads <code>aborted</code>.</p>
+
+  <p><strong>The bare token does not fire.</strong> The matcher requires a tag name after the token, so a document, a census or a test that names the format passes through unchanged, as the three bare-token streams and the clean fixtures show. A turn that was stopped once is forwarded on its retry, keyed on a digest of the request's <code>messages</code> only, so a genuine need to quote the token costs one retry and cannot livelock the client. A request whose <code>messages</code> differ is a new turn and is stopped again. The memory is one hour; the first later request carrying a stopped key is logged as a recognised retry.</p>
+
+  <p><strong>The serve encodes a tool input as raw UTF-8, and the guard reads that form and the escaped one.</strong> One real stream was captured from the serve through the router before the relay tests were built: a <code>tool_use</code> whose input holds a literal <code>&lt;</code>, <code>≥</code> and <code>Ω</code>, carried inside <code>partial_json</code> with no <code>\u003c</code> escape. It is saved as <code>tests/fixtures/tool_input_markup/real-stream-special-chars.sse</code> and one relay test streams it and asserts both the bytes and that it passes through unchanged. The leaked fixtures stream in the same encoding, and one test streams an opening JSON-escaped.</p>
+
+  <table id="a-tool-call-carries-no-model-markup-s3-gates">
+    <thead><tr><th>gate</th><th>result</th></tr></thead>
+    <tbody>
+      <tr><td>matcher and watch unit tests: every structural opening, one split at each byte position, bare-token refusal, escaped form, per-block joining, retry memory</td><td>pass</td></tr>
+      <tr><td>relay tests over all twenty leaked fixtures, split at the fixture's tokenizer-boundary cuts and at every cut inside the opening token</td><td>no <code>content_block_stop</code>, no <code>message_stop</code>, receipt <code>aborted</code></td></tr>
+      <tr><td>clean fixtures, three bare-token streams, and the captured real stream</td><td>byte-identical to the relay without the guard</td></tr>
+      <tr><td>one turn sent twice outside <code>messages</code>, differing <code>messages</code> on the third</td><td>stopped, pass-through, stopped</td></tr>
+      <tr><td>existing cut tests through the factored ending helper</td><td>unchanged</td></tr>
+      <tr><td>all four touched test files together</td><td>116 passed</td></tr>
+    </tbody>
+  </table>
+  <p>The four files are <code>tests/test_agent_tool_input_markup.py</code>, <code>tests/test_agent_router_cut.py</code>, <code>tests/test_agent_router.py</code> and <code>tests/test_request_receipts.py</code>; the run is <code>gate-tests.log</code> at revision <code>37cf161e</code>, ending <code>EXIT=0</code>.</p>
+
+  <p><strong>Negative control, run with the watch's verdict ignored by the relay:</strong> the twenty leaked-stream tests, the escaped-stream test and the retry test all fail, 22 failed and 20 deselected, <code>EXIT=1</code>, because the client receives the block's <code>content_block_stop</code>. The mutation was removed and the working tree restored before the gate above was recorded; the log is <code>negative-control.log</code>.</p>
+
+  <p><strong>Population pass: the twenty leaked arguments fire one for one, and nothing outside them fires.</strong> The pass imports the production matcher and reuses the census's run walk, renders each tool call's argument as <code>input_json_delta</code> events and runs the watch over them. The walk was extracted into a function and its census mode reproduces the census report line for line over the baseline window. Over the retained corpus it reads 55 runs and 2,805 tool calls with zero firings; rendering the twenty leaked arguments preserved as fixtures fires on all twenty, and there is no firing outside them.</p>
+
+  <p><strong>The baseline population itself is gone.</strong> The census that reported 20 of 93,565 calls in 1,383 runs no longer finds those runs: the same walk over the same window now reads 55 runs and 2,805 calls. The twenty arguments survive only as fixtures, so this node cannot re-fire the watch on the raw streams the census counted, and reports that limitation rather than a number it cannot recompute. The evidence fragment of the sibling report on reasoning text in tool arguments records the same pruning independently.</p>
+
+  <p><strong>The census file could not be edited in place.</strong> The reports directory is mounted read-only in this run, so the extracted walk lives in the pass beside this fragment and the census itself is untouched; its byte-identical output confirms the extraction rather than changing the original. The population-pass logs were therefore written under this node's run directory rather than the reports directory.</p>
+
+  <p>Logs: <code>~/.config/reckon/crew/runs/r-20261201T013614403336-a-tool-call-carries-no-model-markup-s3/</code> holds <code>gate-tests.log</code> (116 passed, <code>EXIT=0</code>), <code>negative-control.log</code> (22 failed, <code>EXIT=1</code>), <code>population-pass.log</code> (20 fixture firings, 0 retained and 0 outside, <code>EXIT=0</code>) and <code>population-census.log</code> (<code>EXIT=0</code>). Each starts with the revision and the literal command.</p>
+</section>
