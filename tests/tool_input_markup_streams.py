@@ -70,16 +70,24 @@ def fixture_names(group: str) -> list[str]:
             for entry in fixture_index()["fixtures"]
             if entry["group"] == group
         ]
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return []
 
 
 def leaked_fixture_names() -> list[str]:
-    return [entry["file"] for entry in fixture_index()["fixtures"] if entry["group"] == "leak"]
+    return [
+        entry["file"]
+        for entry in fixture_index()["fixtures"]
+        if entry["group"] == "leak"
+    ]
 
 
 def clean_fixture_names() -> list[str]:
-    return [entry["file"] for entry in fixture_index()["fixtures"] if entry["group"] == "clean"]
+    return [
+        entry["file"]
+        for entry in fixture_index()["fixtures"]
+        if entry["group"] == "clean"
+    ]
 
 
 def tool_input_for(name: str) -> str:
@@ -127,9 +135,9 @@ def cuts_for(name: str) -> list[int]:
 def chunk_text(name: str, text: str | None = None) -> list[str]:
     if text is None:
         text = tool_input_for(name)
-    cuts = cuts_for(name) if text is None else sorted(
-        {0, len(text), *range(1, len(text))}
-    )
+        cuts: Iterable[int] = cuts_for(name)
+    else:
+        cuts = range(1, len(text))
     return split_at(text, cuts)
 
 
@@ -137,7 +145,7 @@ def split_at(text: str, cuts: Iterable[int]) -> list[str]:
     boundaries = sorted({0, len(text), *cuts})
     return [
         text[start:end]
-        for start, end in zip(boundaries, boundaries[1:])
+        for start, end in zip(boundaries, boundaries[1:], strict=False)
         if end > start
     ]
 
@@ -155,13 +163,21 @@ def sse_frames(text: str, chunks: Iterable[str], *, escaped: bool = False) -> by
             + b"\n\n"
         )
 
-    event("message_start", {"type": "message_start", "message": {"id": "m", "role": "assistant"}})
+    event(
+        "message_start",
+        {"type": "message_start", "message": {"id": "m", "role": "assistant"}},
+    )
     event(
         "content_block_start",
         {
             "type": "content_block_start",
             "index": 1,
-            "content_block": {"type": "tool_use", "id": "toolu", "name": "Bash", "input": {}},
+            "content_block": {
+                "type": "tool_use",
+                "id": "toolu",
+                "name": "Bash",
+                "input": {},
+            },
         },
     )
     for chunk in chunks:
@@ -176,7 +192,10 @@ def sse_frames(text: str, chunks: Iterable[str], *, escaped: bool = False) -> by
             },
         )
     event("content_block_stop", {"type": "content_block_stop", "index": 1})
-    event("message_delta", {"type": "message_delta", "delta": {"stop_reason": "tool_use"}})
+    event(
+        "message_delta",
+        {"type": "message_delta", "delta": {"stop_reason": "tool_use"}},
+    )
     event("message_stop", {"type": "message_stop"})
     return b"".join(frames)
 

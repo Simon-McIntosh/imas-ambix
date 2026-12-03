@@ -20,10 +20,9 @@ from tests.tool_input_markup_streams import (
     engine_app,
     fixture_names,
     leaked_fixtures_gone,
-    load_fixture,
     real_stream_bytes,
-    sse_frames,
     split_at,
+    sse_frames,
     tool_input_for,
 )
 
@@ -91,9 +90,7 @@ async def _router(upstreams: Sequence[Upstream], *, gate_file: Path | None = Non
 async def _router_with_receipts(
     upstreams: Sequence[Upstream], receipts_path: Path, **kwargs: Any
 ):
-    app = RouterApp(
-        Resolver(upstreams), request_receipts_path=receipts_path, **kwargs
-    )
+    app = RouterApp(Resolver(upstreams), request_receipts_path=receipts_path, **kwargs)
     try:
         yield app
     finally:
@@ -463,9 +460,7 @@ def test_router_advertises_holds_on_catalog_errors_and_relay():
     asyncio.run(exercise())
 
 
-def _stream_body(
-    label: str, messages: list[dict[str, Any]], **extra: Any
-) -> bytes:
+def _stream_body(label: str, messages: list[dict[str, Any]], **extra: Any) -> bytes:
     payload: dict[str, Any] = {
         "model": "streamer",
         "stream": True,

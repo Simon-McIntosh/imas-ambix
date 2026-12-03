@@ -315,9 +315,9 @@ def test_cut_pause_holds_new_requests_and_resume_admits_them_in_order(
             assert _terminal_chunks(first_sent) == []
 
             held = [
-                _start_call(
-                    app, "POST", "/v1/messages", _body_bytes(f"held-{index}")
-                )[0]
+                _start_call(app, "POST", "/v1/messages", _body_bytes(f"held-{index}"))[
+                    0
+                ]
                 for index in range(2)
             ]
             await _await_gate(lambda: app._generation_gate.waiting == 2)
@@ -474,9 +474,7 @@ def test_pause_cut_ends_a_non_streaming_relay_with_a_retryable_overload(
                 body = json.dumps(
                     {"model": "streamer", "stream": False, "label": "held"}
                 ).encode()
-                task, _, sent = _start_call(
-                    app, "POST", "/v1/chat/completions", body
-                )
+                task, _, sent = _start_call(app, "POST", "/v1/chat/completions", body)
                 await _wait_started(engine)
                 began = asyncio.get_running_loop().time()
                 _write_gate(
@@ -553,9 +551,7 @@ def test_a_leaked_tool_input_stream_is_stopped_before_the_call_completes(
                 receipt_max_rows_per_s=float("inf"),
             ) as app,
         ):
-            task, _, sent = _start_call(
-                app, "POST", "/v1/messages", _tool_body("leak")
-            )
+            task, _, sent = _start_call(app, "POST", "/v1/messages", _tool_body("leak"))
             await asyncio.wait_for(task, timeout=60)
 
         received = _body(sent)
@@ -576,7 +572,9 @@ def test_a_json_escaped_opening_is_stopped_too(tmp_path: Path) -> None:
     async def exercise() -> None:
         receipts = tmp_path / "requests.jsonl"
         engine = ToolUseEngine()
-        name = (fixture_names("leak") or ["leak-r-20261020T044535799579-review-of-.json"])[0]
+        name = (
+            fixture_names("leak") or ["leak-r-20261020T044535799579-review-of-.json"]
+        )[0]
         argument = load_fixture(name)["delivered_argument"]
         frames = sse_frames(argument, chunk_text(name), escaped=True)
         assert b"\\u003c" in frames
