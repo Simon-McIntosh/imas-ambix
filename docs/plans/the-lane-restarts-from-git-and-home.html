@@ -26,7 +26,7 @@
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="16">
+<meta name="plan-version" content="17">
 <meta name="plan-modified" content="2026-12-03">
 </head>
 <body>
@@ -154,6 +154,9 @@
 </div>
 <div class="r-comment" data-section="s8" data-id="c-run-r-20261203T124858341899-review-of-the-lane-restarts-from-git-and-home-s8-b71f8d254730" data-who="reckon-build" data-when="2026-12-03T13:04:26.743Z">
     <div class="r-comment-body"><p>Reviewed r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8 at b71f8d2547308e23d8f0bfe8d1c92142002c4951 (base 87821fe38c7cc98301ad66b70a8444ca56457310): the one-gigabyte bound, its WAL accounting, the whole-hour cut, the 24-hour retained floor and the negative control all hold, with two non-blocking findings — the snapshot read path has no production caller, and a window straddling the retained floor is answered only in part.</p></div>
+</div>
+<div class="r-comment" data-section="s8" data-id="c-run-r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8" data-who="reckon-build" data-when="2026-12-03T12:31:15.922Z">
+    <div class="r-comment-body"><p>The derived telemetry index now enforces a one-gigabyte bound (file plus write-ahead log) at whole-hour boundaries on every ingest tick, inside vacuum() and at the end of every retention pass, never trimming the newest day, and a shed period is answered from the newest verified snapshot by index_placement.read_window_rows; on the fleet&#x27;s own newest index snapshot the trim took 10233954304 bytes to 435130368 in one pass with the monitor&#x27;s one-hour and one-day figures unchanged (commit b71f8d25).</p></div>
 </div>
 </section>
   </main>
