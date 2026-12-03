@@ -23,7 +23,7 @@
   <title>Local Lane Admission Control | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="227">
+<meta name="plan-version" content="228">
 <meta name="plan-modified" content="2026-12-03">
 <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s14&quot;:&quot;implementable&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;implementable&quot;,&quot;s18&quot;:&quot;implementable&quot;,&quot;s19&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;implementable&quot;,&quot;s22&quot;:&quot;implementable&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;done&quot;,&quot;s26&quot;:&quot;done&quot;,&quot;s27&quot;:&quot;done&quot;,&quot;s29&quot;:&quot;done&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s30&quot;:&quot;done&quot;,&quot;s31&quot;:&quot;descoped&quot;,&quot;s32&quot;:&quot;deferred&quot;,&quot;s33&quot;:&quot;implementable&quot;,&quot;s34&quot;:&quot;implementable&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;}">
 <meta name="plan-artifacts" content="docs/evidence/archive/local-lane-admission-control-landed.html">
@@ -1573,6 +1573,9 @@
 </div>
 <div class="r-comment" data-section="s34" data-id="c-run-r-20261203T120226640622-review-of-local-lane-admission-control-s34-3d2f8f881c1f" data-who="reckon-build" data-when="2026-12-03T12:12:41.152Z">
     <div class="r-comment-body"><p>Review of node local-lane-admission-control-s34 (base 87821fe3, head 3d2f8f88): goal_fidelity 20, evidence 19, scope_discipline 20, durability 19, fit 20, reuse 20; 0 added failures (baseline 1 failing id, after 0); no findings. The landed one-line lower() comparison in partition_replacement_refusal and its new test deliver plan section 34, and the negative-control log, head test run and ruff run are all on disk.</p></div>
+</div>
+<div class="r-comment" data-section="s34" data-id="c-run-r-20261203T114922890238-local-lane-admission-control-s34" data-who="reckon-build" data-when="2026-12-03T12:01:26.681Z">
+    <div class="r-comment-body"><p>A blocked node whose sinfo reason is lowercase `none` is now named by its state alone: the no-reason comparison in `partition_replacement_refusal` reads the reason case-insensitively, and the new test `test_a_blocked_node_with_no_reason_shows_its_state_alone` shows `node-a down` with no `(none)` suffix; the file&#x27;s gate reads 15 passed (`EXIT=0`) and whole-tree `ruff check imas_ambix tests` passes (`EXIT=0`), with the negative-control arm showing `FAILED tests/test_agent_restart_partition_drain.py::test_a_blocked_node_with_no_reason_shows_its_state_alone` and `EXIT=1` when the case-sensitive comparison is restored.</p></div>
 </div>
 </section>
 </main>
