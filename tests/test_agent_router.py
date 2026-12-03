@@ -7,10 +7,25 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
 
+import pytest
 from aiohttp import web
 
 from imas_ambix.agent import router
+from imas_ambix.agent.request_receipts import read_receipt_rows
 from imas_ambix.agent.router import RouterApp, Upstream
+from tests.tool_input_markup_streams import (
+    TOKEN,
+    ToolUseEngine,
+    chunk_text,
+    engine_app,
+    fixture_names,
+    leaked_fixtures_gone,
+    load_fixture,
+    real_stream_bytes,
+    sse_frames,
+    split_at,
+    tool_input_for,
+)
 
 SendMessage = dict[str, Any]
 
@@ -70,6 +85,26 @@ async def _router(upstreams: Sequence[Upstream], *, gate_file: Path | None = Non
     finally:
         if app._session is not None:
             await app._session.close()
+
+
+@asynccontextmanager
+async def _router_with_receipts(
+    upstreams: Sequence[Upstream], receipts_path: Path, **kwargs: Any
+):
+    app = RouterApp(
+        Resolver(upstreams), request_receipts_path=receipts_path, **kwargs
+    )
+    try:
+        yield app
+    finally:
+        if app._session is not None:
+            await app._session.close()
+        if app._receipts is not None:
+            app._receipts.close()
+
+
+def _read_rows(receipts_path: Path) -> list[dict[str, Any]]:
+    return read_receipt_rows(receipts_path)
 
 
 async def _invoke(
@@ -424,5 +459,185 @@ def test_router_advertises_holds_on_catalog_errors_and_relay():
                     assert _status(messages) == 200
                 else:
                     assert b"x-ambix-upstream" not in headers
+
+    asyncio.run(exercise())
+
+
+def _stream_body(
+    label: str, messages: list[dict[str, Any]], **extra: Any
+) -> bytes:
+    payload: dict[str, Any] = {
+        "model": "streamer",
+        "stream": True,
+        "label": label,
+        "messages": messages,
+    }
+    payload.update(extra)
+    return json.dumps(payload).encode()
+
+
+def _markup_log(tmp_path: Path) -> list[SendMessage]:
+    path = tmp_path / "tool-input-markup.jsonl"
+    if not path.is_file():
+        return []
+    return [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
+def _relays(tmp_path: Path, engine: ToolUseEngine):
+    """Run one request through a receipts-backed router and return what it sent."""
+
+    @asynccontextmanager
+    async def run():
+        receipts = tmp_path / "requests.jsonl"
+        async with (
+            _server(engine_app(engine)) as upstream,
+            _router_with_receipts(
+                [Upstream(upstream)],
+                receipts,
+                receipt_max_rows_per_s=float("inf"),
+            ) as app,
+        ):
+            yield app, receipts
+
+    return run()
+
+
+@pytest.mark.skipif(leaked_fixtures_gone(), reason="origin fixtures are not present")
+@pytest.mark.parametrize("name", fixture_names("clean") or [""])
+def test_a_clean_tool_input_relays_byte_identical(tmp_path: Path, name: str) -> None:
+    """A response with no structural opening passes through unmodified."""
+
+    async def exercise() -> None:
+        engine = ToolUseEngine()
+        argument = tool_input_for(name)
+        frames = sse_frames(argument, chunk_text(name))
+        engine.add("clean", frames)
+        async with _relays(tmp_path, engine) as (app, receipts):
+            sent = await _invoke(
+                app,
+                "POST",
+                "/v1/messages",
+                _stream_body("clean", [{"role": "user", "content": "read it"}]),
+            )
+
+        assert _body(sent) == frames
+        assert [row["status"] for row in _read_rows(receipts)] == ["completed"]
+        assert [line["kind"] for line in _markup_log(tmp_path)] == []
+
+    asyncio.run(exercise())
+
+
+def test_a_real_serve_stream_with_special_characters_relays_byte_identical(
+    tmp_path: Path,
+) -> None:
+    """The guard reads the serve's own encoding, which is raw UTF-8.
+
+    The captured stream carries a literal ``<``, ``≥`` and ``Ω`` in its tool
+    input and no ``\\u003c`` escape, so this pins the encoding the synthetic
+    streams are built in and proves a stream with no opening is untouched.
+    """
+    frames = real_stream_bytes()
+    assert b"\\u003c" not in frames
+    assert b"<" in frames and "≥".encode() in frames and "Ω".encode() in frames
+
+    async def exercise() -> None:
+        engine = ToolUseEngine()
+        engine.add("real", frames)
+        async with _relays(tmp_path, engine) as (app, receipts):
+            sent = await _invoke(
+                app,
+                "POST",
+                "/v1/messages",
+                _stream_body("real", [{"role": "user", "content": "read it"}]),
+            )
+
+        assert _body(sent) == frames
+        assert [row["status"] for row in _read_rows(receipts)] == ["completed"]
+        assert [line["kind"] for line in _markup_log(tmp_path)] == []
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    "quoted",
+    (
+        '{"note": "' + TOKEN + '"}',
+        '{"note": "' + TOKEN + ' >"}',
+        '{"note": "' + TOKEN + '/ calls"}',
+    ),
+)
+def test_a_bare_token_without_a_tag_name_relays_byte_identical(
+    tmp_path: Path, quoted: str
+) -> None:
+    """Quoting the token alone is legitimate and must not be stopped.
+
+    This is the guard's negative control for its own matcher: a response that
+    mentions the format is exactly what the census, the plan and a test write.
+    """
+
+    async def exercise() -> None:
+        engine = ToolUseEngine()
+        frames = sse_frames(quoted, split_at(quoted, range(1, len(quoted))))
+        engine.add("bare", frames)
+        async with _relays(tmp_path, engine) as (app, receipts):
+            sent = await _invoke(
+                app,
+                "POST",
+                "/v1/messages",
+                _stream_body("bare", [{"role": "user", "content": "quote it"}]),
+            )
+
+        assert _body(sent) == frames
+        assert [row["status"] for row in _read_rows(receipts)] == ["completed"]
+        assert [line["kind"] for line in _markup_log(tmp_path)] == []
+
+    asyncio.run(exercise())
+
+
+def test_a_stopped_turn_is_passed_through_on_retry_and_stopped_again_for_new_messages(
+    tmp_path: Path,
+) -> None:
+    """A turn that must quote the markup costs one retry, never a livelock.
+
+    The first request is stopped. The second carries the same ``messages`` and
+    differs only in a field outside ``messages``, so it is the same turn: its
+    response is forwarded byte-identical and logged as a pass-through. A third
+    request whose ``messages`` differ is a different turn and is stopped again.
+    """
+
+    async def exercise() -> None:
+        engine = ToolUseEngine()
+        quoted = '{"command": "echo hi", "description": "see ' + TOKEN + ' calls>"}'
+        frames = sse_frames(quoted, split_at(quoted, range(1, len(quoted))))
+        engine.add("turn", frames)
+        same = [{"role": "user", "content": "do it"}]
+        other = [{"role": "user", "content": "do it differently"}]
+        async with _relays(tmp_path, engine) as (app, receipts):
+            first = await _invoke(
+                app, "POST", "/v1/messages", _stream_body("turn", same)
+            )
+            second = await _invoke(
+                app,
+                "POST",
+                "/v1/messages",
+                _stream_body("turn", same, max_tokens=7),
+            )
+            third = await _invoke(
+                app, "POST", "/v1/messages", _stream_body("turn", other)
+            )
+
+        assert b'"message_stop"' not in _body(first)
+        assert _body(second) == frames
+        assert b'"message_stop"' not in _body(third)
+        kinds = [line["kind"] for line in _markup_log(tmp_path)]
+        assert kinds.count("firing") == 2
+        assert "pass-through" in kinds
+        assert "recognised-retry" in kinds
+        statuses = [row["status"] for row in _read_rows(receipts)]
+        assert statuses == ["aborted", "completed", "aborted"]
 
     asyncio.run(exercise())
