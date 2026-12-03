@@ -23,7 +23,7 @@
   <title>Local Lane Admission Control | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="230">
+<meta name="plan-version" content="231">
 <meta name="plan-modified" content="2026-12-03">
 <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s14&quot;:&quot;implementable&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;implementable&quot;,&quot;s18&quot;:&quot;implementable&quot;,&quot;s19&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;implementable&quot;,&quot;s22&quot;:&quot;implementable&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;done&quot;,&quot;s26&quot;:&quot;done&quot;,&quot;s27&quot;:&quot;done&quot;,&quot;s29&quot;:&quot;done&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s30&quot;:&quot;done&quot;,&quot;s31&quot;:&quot;descoped&quot;,&quot;s32&quot;:&quot;deferred&quot;,&quot;s33&quot;:&quot;implementable&quot;,&quot;s34&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;}">
 <meta name="plan-artifacts" content="docs/evidence/archive/local-lane-admission-control-landed.html">
@@ -1481,6 +1481,12 @@
 <div class="r-comment" data-section="s30" data-id="c-s30-router-restarted-on-tenant-bounds" data-who="reckon-build" data-when="">
     <div class="r-comment-body"><p><strong>The tenant bounds are live.</strong> The router was cycled on 2026-12-02 under the lead's authorisation: paused 11:40:35Z, drained in 82 s with 4 requests in flight at the pause, job 1351813 cancelled, job 1354153 submitted on <code>98dci4-gpu-0003:18802</code>, gate resumed 11:42:34Z. The cycle is recorded in <code>~/public/imas-ambix/lane-cycles.jsonl</code>.</p><p>First admission figures, read at 11:44:29Z over 114 s and 46 samples: <code>keyed_waiting</code> 0, <code>unkeyed_waiting</code> 0, <code>gate_wait_p90_seconds</code> 0.0, <code>unkeyed_gate_wait_p90_seconds</code> 0.0, <code>unkeyed_in_flight</code> 2, <code>untagged_width</code> 4, live runs 3, capacity 9. This is a start-up sample on a quiet lane, not a measurement: nothing was waiting, so it shows the fields publish and does not yet show the unkeyed share holding under keyed load.</p><p>The running router predates the landing of §27, so it still publishes the per-session slot fields that section removes. They go at the next router start.</p></div>
 </div>
+<div class="r-comment" data-section="s33" data-id="c-run-r-20261203T121659997209-review-of-local-lane-admission-control-s33-2455acb18dc9" data-who="reckon-build" data-when="2026-12-03T12:29:06.308Z">
+    <div class="r-comment-body"><p>Reviewed run r-20261203T114913729857-local-lane-admission-control-s33 at 2455acb18dc9 against base 87821fe38c7c: parsed record, scores goal_fidelity 19, evidence 15, scope_discipline 19, durability 16, fit 19, reuse 20, one non-blocking finding (weights-preflight stub is environment-conditional), added_failure_count 0.</p></div>
+</div>
+<div class="r-comment" data-section="s33" data-id="c-run-r-20261203T114913729857-local-lane-admission-control-s33" data-who="reckon-build" data-when="2026-12-03T12:16:15.057Z">
+    <div class="r-comment-body"><p>Repaired the four fixture defects behind the nineteen restart/reload failures: the mode test supplies a private endpoint document so the router origin is its own, the overlap engine fake answers the OpenAI and Anthropic tool-call probes as well as the 400-token completion verdict, five restart tests stub the weights preflight instead of reading the live weights tree, and the missing-shard test asserts no pause rather than no scheduler read (the restart resolves placement before the preflight). Gate exits 0 with 339 passed at head; the same command at base is 19 failed, 320 passed.</p></div>
+</div>
 <div class="r-comment" data-section="s34" data-id="c-run-r-20261203T120226640622-review-of-local-lane-admission-control-s34-3d2f8f881c1f" data-who="reckon-build" data-when="2026-12-03T12:12:41.152Z">
     <div class="r-comment-body"><p>Review of node local-lane-admission-control-s34 (base 87821fe3, head 3d2f8f88): goal_fidelity 20, evidence 19, scope_discipline 20, durability 19, fit 20, reuse 20; 0 added failures (baseline 1 failing id, after 0); no findings. The landed one-line lower() comparison in partition_replacement_refusal and its new test deliver plan section 34, and the negative-control log, head test run and ruff run are all on disk.</p></div>
 </div>
@@ -1579,9 +1585,6 @@
 </div>
 <div class="r-comment" data-section="s9" data-id="c-20260923-bypass-landing" data-who="reckon-ship" data-when="2026-09-23T11:20:00Z">
     <div class="r-comment-body">engine-bypass-trace landed: engine binds 0.0.0.0:18810; the deployed clive launcher is legacy mode with the router origin compiled in and never dials the engine; document-mode clive falls back to the engine port when routing_origins is empty or unreachable (measured with doctored fixtures against a live control); the agent lane reader dials endpoints[0] directly, so a loopback bind needs that reader on the GPU node; the single writer is registry.write_endpoint_document.</div>
-</div>
-<div class="r-comment" data-section="s33" data-id="c-run-r-20261203T121659997209-review-of-local-lane-admission-control-s33-2455acb18dc9" data-who="reckon-build" data-when="2026-12-03T12:29:06.308Z">
-    <div class="r-comment-body"><p>Reviewed run r-20261203T114913729857-local-lane-admission-control-s33 at 2455acb18dc9 against base 87821fe38c7c: parsed record, scores goal_fidelity 19, evidence 15, scope_discipline 19, durability 16, fit 19, reuse 20, one non-blocking finding (weights-preflight stub is environment-conditional), added_failure_count 0.</p></div>
 </div>
 </section>
 </main>
