@@ -1,6 +1,10 @@
 """Tests for the imas-ambix agent CLI and profile system."""
 
+import builtins
 import math
+import os
+import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -253,6 +257,148 @@ def _serve_cli(monkeypatch, resolved_key):
     return CliRunner()
 
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _temporary_site(tmp_path, monkeypatch, slug):
+    """Point the CLI's site at a temporary base directory holding a checkpoint.
+
+    The restart command reads the checkpoint's own index before it pauses
+    anything, so a case that drives it needs a complete checkpoint to resolve.
+    Building it under ``tmp_path`` keeps the case off the shared project
+    directory, which a node running these tests may not hold.
+    """
+    from imas_ambix.agent import cli as cli_mod
+    from tests.test_agent_site_servers import _complete_checkpoint
+
+    site = SiteConfig(base_dir=str(tmp_path))
+    _complete_checkpoint(tmp_path, slug)
+    monkeypatch.setattr(
+        cli_mod,
+        "SiteConfig",
+        type(
+            "TemporarySite",
+            (SiteConfig,),
+            {"from_env": classmethod(lambda cls: site)},
+        ),
+    )
+    return site
+
+
+@contextmanager
+def _reads_inside_only(tmp_path):
+    """Refuse any read or probe outside ``tmp_path`` and the checkout.
+
+    The restart cases must touch no path beyond the temporary directory and
+    the repository, whether they open it, read it or only stat or list it.
+    Each guarded accessor raises rather than recording, so the
+    promise is checked by the refusal and a reverted case fails here instead of
+    passing on a path that happens to exist on the machine. The guard is scoped
+    to the command's own work so pytest's reporting is not caught by it.
+    """
+    # The interpreter's own installation is exempt: gettext and the import
+    # machinery probe it in the course of any command, and those are not reads
+    # of a path the restart path chooses.
+    allowed = (
+        os.path.abspath(str(tmp_path)),
+        os.path.abspath(str(REPO_ROOT)),
+        os.path.abspath(sys.base_prefix),
+        os.path.abspath(sys.prefix),
+    )
+
+    def _check(target):
+        if isinstance(target, int):
+            return
+        path = os.path.abspath(os.fspath(target))
+        if not any(path == root or path.startswith(root + os.sep) for root in allowed):
+            raise AssertionError(
+                f"restart case read {path}, outside the temporary directory "
+                "and the repository"
+            )
+
+    real_is_file = Path.is_file
+    real_exists = Path.exists
+    real_read_text = Path.read_text
+    real_read_bytes = Path.read_bytes
+    real_path_open = Path.open
+    real_path_stat = Path.stat
+    real_path_iterdir = Path.iterdir
+    real_builtin_open = builtins.open
+    real_os_open = os.open
+    real_os_stat = os.stat
+    real_os_listdir = os.listdir
+
+    def guarded_is_file(self):
+        _check(self)
+        return real_is_file(self)
+
+    def guarded_exists(self):
+        _check(self)
+        return real_exists(self)
+
+    def guarded_read_text(self, *args, **kwargs):
+        _check(self)
+        return real_read_text(self, *args, **kwargs)
+
+    def guarded_read_bytes(self, *args, **kwargs):
+        _check(self)
+        return real_read_bytes(self, *args, **kwargs)
+
+    def guarded_path_open(self, *args, **kwargs):
+        _check(self)
+        return real_path_open(self, *args, **kwargs)
+
+    def guarded_builtin_open(file, *args, **kwargs):
+        _check(file)
+        return real_builtin_open(file, *args, **kwargs)
+
+    def guarded_os_open(path, *args, **kwargs):
+        _check(path)
+        return real_os_open(path, *args, **kwargs)
+
+    def guarded_path_stat(self, *args, **kwargs):
+        _check(self)
+        return real_path_stat(self, *args, **kwargs)
+
+    def guarded_path_iterdir(self, *args, **kwargs):
+        _check(self)
+        return real_path_iterdir(self, *args, **kwargs)
+
+    def guarded_os_stat(path, *args, **kwargs):
+        _check(path)
+        return real_os_stat(path, *args, **kwargs)
+
+    def guarded_os_listdir(path=".", *args, **kwargs):
+        _check(path)
+        return real_os_listdir(path, *args, **kwargs)
+
+    Path.is_file = guarded_is_file
+    Path.exists = guarded_exists
+    Path.read_text = guarded_read_text
+    Path.read_bytes = guarded_read_bytes
+    Path.open = guarded_path_open
+    Path.stat = guarded_path_stat
+    Path.iterdir = guarded_path_iterdir
+    builtins.open = guarded_builtin_open
+    os.open = guarded_os_open
+    os.stat = guarded_os_stat
+    os.listdir = guarded_os_listdir
+    try:
+        yield
+    finally:
+        Path.is_file = real_is_file
+        Path.exists = real_exists
+        Path.read_text = real_read_text
+        Path.read_bytes = real_read_bytes
+        Path.open = real_path_open
+        Path.stat = real_path_stat
+        Path.iterdir = real_path_iterdir
+        builtins.open = real_builtin_open
+        os.open = real_os_open
+        os.stat = real_os_stat
+        os.listdir = real_os_listdir
+
+
 @pytest.mark.parametrize(
     ("gres", "expected"),
     [
@@ -458,46 +604,52 @@ def test_serve_dry_run_prints_script_while_the_port_is_held(monkeypatch):
     assert calls == []
 
 
-def test_restart_forwards_serve_walltime_and_speculative_override(monkeypatch):
+def test_restart_forwards_serve_walltime_and_speculative_override(
+    tmp_path, monkeypatch
+):
     from types import SimpleNamespace
 
     from imas_ambix.agent import cli as cli_mod
 
     runner = _serve_cli(monkeypatch, None)
-    monkeypatch.setattr(cli_mod, "weights_preflight", lambda *_: [])
+    _temporary_site(tmp_path, monkeypatch, "glm-5-2")
     monkeypatch.setattr(
         cli_mod.subprocess,
         "run",
         lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout="", stderr=""),
     )
 
-    result = runner.invoke(
-        main,
-        [
-            "agent",
-            "restart",
-            "glm-5-2",
-            "--reason",
-            "testing the generated launch command",
-            "--time",
-            "1:23:45",
-            "--no-speculative",
-            "--dry-run",
-        ],
-    )
+    with _reads_inside_only(tmp_path):
+        result = runner.invoke(
+            main,
+            [
+                "agent",
+                "restart",
+                "glm-5-2",
+                "--reason",
+                "testing the generated launch command",
+                "--time",
+                "1:23:45",
+                "--no-speculative",
+                "--dry-run",
+            ],
+        )
 
+    assert result.exception is None, result.exception
     assert result.exit_code == 0
     assert "#SBATCH --time=1:23:45" in result.output
     assert "--speculative-config" not in result.output
 
 
-def test_restart_dry_run_cancels_nothing_when_a_serve_is_live(monkeypatch):
+def test_restart_dry_run_cancels_nothing_when_a_serve_is_live(
+    tmp_path, monkeypatch
+):
     from types import SimpleNamespace
 
     from imas_ambix.agent import cli as cli_mod
 
     runner = _serve_cli(monkeypatch, None)
-    monkeypatch.setattr(cli_mod, "weights_preflight", lambda *_: [])
+    _temporary_site(tmp_path, monkeypatch, "glm-5-2")
     calls: list[list[str]] = []
 
     def fake_run(cmd, *args, **kwargs):
@@ -511,11 +663,13 @@ def test_restart_dry_run_cancels_nothing_when_a_serve_is_live(monkeypatch):
 
     monkeypatch.setattr(cli_mod.subprocess, "run", fake_run)
 
-    result = runner.invoke(
-        main,
-        ["agent", "restart", "glm-5-2", "--reason", "test", "--dry-run"],
-    )
+    with _reads_inside_only(tmp_path):
+        result = runner.invoke(
+            main,
+            ["agent", "restart", "glm-5-2", "--reason", "test", "--dry-run"],
+        )
 
+    assert result.exception is None, result.exception
     assert result.exit_code == 0
     assert "would replace job 4242" in result.output
     assert not [cmd for cmd in calls if cmd[0] == "scancel"]

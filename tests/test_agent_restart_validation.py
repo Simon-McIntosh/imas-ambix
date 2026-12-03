@@ -210,6 +210,8 @@ def test_restart_refuses_a_missing_shard_before_pausing(
         )
 
     assert "model-00002-of-00002.safetensors" in str(refusal.value)
+    # Listing the matching jobs is a read the placement needs; the pause is
+    # what must not have happened.
     assert paused == []
 
 
