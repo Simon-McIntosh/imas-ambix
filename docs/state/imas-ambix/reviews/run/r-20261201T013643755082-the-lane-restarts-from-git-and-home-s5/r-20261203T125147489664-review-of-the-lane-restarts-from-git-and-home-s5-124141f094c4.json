@@ -8,27 +8,24 @@
     "imas_ambix/agent/watch_publish.py:111",
     "imas_ambix/agent/gpu_watch/panels.py:339"
   ],
-  "completed_at": "2026-12-03T12:58:01Z",
+  "completed_at": "2026-12-03T13:01:24.830Z",
   "dispatched_at": "2026-12-03T12:52:11Z",
   "finding_dispositions": {},
   "findings": [
     {
       "file": "imas_ambix/agent/watch.py",
-      "id": "f8fe587ff34",
       "line": "307",
       "severity": "non-blocking",
       "text": "non-blocking: RequestLog.totals narrows to rows naming the model only when at least one row does (named = [...]; if named: inside = named), so a hole whose request rows all name a different model is totalled whole and credits one model's silence with another model's traffic, contradicting the method's own docstring that 'where the span holds rows naming model only those are totalled'."
     },
     {
       "file": "imas_ambix/agent/watch.py",
-      "id": "f177e6d06ad",
       "line": "1541",
       "severity": "non-blocking",
       "text": "non-blocking: _total_row takes max() of recorded and credited across models, so a multi-model total row reports only the largest single-model credit rather than the union of disjoint holes; it matches the pre-existing covered=max idiom but understates the credit in the published all-models row."
     },
     {
       "file": "imas_ambix/agent/llm_watch.py",
-      "id": "f46083f9567",
       "line": "1288",
       "severity": "non-blocking",
       "text": "non-blocking: the credited-share cell added to the ledger table has no test, so a regression that drops the '(credited)' label the deliverable asks to show beside the coverage passes the suite."
