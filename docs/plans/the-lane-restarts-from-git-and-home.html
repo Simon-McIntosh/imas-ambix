@@ -26,7 +26,7 @@
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="22">
+<meta name="plan-version" content="23">
 <meta name="plan-modified" content="2026-12-04">
 </head>
 <body>
@@ -109,6 +109,9 @@
     <section data-reckon="comments" id="comments" class="r-comments">
 <div class="r-comment" data-section="s2" data-id="c-run-r-20261203T223833526764-review-of-the-lane-restarts-from-git-and-home-s2-0323936cab8e" data-who="reckon-build" data-when="2026-12-03T22:52:41.879Z">
     <div class="r-comment-body"><p>Reviewed r-20261201T013636866724 at base 87821fe38c7cc98301ad66b70a8444ca56457310 and head 0323936cab8ec80f6640b839e0812aee02c0ea78: scores goal_fidelity 13, evidence 15, scope_discipline 17, durability 18, fit 14, reuse 19; one blocking finding (scripts/refresh_clive_context_window.py:30 still defaults to the removed launcher path) and two non-blocking (imas_ambix/agent/profile.py:969 changelog prose; head-gate.log:4 truncated command line); added_failure_count 0</p></div>
+</div>
+<div class="r-comment" data-section="s2" data-id="c-run-r-20261201T013636866724-the-lane-restarts-from-git-and-home-s2" data-who="reckon-build" data-when="2026-12-04T00:07:20Z">
+    <div class="r-comment-body"><p>Moved SiteConfig.clive_path and the launcher deploy target to ~/.local/bin/clive, made the deploy refuse a group- or other-writable target directory by name before writing, named the regenerating command in the generated header, and dropped the group remap that made every home deploy fail with EINVAL. The refresh script derives its default launcher from SiteConfig.clive_path, and a launcher test asserts the two agree so a move cannot leave the script pointing at a removed path. The clive_path docstring now states the current rule rather than what the shared project path used to hold. A search of imas_ambix, scripts and tests for the old launcher literal finds only imas_ambix/agent/AGENTS.md:1616, a deliberate record of the 19 November removal that explains why that copy is not regenerated; every other /work/projects/imas_gpu/agents hit is model weights, per-deployment caches, excitation corpora, the serving control directory, receipts or a model path, none of which is the launcher. Head gate 37 passed EXIT=0 at 8f4796d0, base-arm negative control 2 failed EXIT=1, and the reverted-script control 1 failed EXIT=1. The real-home deploy, removal of the old shared launcher and the two-project watcher check are the coordinator&#x27;s steps and were not performed here.</p></div>
 </div>
 <div class="r-comment" data-section="s3" data-id="c-run-r-20261203T122653299304-review-of-the-lane-restarts-from-git-and-home-s3-8b38c074c581" data-who="reckon-build" data-when="2026-12-03T12:42:45.177Z">
     <div class="r-comment-body"><p>Reviewed run r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3 at base 87821fe38c7c..head 8b38c074c581 into "the-lane-restarts-from-git-and-home" §3: scores goal_fidelity 18, evidence 16, scope_discipline 16, durability 18, fit 18, reuse 19; added_failure_count 0; four non-blocking findings, none blocking.</p></div>
