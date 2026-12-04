@@ -54,6 +54,111 @@
     <p>Run <code>r-20261201T013636866724-the-lane-restarts-from-git-and-home-s2</code> landed after the landing pass measured its suite at base and head.</p>
   </section>
 
+  <section id="the-lane-restarts-from-git-and-home-s10" data-evidence-origin="append">
+    <h2>§10 — A restart from an empty project directory is rehearsed</h2>
+    <p><strong>Rehearsed 2026-12-04T00:41:38Z on 98dci4-clu-3044</strong> at worktree revision <code>1d5c99f4eb5f</code>. The running serve job <code>1294597</code> (deepseek-v4-1-flash) and router job <code>1354153</code> were both <code>RUNNING</code> before and after; neither was submitted, cancelled, stopped or restarted. Every step below reads only.</p>
+
+    <h3 id="the-lane-restarts-from-git-and-home-s10-readset">What a restart reads at start</h3>
+    <p>Each row is a file a start reads (or a directory it writes and recreates), resolved from the code that composes the job. Modes were read from the live filesystem on the rehearsal host. <code>$BASE</code> is the site directory, <code>/work/projects/imas_gpu</code>; <code>~</code> is the operator's home.</p>
+    <table>
+      <thead><tr><th>Consumer</th><th>File or directory</th><th>Location</th><th>Second copy, or command that regenerates it</th><th>Mode</th></tr></thead>
+      <tbody>
+        <tr><td>serve</td><td>model profile</td><td>repo <code>imas_ambix/agent/profiles/deepseek-v4-1-flash.toml</code></td><td>git checkout of the committed file</td><td><code>-rw-r--r--</code></td></tr>
+        <tr><td>serve</td><td>engine interpreter</td><td><code>~/.local/share/ambix/engine-envs/sglang/.venv/bin/python</code></td><td><code>imas-ambix agent setup sglang</code></td><td><code>lrwxrwxrwx</code></td></tr>
+        <tr><td>serve</td><td>engine environment record</td><td>repo <code>imas_ambix/agent/envs/sglang/env-record.json</code></td><td><code>imas-ambix agent setup sglang --record</code>; verified against the environment at submit</td><td><code>-rw-r--r--</code></td></tr>
+        <tr><td>serve</td><td>weights and their index</td><td><code>$BASE/agents/deepseek-v4-1-flash-1017/model/</code></td><td><code>imas-ambix agent download deepseek-v4-1-flash</code>; left read-only when complete</td><td><code>dr-xr-sr-x</code>, files <code>-r--r--r--</code></td></tr>
+        <tr><td>serve</td><td>container image</td><td><code>$BASE/containers/sglang-dev-dsv41.sif</code></td><td><code>apptainer pull $BASE/containers/sglang-dev-dsv41.sif docker://…</code></td><td><code>-rwxr-xr-x</code></td></tr>
+        <tr><td>serve</td><td>kernel patch source</td><td>repo <code>imas_ambix/agent/kernel_patches/sglang-dev-dsv41/python/sglang/kernels/jit/csrc/deepseek_v4/main_norm_rope.cuh</code></td><td>git checkout; bound into the container by absolute path at launch</td><td><code>-rw-r--r--</code></td></tr>
+        <tr><td>serve</td><td>drain-forensics sidecar</td><td>repo <code>scripts/slurm/drain_sidecar.sh</code></td><td>git checkout; a wheel install without <code>scripts/</code> makes it a no-op with a warning</td><td><code>-rw-r--r--</code></td></tr>
+        <tr><td>serve, router</td><td>serve registry (written at start)</td><td><code>~/.local/state/ambix/serve-registry/</code></td><td><code>imas-ambix agent registry-rebuild</code>; dated copy <code>serve-registry-&lt;date&gt;.json</code> beside it</td><td>dir <code>drwxr-sr-x</code>, entry <code>-rw-------</code></td></tr>
+        <tr><td>serve</td><td>receipts directory (written)</td><td><code>$BASE/agents/receipts/</code></td><td>recreated on demand; the recorder appends <code>&lt;slug&gt;-&lt;job&gt;.jsonl</code></td><td>dir <code>drwxr-sr-x</code></td></tr>
+        <tr><td>serve, router</td><td>SLURM stdout directory</td><td><code>~/.local/state/ambix/slurm-logs/</code></td><td>created at submit by <code>slurm_log_path(ensure_directory=True)</code>; e.g. <code>deepseek-v4-1-flash-1294597.log</code></td><td>dir <code>drwxr-sr-x</code></td></tr>
+        <tr><td>router</td><td>engine interpreter</td><td><code>~/.local/share/ambix/engine-envs/vllm/.venv/bin/python</code></td><td><code>imas-ambix agent setup vllm</code>; the router runs <code>imas_ambix.cli</code> under it</td><td><code>lrwxrwxrwx</code></td></tr>
+        <tr><td>router</td><td>engine environment record</td><td>repo <code>imas_ambix/agent/envs/vllm/env-record.json</code></td><td><code>imas-ambix agent setup vllm --record</code></td><td><code>-rw-r--r--</code></td></tr>
+        <tr><td>router</td><td>gate control file</td><td><code>$BASE/agents/control/router-gate.json</code></td><td>copy at <code>~/.local/state/ambix/control/router-gate.json</code>; when absent the defaults are 12 in flight and a 300 s wait</td><td><code>-rw-r--r--</code></td></tr>
+        <tr><td>router</td><td>endpoint document (written)</td><td><code>~/public/imas-ambix/endpoints.json</code></td><td>republished from the registry by <code>registry publish</code> when the router answers and when it exits</td><td><code>-rw-r--r--</code></td></tr>
+        <tr><td>router</td><td>lane document (written)</td><td><code>~/public/imas-ambix/lane.json</code></td><td>rewritten by the running router, republished about every 30 s</td><td><code>-rw-r--r--</code></td></tr>
+        <tr><td>recorder</td><td>module and interpreter</td><td>repo <code>imas_ambix/agent/serving_receipts.py</code>; engine venv python</td><td>git checkout; interpreter as above</td><td><code>-rw-r--r--</code></td></tr>
+        <tr><td>launcher (<code>clive</code>)</td><td>the deployed script</td><td>resolved <code>/work/projects/imas_gpu/agents/clive</code> — <strong>see the finding below</strong></td><td><code>imas-ambix agent clive --deploy</code>, target <code>~/.local/bin/clive</code></td><td><code>-rwxr-xr-x</code></td></tr>
+        <tr><td>launcher (<code>clive</code>)</td><td>catalog origin</td><td>embedded in the script at generation (<code>http://98dci4-gpu-0003:18802</code>); no local file at run time</td><td>regenerate with <code>AMBIX_AGENT_GLOBAL_URL</code> set, then deploy</td><td>—</td></tr>
+        <tr><td>serve, router, launcher</td><td>credentials (only when a launch authenticates)</td><td><code>~/.config/ambix/credentials</code></td><td><code>imas-ambix agent key --rotate</code>; absent today, which is consistent with a keyless open endpoint</td><td>must be <code>-rw-------</code></td></tr>
+      </tbody>
+    </table>
+    <p>Nothing in the first three groups is a single copy in a group-writable data directory: the profile, the records, the patches and the sidecar are in git; the interpreters, the registry, the gate copy, the logs and the credentials are under home; the endpoint and lane documents are republished from the registry. The four items that still sit under <code>$BASE</code> are model weights, the container image, the receipts directory and the site gate file, and each has the fallback the table names.</p>
+
+    <h3 id="the-lane-restarts-from-git-and-home-s10-stage1">Stage 1 — an empty site directory, home copies present</h3>
+    <p>The site directory was created empty (0 entries). The weights were stood in by symlink to the read-only download left by the recovery (the target stays read-only, <code>dr-xr-sr-x</code>). The home copies were an engine-env root symlinked to the real sglang and vllm environments, a mode-600 credentials file holding a made-up key, the published endpoint and lane documents, and an empty registry directory.</p>
+    <pre>--- the empty site directory ---
+site directory: …/rehearsal/site
+entries before the weights stand-in: 0
+weights stand-in: …/site/agents/deepseek-v4-1-flash-1017/model -&gt; /work/projects/imas_gpu/agents/deepseek-v4-1-flash-1017/model
+    dr-xr-sr-x /work/projects/imas_gpu/agents/deepseek-v4-1-flash-1017/model
+
+--- stage-1-home-present ---
+[dry-run start: serve]
+    exit=0  script_bytes=11661
+    | #SBATCH --job-name=deepseek-v4-1-flash
+    | #SBATCH --partition=betelgeuse
+    | #SBATCH --gres=gpu:4
+    |         _REGISTRY_PYTHON=…/home-full/engine-envs/sglang/.venv/bin/python
+[dry-run start: router]
+    exit=0  script_bytes=2430
+    | #SBATCH --job-name=ambix-router
+    | #SBATCH --partition=rigel
+    | export PYTHONPATH=&lt;worktree&gt;:${PYTHONPATH:-}
+    | unset AMBIX_ROUTER_GATE_PATH   # unset, so resolution falls to the site control path, then the lane document's sibling
+[start-up checks]
+compose serve script: ok (11656 bytes)
+compose router script: ok (2429 bytes)
+serve engine environment: ok
+router engine environment: ok
+weights: ok
+credentials (file required): ok
+VERDICT: no missing-file error
+    checks_exit=0</pre>
+    <p>Both job scripts composed with no missing-file error, and every start-up check on the submit path found its file. The composed scripts are <code>sha256 651d3e70…</code> (serve) and <code>2b6b7622…</code> (router), 11,661 and 2,430 bytes.</p>
+
+    <h3 id="the-lane-restarts-from-git-and-home-s10-stage2">Stage 2 — the same dry run with the home copies hidden</h3>
+    <p>Same site directory, same weights stand-in, home replaced by an empty directory.</p>
+    <pre>--- stage-2-home-hidden ---
+[dry-run start: serve]
+    exit=0  script_bytes=11665        &lt;-- composition alone still succeeds
+[dry-run start: router]
+    exit=0  script_bytes=2434
+[start-up checks]
+compose serve script: ok (11660 bytes)
+compose router script: ok (2433 bytes)
+serve engine environment: MISSING
+    Engine environment for 'sglang' is not provisioned: no interpreter at …/home-empty/engine-envs/sglang/.venv/bin/python.
+      Provision it with: imas-ambix agent setup sglang
+router engine environment: MISSING
+    Engine environment for 'vllm' is not provisioned: no interpreter at …/home-empty/engine-envs/vllm/.venv/bin/python.
+weights: ok
+credentials (file required): MISSING
+    Credentials preflight failed; …/home-empty/.config/ambix/credentials does not exist, so the required key AMBIX_AGENT_API_KEY cannot be read from it.
+FIRST-MISSING: Engine environment for 'sglang' is not provisioned: no interpreter at …/home-empty/engine-envs/sglang/.venv/bin/python.
+    checks_exit=1</pre>
+    <p>The negative control fails and names the first missing file: the sglang interpreter under the hidden home. The weights check still passes because the weights stand-in is in the site directory, which is what isolates the home dependency.</p>
+    <p><strong>A plain <code>--dry-run</code> does not catch this, and that is by design.</strong> Composition reads nothing: it must print a script on a machine that has neither an engine environment nor a credential, so it exits 0 in both stages. The rehearsal therefore pairs the two operator dry runs with the submit path's own start checks — <code>engine_environment_problems</code>, <code>weights_preflight</code> and <code>credentials_preflight</code> — which are exactly the reads a restart performs before it submits. A rehearsal that only composed scripts would report a restart as ready while its interpreter was gone.</p>
+
+    <h3 id="the-lane-restarts-from-git-and-home-s10-launcher">Finding — the launcher a new shell resolves is not the home copy</h3>
+    <p>§2 moved the launcher to <code>~/.local/bin/clive</code>. On this workstation the home copy does not exist, and <code>clive</code> still resolves to the shared-project copy:</p>
+    <pre>$ command -v clive
+/work/projects/imas_gpu/agents/clive
+    -rwxr-xr-x mcintos:nobody 2026-11-19 07:51:37 +0100
+$ ls ~/.local/bin/clive
+ls: cannot access '/home/ITER/mcintos/.local/bin/clive': No such file or directory
+$ sha256(agent clive --print) vs deployed copy
+    DIFFERS from the deployed copy   (generated 38,093 bytes; deployed 38,059)</pre>
+    <p>The deployed copy predates §2: its header lacks the regenerating-command line the generator now emits, and its PATH position (<code>/work/projects/imas_gpu/agents</code>) precedes <code>~/.local/bin</code>, so even a future home deploy would lose to the shared one until the old copy is removed. A restart from git and home therefore currently resolves a launcher that lives in the tree this plan is about surviving. This is a §2 landing step (the real-home deploy, removal of the shared copy, and the two-project watcher check) that §2 recorded as not performed by its worker; it is outside this node's write scope and is entered under <code>outside_scope</code>.</p>
+
+    <h3 id="the-lane-restarts-from-git-and-home-s10-limits">What this record does not prove</h3>
+    <p>The rehearsal proves the script composition and every start-up file check. It does not start an engine, pull the container, or run <code>sbatch</code>, so it says nothing about the engine reaching readiness or about the scheduler admitting a job. It also does not restart the live lane, by design. The proof that the merged head still behaves is a separate test node's gate.</p>
+    <p>The harness and its full transcript live in run <code>r-20261201T013653252345-the-lane-restarts-from-git-and-home-s10</code>: <code>rehearsal/rehearse_restart.sh</code>, <code>rehearsal/start_checks.py</code> and <code>logs/rehearsal.log</code>, with the launcher evidence in <code>logs/launcher.log</code> and the job-state reads in <code>logs/live-jobs-after.log</code>. They run from that directory, not from the repository, because this record is the deliverable and the harness is evidence tooling.</p>
+    <pre>WORKTREE=&lt;worktree&gt; SCRATCH=&lt;run scratch&gt; PY=&lt;project venv python&gt; \
+  bash rehearse_restart.sh          # two stages; reads only, submits nothing</pre>
+  </section>
+
 </main>
 </body>
 </html>
