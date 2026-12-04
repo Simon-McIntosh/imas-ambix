@@ -1498,6 +1498,32 @@ finished. **If manifest-missing rates fall after a concurrency change, suspect
 that the admission deaths were merely masking the other cause rather than that
 it was fixed.**
 
+### Naming your calls in the request record
+
+The router writes one row per request and attributes the load to a caller. It
+takes that caller from two places, in this order:
+
+1. **`X-Ambix-Account`** — the account you declare. Set it when you want a name
+   you recognise; `clive` already sets it to your login. It is a claim, not an
+   authentication: any client can send any value.
+2. **The API key you already send** — an `Authorization: Bearer <key>` header is
+   recorded as a short one-way label of that key (`key:` followed by a digest),
+   never as the key's text. One key gives one label, stable across router
+   restarts, so a key that identifies you names your traffic without putting the
+   credential in the record.
+
+An account header beats a key. A key that is empty, the placeholder `EMPTY`, or
+a fixed non-secret value a launcher sets to satisfy a client library
+(`clive-no-auth`, `clive`) names no account — a shared placeholder would merge
+every such caller into one bucket. To appear as a distinct caller, either set
+`X-Ambix-Account` or send a key of your own.
+
+Working-directory attribution needs no setting from you: `clive` sends
+`X-Ambix-Project` and the run and session headers on every request. A consumer
+that drives the router directly and wants its traffic attributed should set the
+account header, because a `clive`-style placeholder key identifies nothing by
+design.
+
 ## 4. Composable Agent CLI
 
 The `imas-ambix agent` CLI manages LLM deployments via TOML model profiles:

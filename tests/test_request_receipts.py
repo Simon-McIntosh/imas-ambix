@@ -1486,6 +1486,232 @@ def test_an_identity_that_is_not_a_well_formed_token_is_rejected_at_the_boundary
     assert identity_from_headers([]) == (None, None, None, None)
 
 
+def _bearer_headers(
+    *, token: bytes | None, **extra: bytes
+) -> list[tuple[bytes, bytes]]:
+    headers: list[tuple[bytes, bytes]] = [(b"content-type", b"application/json")]
+    if token is not None:
+        headers.append((b"authorization", b"Bearer " + token))
+    headers.extend(
+        (key.replace("_", "-").encode(), value) for key, value in extra.items()
+    )
+    return headers
+
+
+def test_a_bearer_token_names_the_account_when_no_header_does(
+    tmp_path: Path,
+) -> None:
+    """A request with only an API key is attributed by a digest of that key.
+
+    Every OpenAI-style client sends its key as a bearer token. The row records
+    that key as a short one-way label with the source ``key``, so the account is
+    attributable without the token's own bytes ever reaching the record. One key
+    gives one label; a different key gives a different one.
+    """
+
+    async def exercise() -> None:
+        receipts = tmp_path / "requests.jsonl"
+        engine = _sse_engine()
+        async with (
+            _server(engine) as engine_url,
+            _router_with_receipts([Upstream(engine_url)], receipts) as app,
+        ):
+            for token in (b"sk-vendor-abc123", b"sk-vendor-abc123", b"b" * 32):
+                response = await _invoke(
+                    app,
+                    "POST",
+                    "/v1/chat/completions",
+                    _request_body(),
+                    headers=_bearer_headers(token=token),
+                )
+                assert _status(response) == 200
+
+        rows = _read_rows(receipts)
+        labels = [row["account"] for row in rows]
+        assert labels[0] is not None
+        assert labels[0] == labels[1], "one key must give one label"
+        assert labels[2] != labels[0], "different keys must differ"
+        assert all(label.startswith("key:") for label in labels)
+        assert [row["account_source"] for row in rows] == ["key", "key", "key"]
+        text = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted(tmp_path.iterdir())
+            if path.is_file()
+        )
+        for token in (b"sk-vendor-abc123", b"b" * 32):
+            assert token.decode() not in text, "a token's text must not be recorded"
+
+    asyncio.run(exercise())
+
+
+def test_an_account_header_wins_over_a_bearer_token(tmp_path: Path) -> None:
+    """A declared account is the first source; a token is only the fallback."""
+
+    async def exercise() -> None:
+        receipts = tmp_path / "requests.jsonl"
+        engine = _sse_engine()
+        async with (
+            _server(engine) as engine_url,
+            _router_with_receipts([Upstream(engine_url)], receipts) as app,
+        ):
+            await _invoke(
+                app,
+                "POST",
+                "/v1/chat/completions",
+                _request_body(),
+                headers=_bearer_headers(
+                    token=b"sk-should-be-ignored",
+                    x_ambix_account=b"declared",
+                ),
+            )
+
+        rows = _read_rows(receipts)
+        assert rows[0]["account"] == "declared"
+        assert rows[0]["account_source"] == "header"
+        text = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted(tmp_path.iterdir())
+            if path.is_file()
+        )
+        assert "sk-should-be-ignored" not in text
+
+    asyncio.run(exercise())
+
+
+def test_a_bearer_token_placeholder_names_no_account(tmp_path: Path) -> None:
+    """Empty and fixed non-secret values are not one shared caller.
+
+    The generated launcher sets a fixed value as its key and as its auth token
+    because each harness requires the variable to be set; clients send ``EMPTY``
+    for "no key"; and the empty string is no value at all. Recording any of them
+    would merge every such session into one account, which is the collapse the
+    caller-identity rule exists to prevent.
+    """
+
+    async def exercise() -> None:
+        receipts = tmp_path / "requests.jsonl"
+        engine = _sse_engine()
+        async with (
+            _server(engine) as engine_url,
+            _router_with_receipts([Upstream(engine_url)], receipts) as app,
+        ):
+            for token in (b"EMPTY", b"clive", b"clive-no-auth", b""):
+                response = await _invoke(
+                    app,
+                    "POST",
+                    "/v1/chat/completions",
+                    _request_body(),
+                    headers=_bearer_headers(token=token),
+                )
+                assert _status(response) == 200
+
+        rows = _read_rows(receipts)
+        assert [row["account"] for row in rows] == [None, None, None, None]
+        assert [row["account_source"] for row in rows] == [None, None, None, None]
+
+    asyncio.run(exercise())
+
+
+def test_every_placeholder_the_launcher_sets_names_no_account() -> None:
+    """The placeholder set is checked against the launcher, not just asserted.
+
+    The generated launcher sets its key and its two auth-token values from fixed
+    strings that live in the launcher. Reading them back here means a launcher
+    value that changes without the router's placeholder set changing is caught,
+    rather than silently becoming one shared account.
+    """
+
+    from imas_ambix.agent.clive import generate_clive_script
+    from imas_ambix.agent.profile import SiteConfig
+
+    script = generate_clive_script(SiteConfig(global_origin="http://127.0.0.1:1"))
+    values = {b"clive-no-auth", b"clive"}
+    for value in values:
+        assert value.decode() in script, f"launcher no longer sets {value!r}"
+        assert request_receipts._bearer_token(b"Bearer " + value) is None
+    assert request_receipts._bearer_token(b"Bearer EMPTY") is None
+    assert request_receipts._bearer_token(b"Bearer ") is None
+
+
+def test_one_key_gives_one_label_in_two_separately_started_processes() -> None:
+    """The label is a plain digest, so it survives a router restart.
+
+    A per-process salt would give one key two labels across two router starts
+    and split its traffic. Two interpreters are started and each computes the
+    label from the same token through the module's own reader.
+    """
+    import os
+    import subprocess
+    import sys
+
+    repo_root = Path(__file__).resolve().parents[1]
+    program = (
+        "import sys\n"
+        "from imas_ambix.agent.request_receipts import caller_identity\n"
+        "label = caller_identity([(b'authorization', b'Bearer sk-sharing-42')])[2]\n"
+        "sys.stdout.write(label or '')\n"
+    )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(repo_root), env.get("PYTHONPATH", "")]
+    ).rstrip(os.pathsep)
+    labels = []
+    for _ in range(2):
+        result = subprocess.run(
+            [sys.executable, "-c", program],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=True,
+        )
+        labels.append(result.stdout.strip())
+    assert labels[0].startswith("key:")
+    assert labels[0] == labels[1]
+
+
+def test_a_token_text_reaches_no_record_callers_document_or_log(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The credential is absent from every artifact a reader can open.
+
+    The row keeps only the digest label, the callers document is built from
+    those rows, and nothing logs the header, so a real key's bytes survive
+    nowhere the router writes.
+    """
+    from imas_ambix.agent import lane_callers
+
+    async def exercise() -> None:
+        receipts = tmp_path / "requests.jsonl"
+        engine = _sse_engine()
+        async with (
+            _server(engine) as engine_url,
+            _router_with_receipts([Upstream(engine_url)], receipts) as app,
+        ):
+            for token in (b"sk-abcdefghijklmnopqrstuvwxyz", b"c" * 32):
+                await _invoke(
+                    app,
+                    "POST",
+                    "/v1/chat/completions",
+                    _request_body(),
+                    headers=_bearer_headers(token=token),
+                )
+
+    caplog.set_level(logging.DEBUG)
+    asyncio.run(exercise())
+
+    secrets = ("sk-abcdefghijklmnopqrstuvwxyz", "c" * 32)
+    record = "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted(tmp_path.iterdir())
+        if path.is_file()
+    )
+    document = json.dumps(lane_callers.callers_block(tmp_path, now=datetime.now(UTC)))
+    for secret in secrets:
+        assert secret not in record
+        assert secret not in document
+        assert secret not in caplog.text
+
+
 def test_the_gate_timeout_receipt_also_carries_the_session_identity(
     tmp_path: Path,
 ) -> None:
