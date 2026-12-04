@@ -1,0 +1,53 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [],
+  "completed_at": "2026-12-04T00:59:26.956Z",
+  "dispatched_at": "2026-12-04T00:52:30Z",
+  "findings": [
+    {
+      "file": "docs/evidence/archive/the-lane-restarts-from-git-and-home-landed.html",
+      "line": 119,
+      "severity": "non-blocking",
+      "text": "The record cites sha256 651d3e70\u2026 (serve) and 2b6b7622\u2026 (router) for the composed scripts, but neither digest appears in a retained gate log: the only record of the computation is the worker's tool call in stream.jsonl, the scripts lived in node-local scratch that has been removed, and because the scripts embed absolute worktree and home paths the digests are not reproducible by re-running the harness elsewhere. A reader cannot check this claim from the record; citing the byte counts alone, which the rehearsal log carries, would be checkable."
+    },
+    {
+      "file": "docs/evidence/archive/the-lane-restarts-from-git-and-home-landed.html",
+      "line": 142,
+      "severity": "non-blocking",
+      "text": "The done_when's negative control is 'the same dry run with the home copies also hidden fails', but the recorded stage-2 dry run exits 0 (script_bytes 11665 and 2434) in both stages; the failing arm is the submit-path start checks (checks_exit=1, FIRST-MISSING naming the sglang interpreter), not the dry run itself. The record discloses this explicitly and the pairing is the stronger instrument, but the literal measure the done_when names is not the one that was run."
+    }
+  ],
+  "justifications": {
+    "durability": "The only check that can redden is rehearsal/record_gate.sh, which lives in the run directory rather than the repository and does not assert that the read set is complete or that stage 2 fails, so a regression in the record's actual content would not be caught.",
+    "evidence": "The gate in rehearsal/record_gate.sh asserts only anchor uniqueness, HTML completeness and zero splice deletions (logs/s10-record-gate.log), so the done_when's substantive claims rest on the transcripts (logs/rehearsal.log, logs/negative-control.log) rather than on an assertion that would redden if the read set or stage results regressed.",
+    "fit": "The archive section follows the sibling conventions (data-evidence-origin=append, a section anchor matching the plan, h3 subsections), though the fragment at docs/evidence/fragments/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s10.html:5 ends without a trailing newline.",
+    "goal_fidelity": "docs/evidence/archive/the-lane-restarts-from-git-and-home-landed.html:62-113 lists each start-up file with location, fallback and mode, and the two stages at :116-160 show the composition and the missing-home failure the goal requires.",
+    "reuse": "The rehearsal harness (rehearsal/start_checks.py) calls the repository's own engine_environment_problems, weights_preflight, credentials_preflight and generate_*_script rather than restating their checks, and the landed diff adds no production definition that could duplicate one.",
+    "scope_discipline": "Every path in the diff (docs/evidence/archive/the-lane-restarts-from-git-and-home-landed.html and docs/evidence/fragments/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s10.html) is inside the manifest's declared write paths, and nothing outside them changed."
+  },
+  "project": "imas-ambix",
+  "review_run_id": "r-20261204T005147980053-review-of-the-lane-restarts-from-git-and-home-s10-b3a8c3156524",
+  "reviewed_base_sha": "1d5c99f4eb5fc0980fc8539345f8ca6dfe127700",
+  "reviewed_head_sha": "b3a8c31565247c1f347a99872b3d1f82f52f1239",
+  "reviewed_run_id": "r-20261201T013653252345-the-lane-restarts-from-git-and-home-s10",
+  "scores": {
+    "durability": 12,
+    "evidence": 15,
+    "fit": 17,
+    "goal_fidelity": 18,
+    "reuse": 20,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-04T01:58:00.000000+00:00",
+  "total": 102,
+  "verdicts": {
+    "diff": "Read all three commits against base 1d5c99f4e: a43bee559 splices the \u00a710 archive section, 857c8a7a1 adds the fragment, and b3a8c3156 amends the fragment to name revision a43bee55 and the 3 passed gate result; every line is inside the two declared evidence paths.",
+    "done_when": "The three clauses are each answered: the read set at landed.html:62-113, stage 1 composing both scripts with every start-up check green at landed.html:116-136, and stage 2 failing with FIRST-MISSING naming the sglang interpreter at landed.html:140-160, with jobs 1294597 and 1354153 RUNNING before and after (logs/live-jobs-after.log); the recorded gate (rehearsal/record_gate.sh -> logs/s10-record-gate.log:3 passed, EXIT=0) asserts the record's structure, not these substantive results.",
+    "goal": "The plan \u00a710 deliverable is a record of what a restart needs and where each item now lives, proved by a dry run against an empty shared directory; docs/evidence/archive/the-lane-restarts-from-git-and-home-landed.html:57-158 delivers a 19-row read set (consumer, file, location, second copy or regenerating command, mode) and the two-stage transcript.",
+    "manifest": "Read in full: it records status complete, tests naming rehearsal/record_gate.sh, test_logs naming logs/s10-record-gate.log (3 passed, 0 failed), and negative_control_log logs/negative-control.log (EXIT=1, FIRST-MISSING); it carries no baseline_suite or after_suite keys, so added_failure_count is 0 because no suite arm was armed, not because a red arm was reconciled.",
+    "write_paths": "Read the manifest's three declared paths; the delivered diff 1d5c99f4..b3a8c3156 touches only docs/evidence/archive/the-lane-restarts-from-git-and-home-landed.html (+105) and docs/evidence/fragments/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s10.html (+5), both declared, and writes no figure directory."
+  }
+}
