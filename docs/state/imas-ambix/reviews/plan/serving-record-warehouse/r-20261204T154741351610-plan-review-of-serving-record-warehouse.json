@@ -1,0 +1,102 @@
+{
+  "absent_items": [],
+  "completed_at": "2026-12-04T15:52:00.546Z",
+  "dispatched_at": "2026-12-04T15:48:16Z",
+  "findings": [
+    {
+      "anchor": "docs/plans/serving-record-warehouse.html:894",
+      "id": "done_when-1",
+      "reason": "the gate as written is unsatisfiable, so the worker would either add snapshots it was not told to add or weaken the assertion to whatever passes.",
+      "text": "\u00a725's done-when builds a 30-day index, applies the size bound and re-reads, asserting every row agrees to 0.1 percent; `trim_to_bound` deletes the samples **and** their hourly rollups together (`telemetry_index.py:1192`), and the only other source the code offers is a daily snapshot under home (`index_placement.read_window_rows`, `index_placement.py:225`, written one per UTC day by `index_placement.py:478`), so a test that trims without also taking snapshots cannot reach the asserted equality and will report \"not covered\" instead",
+      "type": "done_when",
+      "would_change": true
+    },
+    {
+      "anchor": "docs/plans/serving-record-warehouse.html:902",
+      "id": "reasoning-1",
+      "reason": "the filter list must exclude the launcher's own placeholder, and without that the section delivers less attribution than the header-only path it extends.",
+      "text": "\u00a727 records a bearer token as the account name, but the plan's own caller-identity decision states the generated launcher stamps `ANTHROPIC_AUTH_TOKEN` with the fixed string `clive-no-auth` on every session; that string is neither empty, nor `sk-`, nor over 64 characters, so every clive caller would be recorded under the single account `clive-no-auth`, which is exactly the one-bucket collapse the caller-identity decision exists to prevent (402 of 1,075 requests refused, 37.4%)",
+      "type": "reasoning",
+      "would_change": true
+    },
+    {
+      "anchor": "docs/plans/serving-record-warehouse.html:902",
+      "id": "reasoning-2",
+      "reason": "the assertion the gate rests on is false for the secrets most likely to be pasted, so the plan needs a name-shape rule (or a digest) rather than a placeholder list.",
+      "text": "\u00a727's done-when claims \"the token's value is written nowhere when it names no account, so a real secret pasted as a key is not recorded\", but the stated rejection rules \u2014 empty, `EMPTY`, `sk-`-prefixed, over 64 characters \u2014 pass any other credential: a 32-hex or UUID key, or a `gsk_`/`hf_` key, is under 64 characters and is not `sk-`-prefixed, so it is recorded verbatim as an account in the request record and in the published callers document",
+      "type": "reasoning",
+      "would_change": true
+    },
+    {
+      "anchor": "docs/plans/serving-record-warehouse.html:906",
+      "id": "reasoning-3",
+      "reason": "the worker would either edit a module it was not granted, or silently deliver half the stated artifact, and a reviewer could not tell which from the manifest.",
+      "text": "\u00a728's deliverable requires \"a request record and callers document that carry that user\", but `request_receipts.RequestRecord` (`request_receipts.py:183`) has no owner field and is written per request, before any per-cycle owner map exists, and `request_receipts.py` is absent from \u00a728's write paths (which name only `caller_owners.py`, `lane_callers.py`, `cli.py` and two tests), so the request record cannot carry the owner within the declared scope and only the callers document can",
+      "type": "reasoning",
+      "would_change": true
+    },
+    {
+      "anchor": "docs/plans/serving-record-warehouse.html:898",
+      "id": "done_when-2",
+      "reason": "one added instruction (capture the published document before the rebuild, and cite that copy) makes a control that currently depends on a transient artifact re-runnable by a later reader.",
+      "text": "\u00a726's negative control is \"the same comparison against the document as published before the rebuild\", but `~/public/imas-ambix/watch.json` is rewritten by the `publish-watch` cycle the plan itself describes (\u00a724), so unless the first step captures that file the pre-rebuild state is gone and the control cannot be run",
+      "type": "done_when",
+      "would_change": true
+    }
+  ],
+  "plan_commit": "e017693b349d554e51fb68aa61b1341f50cd8073",
+  "plan_fingerprint": "4e65f8c1f3fe6d54bd9b0370908ca315c5ad1759a1614de498c223b78e5de4f5",
+  "plan_slug": "serving-record-warehouse",
+  "plan_version": 287,
+  "project": "imas-ambix",
+  "responses": {},
+  "review_run_id": "r-20261204T154741351610-plan-review-of-serving-record-warehouse",
+  "reviewed_blob_sha": "7f7ed3b12accc9fa6d7b5ee85b08eafb185bf68b",
+  "rubric": "content",
+  "rubric_items": {
+    "anchors_resolve": "pass \u2014 every cited module resolves (`index_placement.py`, `telemetry_index.py`, `request_receipts.py`, `lane_callers.py`, `router.py`, `imas_ambix/agent/AGENTS.md`) and every cited test file exists; `caller_owners.py` is a new module, not a broken pointer, and `~/public/imas-ambix/watch.json` and `/work/projects/imas_gpu/agents/receipts/` both exist.",
+    "done_when": "a finding \u2014 \u00a725's gate trims the index and re-reads the ledger without saying how the trimmed hours remain answerable, and \u00a726's negative control names a document the publisher overwrites.",
+    "evidence_paths": "pass \u2014 \u00a726 writes `docs/evidence/archive/serving-record-warehouse-landed.html` on a durable path; the test-only nodes record their gates through the run manifest.",
+    "naming": "pass \u2014 the sections name records, quantities and tolerances; no plan label, ticket number or version tag reaches a symbol.",
+    "reasoning": "a finding \u2014 three of the endpoint claims do not hold against the code and the plan's own decisions: \u00a727 records a credential and collapses every clive session into one account, and \u00a728 asks a record outside its write paths to carry a user.",
+    "single_goal": "pass \u2014 each of \u00a725\u2013\u00a729 delivers one record or one view change, with gate conditions kept separate from the deliverable.",
+    "wiring": "pass \u2014 \u00a726\u2192\u00a725, \u00a729\u2192\u00a728 and \u00a730\u2192\u00a727,\u00a728 are all declared in `plan-section-depends-on` and every target node exists; \u00a727 amends the existing caller-identity decision rather than adding a dependency."
+  },
+  "section_digests": {
+    "_document": "8f1b5e7a4368049ea945478aad60ea0ef7e211b6f6757d223ec32c9b9d9c1aad",
+    "s1": "f0e6a1c8acb9f607124dc4f3def1f738e2a0bc52c579a2c0849a33c6fa1156fb",
+    "s10": "1509fe50d6cbdb1159da0bac7826bf9df43f73f13dc81d4b4a3c3c0d3926d315",
+    "s11": "f02a2d9d5ac0a9537cbc0c7c1127234686c6b35ebe9d5f28f2eb1dc890ba8349",
+    "s12": "c993e8c7a97750818ddad0ac8e3797052442f5dd3357a9b1336cd024ff90f8d3",
+    "s13": "0a80350dd120a399e1c304a1eed64f149a7e5f5f1ef41302cad6223dc985910e",
+    "s14": "65bc34f5b6d081374d8287c3a7e14dfa77b21b6ef0390d5e95961d81ded7114d",
+    "s15": "1d02ca1576af9e3b58c011e3b4c84ffb63870a92698492bd45a0bbfe48660ea0",
+    "s16": "59a48fb3793215455ca353b8188b5d155dec253814be9a4eea8d2f4eeb412fe1",
+    "s17": "a9272f7380fa7e5e98ccdb05c439a87545af549c2b868454c7fcbf8b5f205d73",
+    "s18": "429fc06f68195b5f8d203f2a7cecc6012761471232df3108082927ed9cf8f432",
+    "s19": "dc83604a90c46f7c6ef8e70e35cccf1230c480b513b218fc4744ddeeae9e6864",
+    "s2": "dd85bfd277fcf3eff4974460f080158cafc4ff9e584ca8799bbdf19223a0067f",
+    "s20": "8122e379cac4618fb3130fbbe0ee431d918ea6f19ac63f7dee6b4d54ff284566",
+    "s21": "072fad4f2605157b2b243b2b8688d099e0d0b27039e2c7a28f72c4ba47c72cf5",
+    "s22": "dcb9c5621fe840cebc332a1bdf759c38ee2063459be0e49715521a6eb64c8825",
+    "s23": "610b50ac6a385e642652eae78f628fddf9d43a5744bdad1097853a67bc474779",
+    "s24": "5737f1e3f5c4a3fd8708945d7d4a2c82f6fe72f812edd3e6a250137acaccc9a6",
+    "s25": "42fea0ece7b562199e0f8019303aa5ed8ab8963d53ac8902b2603f43776c5c9b",
+    "s26": "e7af0b3a1d7ccff505d5226584258d84c41fbd004b8647975867b7a1d6d04a3a",
+    "s27": "14dc2a517cbbfe30bd5db33d922ce77c3a906e31e73fa4165a1d36c7fede7f4a",
+    "s28": "a4554ca7b29593f48f050852e329a94eabab424b44538a011a894cb608c969af",
+    "s29": "60abe9b95d8784132ca113efb955a4b8a48d3f6a58e133e1ba51e7a1228a4175",
+    "s3": "dd2996924d4d122532e4de97c38a9cae83173c64b6409cc2135177861f392578",
+    "s30": "e6331445247b8a4df907707b642b01f58439c440024e60ab3f003069883437c0",
+    "s4": "59f727a99fef92f80127586b2833279df3aa59154895e05a2590e648232abfeb",
+    "s5": "07d984217f6f4d05e582e4d403dff88fd7c0627b3a2cceb36a0123131813e899",
+    "s6": "19d3648895b8aeee8beac762cb2ddb63ba248dec6485eb393625e0c9fd840c32",
+    "s7": "8de1f36a2db5f192d8a078c96c91f29a1d456c95b742332e6fb3854ee451cb78",
+    "s8": "6fa176e0365af868497abc3e4cb9e224032b3de82c337015be11061591c407c2",
+    "s9": "a29439d3d5c1417e8d6fdc357f0ab636deb86ddef8cdd6865c541773247886ef"
+  },
+  "status": "ready",
+  "times_source": "run-record",
+  "timestamp": "2026-12-04T15:54:21.869867+00:00",
+  "total": null
+}
