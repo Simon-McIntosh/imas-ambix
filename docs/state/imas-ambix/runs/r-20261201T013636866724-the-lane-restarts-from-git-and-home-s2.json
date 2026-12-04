@@ -3463,6 +3463,26 @@
     "reason": "corrective-run:resume",
     "verdict": "exempt"
   },
+  "integrated_gate_check": {
+    "base_verdict": "passed",
+    "exit_status": 0,
+    "failure_ids": [],
+    "finding": null,
+    "gate_command": "env -C /home/ITER/mcintos/Code/.reckon-worktrees/imas-ambix-0405601943d2/admission-service/the-lane-restarts-from-git-and-home-s2 PYTHONPATH=/home/ITER/mcintos/Code/.reckon-worktrees/imas-ambix-0405601943d2/admission-service/the-lane-restarts-from-git-and-home-s2 /home/ITER/mcintos/Code/imas-ambix/.venv/bin/python -m pytest -p no:cacheprovider -q tests/test_agent_launcher_location.py tests/test_refresh_clive_context_window.py tests/test_agent_clive_modes.py tests/test_agent_clive_catalog_retry.py tests/test_agent.py::test_siteconfig_launcher_paths tests/test_agent.py::test_clive_deploy_writes_one_launcher",
+    "integrated_revision": "4c6453f4a72eb2206426cfe72bcd167f638fc245",
+    "integrated_verdict": "passed",
+    "log_path": "/home/ITER/mcintos/.config/reckon/crew/archive/runs/r-20261201T013636866724-the-lane-restarts-from-git-and-home-s2/review-landing/gate-4c6453f4a72eb2206426cfe72bcd167f638fc245.log",
+    "measure_partition": "all_debug",
+    "ok": true,
+    "ran": true,
+    "reason": "",
+    "replayed_command": "sh -c 'env -C . PYTHONPATH=. ./.venv/bin/python -m pytest -p no:cacheprovider -q tests/test_agent_launcher_location.py tests/test_refresh_clive_context_window.py tests/test_agent_clive_modes.py tests/test_agent_clive_catalog_retry.py tests/test_agent.py::test_siteconfig_launcher_paths tests/test_agent.py::test_clive_deploy_writes_one_launcher'",
+    "timed_out": false,
+    "worktree_roots_rewritten": [
+      "/home/ITER/mcintos/Code/.reckon-worktrees/imas-ambix-0405601943d2/admission-service/the-lane-restarts-from-git-and-home-s2",
+      "/home/ITER/mcintos/Code/imas-ambix"
+    ]
+  },
   "lane": "clive",
   "lane_advisory": {
     "backend": "clive",
