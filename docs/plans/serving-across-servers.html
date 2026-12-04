@@ -20,11 +20,11 @@
   <meta name="plan-owner" content="Simon McIntosh">
   <meta name="plan-tags" content="agent-serving,gpu-deployment,telemetry">
   <meta name="plan-after" content="local-lane-admission-control#s14,local-lane-admission-control">
-  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;done&quot;,&quot;s11&quot;:&quot;implementable&quot;,&quot;s12&quot;:&quot;done&quot;,&quot;s13&quot;:&quot;done&quot;,&quot;s14&quot;:&quot;done&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;done&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;done&quot;,&quot;s9&quot;:&quot;done&quot;}">
+  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;done&quot;,&quot;s11&quot;:&quot;done&quot;,&quot;s12&quot;:&quot;done&quot;,&quot;s13&quot;:&quot;done&quot;,&quot;s14&quot;:&quot;done&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;done&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;done&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;done&quot;,&quot;s9&quot;:&quot;done&quot;}">
   <title>Serving Across Servers | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="109">
+<meta name="plan-version" content="110">
 <meta name="plan-modified" content="2026-12-04">
 <meta name="plan-section-depends-on" content="{&quot;s9&quot;:[&quot;serving-across-servers#s8&quot;],&quot;s10&quot;:[&quot;serving-across-servers#s3&quot;,&quot;serving-across-servers#s9&quot;],&quot;s14&quot;:[&quot;serving-across-servers#s5&quot;,&quot;serving-across-servers#s6&quot;,&quot;serving-across-servers#s9&quot;,&quot;serving-across-servers#s10&quot;],&quot;s15&quot;:[&quot;serving-across-servers#s16&quot;,&quot;serving-across-servers#s5&quot;],&quot;s7&quot;:[&quot;serving-across-servers#s5&quot;],&quot;s4&quot;:[&quot;serving-across-servers#s16&quot;],&quot;s5&quot;:[&quot;serving-across-servers#s4&quot;,&quot;serving-across-servers#s9&quot;],&quot;s6&quot;:[&quot;serving-across-servers#s9&quot;]}">
 </head>
@@ -581,7 +581,7 @@ history 30m   dsv4.1 gpu-0003   ▁▂▃▅▇█████████▇▆
     </ul>
 
     <h2 id="s11">&sect;11 &mdash; Rollout, and who does each step</h2>
-<section data-reckon="section" data-id="s11" data-effort-hours="1.0" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="standard" data-capability-verification="strict" data-capability-risk="elevated" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s11" data-effort-hours="1.0" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="standard" data-capability-verification="strict" data-capability-risk="elevated" data-status="done" data-links=""></section>
     <ol>
       <li><strong>No service impact.</strong> On today's single engine nothing in this step remains to
       build: &sect;3, &sect;6, &sect;8, &sect;9, &sect;10 and &sect;13 have landed, and their
@@ -816,7 +816,10 @@ history 30m   dsv4.1 gpu-0003   ▁▂▃▅▇█████████▇▆
     <div class="r-comment-body"><p>Review of serving-across-servers-s11 at db1cc07a scores goal_fidelity 15, evidence 14, scope_discipline 19, durability 12, fit 17, reuse 20 (total 97); two non-blocking findings, both on the evidence fragment (an uncaptured B300/scheduler claim and a missing final newline).</p></div>
 </div>
 <div class="r-comment" data-section="s11" data-id="c-run-r-20261201T013631502324-serving-across-servers-s11" data-who="reckon-build" data-when="2026-12-03T12:37:32.744Z">
-    <div class="r-comment-body"><p>Rollout state verified and its three negative controls fired on the live lane document: keys 34 with the pools index and no schema-version key, dispatch reader unknown_fields [] (H200 gate width 12, effective 12), the admission-removed copy reports {&quot;missing_after&quot;:[&quot;admission&quot;]} with all eight admission fields unknown, and a document aged 135 s against a 45 s shelf life reports stale (fresh copy reports stale false); step 5 searched dotfiles, reckon and imas-ambix and found no production reader of agent watch --live; the router catalog lists one H200 engine and the scheduler holds no B300 node, so the operator lane cycle and the B300/wait-for-engines steps remain outward work recorded in the fragment.</p></div>
+    <div class="r-comment-body"><p>Rollout state verified and its three negative controls fired on the live lane document: keys 34 with the pools index and no schema-version key, dispatch reader unknown_fields [] (H200 gate width 12, effective 12), the admission-removed copy reports {"missing_after":["admission"]} with all eight admission fields unknown, and a document aged 135 s against a 45 s shelf life reports stale (fresh copy reports stale false); step 5 searched dotfiles, reckon and imas-ambix and found no production reader of agent watch --live; the router catalog lists one H200 engine and the scheduler holds no B300 node, so the operator lane cycle and the B300/wait-for-engines steps remain outward work recorded in the fragment.</p></div>
+</div>
+<div class="r-comment" data-section="s11" data-id="c-close-s11" data-who="reckon-build" data-when="2026-12-04T00:19:22.901331+00:00">
+    <div class="r-comment-body"><p>Landed r-20261201T013631502324-serving-across-servers-s11 on the measured suite pair; <a href="/imas-ambix/evidence/archive/serving-across-servers-landed.html#serving-across-servers-s11">evidence</a></p></div>
 </div>
 <div class="r-comment" data-section="s13" data-id="c-run-r-20261023T002158238433-review-of-callers-report-account-bb4e55f00161" data-who="reckon-build" data-when="2026-10-23T00:44:09.845Z">
     <div class="r-comment-body"><p>independent review recorded for r-20261022T234915855394-callers-report-account over commits 12bf8d57dc35c9df26b1fcc8c3830e0c713e60d6..bb4e55f001614229e4578cb4d6c9fc1c10956d07; status parsed, scores goal_fidelity 19, evidence 15, scope_discipline 20, durability 15, fit 18, reuse 19, added_failure_count 0 with empty ids (the reviewed manifest names no base arm); four follow-on findings and none blocking: the gate log names revision 8b230d69 rather than the promoted head, the manifest quotes 45.95s and the landed fragment 54.79s for a gate log whose own summary reads 56.45s, and the launcher's outside-a-repository fallback at imas_ambix/agent/clive.py:974 is guarded by no test</p></div>
