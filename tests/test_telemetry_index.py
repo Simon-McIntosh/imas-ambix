@@ -2225,3 +2225,102 @@ def test_forget_removes_samples_kept_under_a_source_previous_path(tmp_path):
         assert index.forget([segment]) == 1
         assert index.sample_count() == 0, "samples under the pre-roll path survived"
         assert index._conn.execute("SELECT count(*) FROM source").fetchone()[0] == 0
+
+
+def _long_rows(days: int = 3, spacing: float = 300.0) -> list[dict]:
+    """A continuous serve long enough that a bound must shed real history."""
+    steps = int(days * 86400 / spacing)
+    return [_row(step * spacing) for step in range(steps)]
+
+
+def test_a_trim_moves_each_shed_hour_into_the_durable_summary(tmp_path):
+    """Shedding an hour's samples keeps what that hour totalled.
+
+    The hourly summary is the only record of a shed hour, so the pass must copy
+    it out of the way before the samples go. A bound small enough to cut inside
+    a three-day record proves the move: the summary survives, the samples do
+    not, and the counter still reads the same across the whole span it covered.
+    """
+    source = tmp_path / "serve.jsonl"
+    _write(source, _long_rows())
+    with TelemetryIndex(tmp_path / "index.db") as index:
+        index.ingest([source])
+        total_before = index.partitioned_total(
+            "engine.prompt_tokens", _at(0), _at(3 * 86400)
+        )
+        mean_before = index.time_weighted_mean(
+            "num_requests_running", _at(0), _at(3 * 86400)
+        )
+        samples_before = index.sample_count()
+        report = index.trim_to_bound(index.index_bytes() // 2)
+
+        assert report.samples_removed > 0
+        assert index.sample_count() < samples_before
+        durable = index._conn.execute(
+            "SELECT COUNT(*) FROM durable_rollup WHERE segments IS NOT NULL"
+        ).fetchone()[0]
+        assert durable > 0, "a shed hour left no summary behind"
+        # The summary of a shed hour is not also left in the hourly table, or
+        # the two would describe the same stretch twice.
+        overlapped = index._conn.execute(
+            "SELECT COUNT(*) FROM hourly_rollup h JOIN durable_rollup d "
+            "ON d.host = h.host AND d.boot_id = h.boot_id AND d.inode = h.inode "
+            "AND d.name_id = h.name_id AND d.hour = h.hour"
+        ).fetchone()[0]
+        assert overlapped == 0
+
+        total_after = index.partitioned_total(
+            "engine.prompt_tokens", _at(0), _at(3 * 86400)
+        )
+        mean_after = index.time_weighted_mean(
+            "num_requests_running", _at(0), _at(3 * 86400)
+        )
+
+    assert total_after.total == total_before.total
+    assert total_after.coverage == total_before.coverage
+    assert mean_after == pytest.approx(mean_before)
+
+
+def test_forget_drops_the_durable_summary_of_a_shed_source(tmp_path):
+    """A source that is forgotten leaves no summary answering for it."""
+    source = tmp_path / "serve.jsonl"
+    _write(source, _long_rows())
+    with TelemetryIndex(tmp_path / "index.db") as index:
+        index.ingest([source])
+        index.trim_to_bound(index.index_bytes() // 2)
+        assert index._conn.execute(
+            "SELECT COUNT(*) FROM durable_rollup"
+        ).fetchone()[0] > 0
+
+        assert index.forget([source]) == 1
+        assert index._conn.execute(
+            "SELECT COUNT(*) FROM durable_rollup"
+        ).fetchone()[0] == 0
+        assert index.sample_count() == 0
+
+
+def test_rebuild_drops_the_durable_summaries_and_reproduces_the_record(
+    tmp_path,
+):
+    """A rebuild starts from the record, not from summaries it never made."""
+    source = tmp_path / "serve.jsonl"
+    rows = _long_rows()
+    _write(source, rows)
+    with TelemetryIndex(tmp_path / "index.db") as index:
+        index.ingest([source])
+        index.trim_to_bound(index.index_bytes() // 2)
+        assert index._conn.execute(
+            "SELECT COUNT(*) FROM durable_rollup"
+        ).fetchone()[0] > 0
+        expected = index.partitioned_total(
+            "engine.prompt_tokens", _at(0), _at(3 * 86400)
+        ).total
+
+        index.rebuild([source])
+        assert index.sample_count() == len(rows)
+        assert index._conn.execute(
+            "SELECT COUNT(*) FROM durable_rollup"
+        ).fetchone()[0] == 0
+        assert index.partitioned_total(
+            "engine.prompt_tokens", _at(0), _at(3 * 86400)
+        ).total == expected
