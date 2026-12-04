@@ -1,0 +1,147 @@
+{
+  "absent_items": [],
+  "completed_at": "2026-12-04T22:36:21.605Z",
+  "dispatched_at": "2026-12-04T22:26:53Z",
+  "findings": [
+    {
+      "anchor": "docs/plans/serving-record-warehouse.html:902",
+      "id": "reasoning-1",
+      "reason": "a node implementing the single string named leaves the other placeholder to produce one merged account for every session on that path, which is exactly the merge the clause exists to prevent.",
+      "text": "s27's done-when excludes \"the fixed string the generated launcher sets on every clive session\", but the generated launcher sets two different placeholders: KEY=\"clive-no-auth\" (imas_ambix/agent/clive.py:944, used for the global service and for the bare API-key path) and ANTHROPIC_AUTH_TOKEN=\"clive\" (imas_ambix/agent/clive.py:1050, the local-proxy path)",
+      "type": "reasoning",
+      "would_change": true
+    },
+    {
+      "anchor": "docs/plans/serving-record-warehouse.html:902",
+      "id": "done_when-1",
+      "reason": "the section's whole purpose is to end fragmentation of callers across the record, and as written a node can pass the gate while re-creating that fragmentation at each router start.",
+      "text": "the done-when asserts only that two requests carrying the same token share one label, while the same section states the change takes effect at the router's next start; a per-process salt satisfies every stated test and splits one caller's history into two accounts across that restart",
+      "type": "done_when",
+      "would_change": true
+    },
+    {
+      "anchor": "docs/plans/serving-record-warehouse.html:902",
+      "id": "reasoning-2",
+      "reason": "the guarantee is the stated reason for storing a digest rather than the key text, so if it does not hold the plan should scope the claim to secrets of adequate length rather than promise an irreversibility the digest cannot give.",
+      "text": "the deliverable states \"one key always gives one label and no label gives back a key\", but the plan sets no minimum on the token's entropy and keeps the launcher's short placeholders as the only rejected values, so the label of a short human-chosen key is recoverable by enumerating candidates and hashing them",
+      "type": "reasoning",
+      "would_change": true
+    }
+  ],
+  "plan_commit": "e62e5ce7bc8ea2571a116cebe423ea30e42044e0",
+  "plan_fingerprint": "9b133c79f1aac2c32b6ff9c4bb391c93a4facec3a0246cc1a78556b25d42d337",
+  "plan_slug": "serving-record-warehouse",
+  "plan_version": 288,
+  "project": "imas-ambix",
+  "response_events": [
+    {
+      "action": "acted",
+      "by": "",
+      "commit": "e62e5ce7bc8ea2571a116cebe423ea30e42044e0",
+      "commit_basis": "edit",
+      "finding": "reasoning-1",
+      "note": "s27 now excludes every placeholder the generated launcher sets, on each of its launch paths, with a test per path",
+      "reason": "",
+      "when": "2026-12-04T22:37:28.017576+00:00"
+    },
+    {
+      "action": "acted",
+      "by": "",
+      "commit": "e62e5ce7bc8ea2571a116cebe423ea30e42044e0",
+      "commit_basis": "edit",
+      "finding": "done_when-1",
+      "note": "s27 done-when now requires the same token to give the same label in two separate router processes",
+      "reason": "",
+      "when": "2026-12-04T22:37:30.541508+00:00"
+    },
+    {
+      "action": "acted",
+      "by": "",
+      "commit": "e62e5ce7bc8ea2571a116cebe423ea30e42044e0",
+      "commit_basis": "edit",
+      "finding": "reasoning-2",
+      "note": "s27 drops the irreversibility claim; it promises only that the token text is never recorded and says a short chosen key is a name, not a secret",
+      "reason": "",
+      "when": "2026-12-04T22:37:33.011745+00:00"
+    }
+  ],
+  "responses": {
+    "done_when-1": {
+      "action": "acted",
+      "by": "",
+      "commit": "e62e5ce7bc8ea2571a116cebe423ea30e42044e0",
+      "commit_basis": "edit",
+      "note": "s27 done-when now requires the same token to give the same label in two separate router processes",
+      "reason": "",
+      "when": "2026-12-04T22:37:30.541508+00:00"
+    },
+    "reasoning-1": {
+      "action": "acted",
+      "by": "",
+      "commit": "e62e5ce7bc8ea2571a116cebe423ea30e42044e0",
+      "commit_basis": "edit",
+      "note": "s27 now excludes every placeholder the generated launcher sets, on each of its launch paths, with a test per path",
+      "reason": "",
+      "when": "2026-12-04T22:37:28.017576+00:00"
+    },
+    "reasoning-2": {
+      "action": "acted",
+      "by": "",
+      "commit": "e62e5ce7bc8ea2571a116cebe423ea30e42044e0",
+      "commit_basis": "edit",
+      "note": "s27 drops the irreversibility claim; it promises only that the token text is never recorded and says a short chosen key is a name, not a secret",
+      "reason": "",
+      "when": "2026-12-04T22:37:33.011745+00:00"
+    }
+  },
+  "review_path": "/home/ITER/mcintos/.config/reckon/crew/reviews/imas-ambix/plan-serving-record-warehouse.v288.json",
+  "review_run_id": "r-20261204T222627642884-plan-review-of-serving-record-warehouse",
+  "reviewed_blob_sha": "00189c143dd90c90e3169018a625cb4a0e7d74f0",
+  "rubric": "content",
+  "rubric_items": {
+    "anchors_resolve": "pass \u2014 every cited write path (telemetry_index.py, watch.py, index_placement.py, request_receipts.py, router.py, AGENTS.md and the four named test modules) exists, and the caller-identity decision at plan.html:918 resolves.",
+    "done_when": "a finding \u2014 s27's done-when tests two requests in one process but never pins the label across the router restart the same section names.",
+    "evidence_paths": "pass \u2014 neither unit introduces an evidence path; its gates are tests and logs under the repository's own test tree, not a scratchpad.",
+    "naming": "pass \u2014 the changed text carries no plan labels, stage names or ticket numbers; the launcher placeholder is referred to by description rather than by its literal value.",
+    "reasoning": "findings \u2014 s27 treats the launcher's fixed placeholder as one string when the launcher sets two, and its \"no label gives back a key\" guarantee does not hold for a low-entropy token.",
+    "single_goal": "pass \u2014 s25 delivers one measure (ledger rows equal after the bound sheds their hours) and s27 one record field (a key-derived account).",
+    "wiring": "pass \u2014 the changed units keep their declared relationships (s26 depends on s25; s30 depends on s27 and s28 at plan.html:28), and neither unit needs an upstream that is absent."
+  },
+  "section_digests": {
+    "_document": "8f1b5e7a4368049ea945478aad60ea0ef7e211b6f6757d223ec32c9b9d9c1aad",
+    "s1": "f0e6a1c8acb9f607124dc4f3def1f738e2a0bc52c579a2c0849a33c6fa1156fb",
+    "s10": "1509fe50d6cbdb1159da0bac7826bf9df43f73f13dc81d4b4a3c3c0d3926d315",
+    "s11": "f02a2d9d5ac0a9537cbc0c7c1127234686c6b35ebe9d5f28f2eb1dc890ba8349",
+    "s12": "c993e8c7a97750818ddad0ac8e3797052442f5dd3357a9b1336cd024ff90f8d3",
+    "s13": "0a80350dd120a399e1c304a1eed64f149a7e5f5f1ef41302cad6223dc985910e",
+    "s14": "65bc34f5b6d081374d8287c3a7e14dfa77b21b6ef0390d5e95961d81ded7114d",
+    "s15": "1d02ca1576af9e3b58c011e3b4c84ffb63870a92698492bd45a0bbfe48660ea0",
+    "s16": "59a48fb3793215455ca353b8188b5d155dec253814be9a4eea8d2f4eeb412fe1",
+    "s17": "a9272f7380fa7e5e98ccdb05c439a87545af549c2b868454c7fcbf8b5f205d73",
+    "s18": "429fc06f68195b5f8d203f2a7cecc6012761471232df3108082927ed9cf8f432",
+    "s19": "dc83604a90c46f7c6ef8e70e35cccf1230c480b513b218fc4744ddeeae9e6864",
+    "s2": "dd85bfd277fcf3eff4974460f080158cafc4ff9e584ca8799bbdf19223a0067f",
+    "s20": "8122e379cac4618fb3130fbbe0ee431d918ea6f19ac63f7dee6b4d54ff284566",
+    "s21": "072fad4f2605157b2b243b2b8688d099e0d0b27039e2c7a28f72c4ba47c72cf5",
+    "s22": "dcb9c5621fe840cebc332a1bdf759c38ee2063459be0e49715521a6eb64c8825",
+    "s23": "610b50ac6a385e642652eae78f628fddf9d43a5744bdad1097853a67bc474779",
+    "s24": "5737f1e3f5c4a3fd8708945d7d4a2c82f6fe72f812edd3e6a250137acaccc9a6",
+    "s25": "260a7efd799953b2d062a41b12935ea11ff828f29e093136aa0c7413feaecbd8",
+    "s26": "267a0eb61bbf66f6554b198bad3f0b7bba264140ee431fc38cd5ce1de42b7b2a",
+    "s27": "ddc24ec560431ee58fdf9f43df4a510208ce0e8667c4c8828559a1a0d95618a7",
+    "s28": "39d2854d2de9c1687469b7c260326f00160a5586516ddc673ba8dec77569d2d3",
+    "s29": "60abe9b95d8784132ca113efb955a4b8a48d3f6a58e133e1ba51e7a1228a4175",
+    "s3": "dd2996924d4d122532e4de97c38a9cae83173c64b6409cc2135177861f392578",
+    "s30": "e6331445247b8a4df907707b642b01f58439c440024e60ab3f003069883437c0",
+    "s4": "59f727a99fef92f80127586b2833279df3aa59154895e05a2590e648232abfeb",
+    "s5": "07d984217f6f4d05e582e4d403dff88fd7c0627b3a2cceb36a0123131813e899",
+    "s6": "19d3648895b8aeee8beac762cb2ddb63ba248dec6485eb393625e0c9fd840c32",
+    "s7": "8de1f36a2db5f192d8a078c96c91f29a1d456c95b742332e6fb3854ee451cb78",
+    "s8": "6fa176e0365af868497abc3e4cb9e224032b3de82c337015be11061591c407c2",
+    "s9": "a29439d3d5c1417e8d6fdc357f0ab636deb86ddef8cdd6865c541773247886ef"
+  },
+  "status": "ready",
+  "times_source": "run-record",
+  "timestamp": "2026-12-04T22:36:02.785777+00:00",
+  "total": null
+}
