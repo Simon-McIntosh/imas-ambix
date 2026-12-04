@@ -26,8 +26,8 @@
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="20">
-<meta name="plan-modified" content="2026-12-03">
+<meta name="plan-version" content="21">
+<meta name="plan-modified" content="2026-12-04">
 </head>
 <body>
   <main class="plan-doc">
@@ -107,6 +107,9 @@
 </section>
 
     <section data-reckon="comments" id="comments" class="r-comments">
+<div class="r-comment" data-section="s2" data-id="c-run-r-20261203T223833526764-review-of-the-lane-restarts-from-git-and-home-s2-0323936cab8e" data-who="reckon-build" data-when="2026-12-03T22:52:41.879Z">
+    <div class="r-comment-body"><p>Reviewed r-20261201T013636866724 at base 87821fe38c7cc98301ad66b70a8444ca56457310 and head 0323936cab8ec80f6640b839e0812aee02c0ea78: scores goal_fidelity 13, evidence 15, scope_discipline 17, durability 18, fit 14, reuse 19; one blocking finding (scripts/refresh_clive_context_window.py:30 still defaults to the removed launcher path) and two non-blocking (imas_ambix/agent/profile.py:969 changelog prose; head-gate.log:4 truncated command line); added_failure_count 0</p></div>
+</div>
 <div class="r-comment" data-section="s3" data-id="c-run-r-20261203T122653299304-review-of-the-lane-restarts-from-git-and-home-s3-8b38c074c581" data-who="reckon-build" data-when="2026-12-03T12:42:45.177Z">
     <div class="r-comment-body"><p>Reviewed run r-20261201T013639381587-the-lane-restarts-from-git-and-home-s3 at base 87821fe38c7c..head 8b38c074c581 into "the-lane-restarts-from-git-and-home" §3: scores goal_fidelity 18, evidence 16, scope_discipline 16, durability 18, fit 18, reuse 19; added_failure_count 0; four non-blocking findings, none blocking.</p></div>
 </div>
@@ -152,6 +155,12 @@
 <div class="r-comment" data-section="s6" data-id="c-close-s6" data-who="reckon-build" data-when="2026-12-03T22:32:14.813921+00:00">
     <div class="r-comment-body"><p>Landed r-20261201T013645970262-the-lane-restarts-from-git-and-home-s6 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s6">evidence</a></p></div>
 </div>
+<div class="r-comment" data-section="s7" data-id="c-run-r-20261203T223740233115-review-of-the-lane-restarts-from-git-and-home-s7-22f71ac6991a" data-who="reckon-build" data-when="2026-12-03T22:46:15.886Z">
+    <div class="r-comment-body"><p>Reviewed r-20261201T013649233383-the-lane-restarts-from-git-and-home-s7 at base 87821fe38c7cc98301ad66b70a8444ca56457310 and head 22f71ac6991ae8f257e1c54cad9ff7bd8dd1a3fa: scores goal_fidelity 18, evidence 14, scope_discipline 20, durability 15, fit 16, reuse 20; added_failure_count 0; four non-blocking findings, none blocking.</p></div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-run-r-20261201T013649233383-the-lane-restarts-from-git-and-home-s7" data-who="reckon-build" data-when="2026-12-03T12:34:34.622Z">
+    <div class="r-comment-body"><p>Each profile-named engine now carries a committed record rebuilt-verified at serve submit. vllm (195 packages) and sglang (206) records were taken from their live environments and verify against them with no differences; ktransformers (221 packages) was resolved from its declared dependencies because no environment exists for it. The check runs inside the existing pre-submit validation the serve, key and restart commands call, refuses naming the first difference or the missing record, and prints the `agent setup &lt;engine&gt; --record` remedy; a test builds a small environment from a record in a temporary directory, alters one package, and requires acceptance, refusal naming that package, and refusal naming an absent record. Gate: 7 passed at e097488e on rigel, ruff clean over imas_ambix and tests. Negative control at 87821fe3 accepts the same altered environment.</p></div>
+</div>
 <div class="r-comment" data-section="s8" data-id="c-run-r-20261203T124858341899-review-of-the-lane-restarts-from-git-and-home-s8-b71f8d254730" data-who="reckon-build" data-when="2026-12-03T13:04:26.743Z">
     <div class="r-comment-body"><p>Reviewed r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8 at b71f8d2547308e23d8f0bfe8d1c92142002c4951 (base 87821fe38c7cc98301ad66b70a8444ca56457310): the one-gigabyte bound, its WAL accounting, the whole-hour cut, the 24-hour retained floor and the negative control all hold, with two non-blocking findings — the snapshot read path has no production caller, and a window straddling the retained floor is answered only in part.</p></div>
 </div>
@@ -160,12 +169,6 @@
 </div>
 <div class="r-comment" data-section="s8" data-id="c-close-s8" data-who="reckon-build" data-when="2026-12-03T22:36:41.569601+00:00">
     <div class="r-comment-body"><p>Landed r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s8">evidence</a></p></div>
-</div>
-<div class="r-comment" data-section="s7" data-id="c-run-r-20261203T223740233115-review-of-the-lane-restarts-from-git-and-home-s7-22f71ac6991a" data-who="reckon-build" data-when="2026-12-03T22:46:15.886Z">
-    <div class="r-comment-body"><p>Reviewed r-20261201T013649233383-the-lane-restarts-from-git-and-home-s7 at base 87821fe38c7cc98301ad66b70a8444ca56457310 and head 22f71ac6991ae8f257e1c54cad9ff7bd8dd1a3fa: scores goal_fidelity 18, evidence 14, scope_discipline 20, durability 15, fit 16, reuse 20; added_failure_count 0; four non-blocking findings, none blocking.</p></div>
-</div>
-<div class="r-comment" data-section="s2" data-id="c-run-r-20261203T223833526764-review-of-the-lane-restarts-from-git-and-home-s2-0323936cab8e" data-who="reckon-build" data-when="2026-12-03T22:52:41.879Z">
-    <div class="r-comment-body"><p>Reviewed r-20261201T013636866724 at base 87821fe38c7cc98301ad66b70a8444ca56457310 and head 0323936cab8ec80f6640b839e0812aee02c0ea78: scores goal_fidelity 13, evidence 15, scope_discipline 17, durability 18, fit 14, reuse 19; one blocking finding (scripts/refresh_clive_context_window.py:30 still defaults to the removed launcher path) and two non-blocking (imas_ambix/agent/profile.py:969 changelog prose; head-gate.log:4 truncated command line); added_failure_count 0</p></div>
 </div>
 </section>
   </main>
