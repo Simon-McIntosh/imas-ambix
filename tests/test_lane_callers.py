@@ -30,6 +30,7 @@ def _row(
     session: str | None = None,
     run_id: str | None = None,
     host: str = "10.154.6.12",
+    port: int = 40000,
     agent: str = "claude-cli/2.1.302 (external, sd",
     prompt: int | None = 1000,
     sample_fraction: float = 1.0,
@@ -52,7 +53,7 @@ def _row(
         "time_to_first_token_s": 0.5,
         "duration_s": duration,
         "gate_wait_s": wait,
-        "caller_hint": f"{host}:40000|{agent}",
+        "caller_hint": f"{host}:{port}|{agent}",
         "run_id": run_id,
         "coordinator_session": session,
         "status": "completed",
@@ -1193,3 +1194,135 @@ def test_requests_queued_at_a_full_gate_do_not_count_as_requests_in_use(
     assert account["in_service"] == pytest.approx(2.0)
     (project,) = block["projects"]
     assert project["in_service"] == pytest.approx(2.0)
+
+
+def _map(*connections: tuple[str, int, str], state: str = "measured") -> dict:
+    """A caller-owner page naming the account that owns each connection."""
+    return {
+        "state": state,
+        "refreshed_at": "2026-10-18T18:39:30Z",
+        "life_seconds": 180.0,
+        "hosts": [{"host": "10.154.6.12", "state": "read", "reason": None,
+                   "connections": len(connections)}],
+        "connections": [
+            {"host": host, "port": port, "user": user}
+            for host, port, user in connections
+        ],
+    }
+
+
+def test_a_caller_with_no_account_takes_the_owner_of_its_connection(
+    tmp_path: Path,
+) -> None:
+    """The row reports no account, and the map names the one holding the socket."""
+    _write(tmp_path, [_row(10, duration=60, host="10.154.6.12", port=41234)])
+    block = callers_block(
+        tmp_path, now=NOW, owners=_map(("10.154.6.12", 41234, "someone"))
+    )
+
+    (caller,) = block["callers"]
+    assert caller["account"] == lane_callers.UNATTRIBUTED
+    assert caller["user"] == "someone"
+    assert "users" not in caller
+
+
+def test_a_reported_account_is_kept_and_no_owner_overrides_it(tmp_path: Path) -> None:
+    """A row that reported an account keeps it, even where a map names another."""
+    _write(tmp_path, [_row(10, duration=60, account="crew", project="p")])
+    block = callers_block(
+        tmp_path, now=NOW, owners=_map(("10.154.6.12", 40000, "someone"))
+    )
+
+    (caller,) = block["callers"]
+    assert caller["account"] == "crew"
+    assert caller["user"] is None
+
+
+def test_a_map_whose_connection_is_not_the_row_s_owns_nobody(tmp_path: Path) -> None:
+    """Port numbers repeat across hosts, so a lookup never crosses them."""
+    _write(tmp_path, [_row(10, duration=60, host="10.154.6.12", port=40000)])
+    block = callers_block(
+        tmp_path, now=NOW, owners=_map(("10.154.9.9", 40000, "someone"))
+    )
+
+    (caller,) = block["callers"]
+    assert caller["user"] == "unknown"
+
+
+@pytest.mark.parametrize("state", ["absent", "stale", "unreadable", "unread"])
+def test_a_map_that_cannot_name_the_owner_reads_unknown(
+    tmp_path: Path, state: str
+) -> None:
+    """An absent or expired page leaves the caller unknown, never blank."""
+    _write(tmp_path, [_row(10, duration=60, host="10.154.6.12", port=41234)])
+    page = {"state": state, "reason": "the map does not stand"}
+    if state == "stale":
+        page = _map(("10.154.6.12", 41234, "someone"), state="stale")
+
+    block = callers_block(tmp_path, now=NOW, owners=page)
+
+    (caller,) = block["callers"]
+    assert caller["user"] == "unknown"
+
+
+def test_a_group_spanning_two_owners_names_the_dominant_and_lists_both(
+    tmp_path: Path,
+) -> None:
+    """One session whose two connections are held by different accounts."""
+    rows = [
+        _row(10, duration=60, host="10.154.6.12", port=41000),
+        _row(20, duration=60, host="10.154.6.12", port=41000),
+        _row(30, duration=60, host="10.154.6.12", port=42000),
+    ]
+    _write(tmp_path, rows)
+    block = callers_block(
+        tmp_path,
+        now=NOW,
+        owners=_map(
+            ("10.154.6.12", 41000, "first"),
+            ("10.154.6.12", 42000, "second"),
+        ),
+    )
+
+    (caller,) = block["callers"]
+    assert caller["user"] == "first"
+    assert caller["users"] == ["first", "second"]
+
+
+def test_an_unread_host_is_stated_beside_the_figures(tmp_path: Path) -> None:
+    """A host that could not be read says so, and its callers read unknown."""
+    _write(tmp_path, [_row(10, duration=60, host="10.154.6.12", port=41234)])
+    page = _map(state="measured")
+
+    block = callers_block(tmp_path, now=NOW, owners=page)
+
+    assert block["owners"]["state"] == "measured"
+    assert block["owners"]["hosts"][0]["host"] == "10.154.6.12"
+    assert block["owners"]["hosts"][0]["state"] == "read"
+    assert block["callers"][0]["user"] == "unknown"
+
+
+def test_without_a_map_the_block_is_unchanged(tmp_path: Path) -> None:
+    """The shared document's block carries no account name when none is passed."""
+    _write(tmp_path, [_row(10, duration=60)])
+
+    block = callers_block(tmp_path, now=NOW)
+
+    (caller,) = block["callers"]
+    assert "user" not in caller
+    assert "users" not in caller
+    assert "owners" not in block
+
+
+def test_record_blocks_passes_the_map_to_the_request_record_level(
+    tmp_path: Path,
+) -> None:
+    _write(tmp_path, [_row(10, duration=60, host="10.154.6.12", port=41234)])
+
+    blocks = record_blocks(
+        tmp_path, now=NOW, owners=_map(("10.154.6.12", 41234, "someone"))
+    )
+
+    assert blocks["callers"]["callers"][0]["user"] == "someone"
+    assert "owners" in blocks["callers"]
+    assert "owners" not in blocks["history"]

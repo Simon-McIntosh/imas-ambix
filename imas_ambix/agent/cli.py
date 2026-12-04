@@ -14,7 +14,7 @@ import tempfile
 import time
 from collections import deque
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -3718,6 +3718,152 @@ def watch(
             indent=2,
         )
     )
+
+
+@agent.command(name="caller-owners")
+@click.option(
+    "--host",
+    "hosts",
+    multiple=True,
+    help="Client host whose socket table to read. Repeatable; "
+    "default: AMBIX_AGENT_CALLER_HOSTS, else the hosts in the recent request record.",
+)
+@click.option(
+    "--router",
+    "router_origin",
+    default=None,
+    help="Router origin to map connections to (default: the published router origin).",
+)
+@click.option(
+    "--map",
+    "map_path",
+    type=click.Path(),
+    default=None,
+    help=(
+        "Caller-owner map to read or write "
+        "(default: under this account's state home)."
+    ),
+)
+@click.option(
+    "--document",
+    "document_path",
+    type=click.Path(),
+    help="Callers document to write (default: beside the map).",
+)
+@click.option(
+    "--life",
+    "life_seconds",
+    type=float,
+    default=None,
+    help="How long a written page stands for, in seconds.",
+)
+@click.option(
+    "--timeout",
+    "read_timeout",
+    type=float,
+    default=None,
+    help="Bound on one host's read, in seconds.",
+)
+@click.option(
+    "--refresh",
+    is_flag=True,
+    help="Read every host, write the map, and rebuild the callers document.",
+)
+@click.option("--json", "as_json", is_flag=True, help="Emit the result as JSON.")
+def caller_owners(
+    hosts: tuple[str, ...],
+    router_origin: str | None,
+    map_path: str | None,
+    document_path: str | None,
+    life_seconds: float | None,
+    read_timeout: float | None,
+    refresh: bool,
+    as_json: bool,
+) -> None:
+    """Name the account that owns each caller's connection to the router.
+
+    The request record names a caller by its peer address, which every session
+    on a shared host shares. The host itself publishes the account that owns each
+    open socket, so reading that host's socket table maps a caller's exact
+    connection to its owner. Only the request's peer address and its source port
+    are used; no caller is asked anything.
+
+    \b
+    Show the current map and where each host stands:
+        imas-ambix agent caller-owners
+
+    \b
+    Read the configured hosts and rebuild the private callers document:
+        imas-ambix agent caller-owners --refresh --json
+
+    Both outputs carry account names, so the map and the document are written
+    under this account's state home (mode 0600) and are never published.
+    """
+    import json as _json
+
+    from imas_ambix.agent import caller_owners as owners_mod
+    from imas_ambix.agent import lane_callers
+    from imas_ambix.agent.profile import SiteConfig
+    from imas_ambix.agent.request_receipts import recent_receipt_rows
+
+    site = SiteConfig.from_env()
+    lane_path = site.endpoint_document.with_name("lane.json")
+    record_dir = Path(lane_path).parent
+    now = datetime.now(UTC)
+
+    if not refresh:
+        page = owners_mod.read_map(map_path, now=now)
+        if as_json:
+            click.echo(_json.dumps(page, indent=2))
+            return
+        click.echo(
+            f"{page.get('state')}: {page.get('reason') or page.get('refreshed_at')}"
+        )
+        for host in page.get("hosts") or []:
+            click.echo(
+                f"  {host.get('host')}: {host.get('state')}"
+                + (f" ({host.get('reason')})" if host.get("reason") else "")
+            )
+        return
+
+    origin = router_origin or site.router_origin
+    router_host, router_port = owners_mod.parse_origin(origin)
+    chosen = list(hosts) or list(owners_mod.configured_hosts())
+    if not chosen:
+        rows, _ = recent_receipt_rows(
+            record_dir, since=now - timedelta(seconds=lane_callers.WINDOW_SECONDS)
+        )
+        chosen = list(owners_mod.client_hosts(rows))
+
+    page = owners_mod.refresh(
+        chosen,
+        router_host=router_host,
+        router_port=router_port,
+        path=map_path,
+        now=now,
+        life_seconds=life_seconds or owners_mod.DEFAULT_LIFE_SECONDS,
+        timeout=read_timeout or owners_mod.DEFAULT_READ_TIMEOUT_SECONDS,
+    )
+    blocks = lane_callers.record_blocks(record_dir, now=now, owners=page)
+    document = {
+        "generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "callers": blocks["callers"],
+        "history": blocks["history"],
+        "outcomes": blocks["outcomes"],
+    }
+    written = owners_mod.write_document(document_path, document)
+    if as_json:
+        click.echo(_json.dumps(document, indent=2))
+        return
+    click.echo(
+        f"{page['state']}: {len(chosen)} host(s), "
+        f"{len(page.get('connections') or [])} connection(s); wrote {written}"
+    )
+    for host in page.get("hosts") or []:
+        click.echo(
+            f"  {host.get('host')}: {host.get('state')}"
+            + (f" ({host.get('reason')})" if host.get("reason") else "")
+        )
 
 
 @agent.command(name="publish-watch")

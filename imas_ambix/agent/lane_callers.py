@@ -21,8 +21,18 @@ Sessions are what dispatch fleets, so they are the unit a share is argued over;
 a request with no session is grouped by the address it came from, which is the
 only identity the record holds for it. The address is the router's peer, so a
 request relayed through an SSH tunnel carries the tunnel's host, not the machine
-that issued it. No user name is published, because the record holds none and
-inventing one from an address would read exactly like a reported one.
+that issued it. The request record itself carries no user, so this block does
+not invent one: a caller that reported no account reads ``unattributed``.
+
+**Where the caller's host can be read, the account that owns its connection
+names it instead.** ``caller_hint`` carries the peer's ``host:port``, and
+:mod:`imas_ambix.agent.caller_owners` maps that exact connection to the local
+account that holds it. The owner is used only for a caller that reported no
+account of its own -- a reported account stays the authority -- and it is
+published only when the caller passes the map in, so the shared watch document
+carries no account name. A map that is absent, stale or could not read the
+host leaves the caller ``unknown`` rather than blank, and the block states each
+configured host's resolution beside the figures.
 
 **``held_per_run`` is the fan-out a run-counted share cannot see.** The router's
 fair share divides capacity in runs, at the lane-wide mean of requests per run.
@@ -90,6 +100,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from imas_ambix.agent import caller_owners
 from imas_ambix.agent.receipt_bins import inclusive_quantile
 from imas_ambix.agent.request_receipts import (
     SELF_ANSWERED_UPSTREAM,
@@ -147,6 +158,25 @@ def _caller_parts(row: dict[str, Any]) -> tuple[str, str]:
     host = address.rsplit(":", 1)[0] if ":" in address else address
     product = agent.split("/", 1)[0].strip()
     return host or "unknown", product or "unknown"
+
+
+def _caller_connection(row: dict[str, Any]) -> tuple[str, int | None]:
+    """The peer host and source port from ``caller_hint``.
+
+    The port is the caller's own socket on its host, which is what the socket
+    table there lists and what makes a connection lookup exact. A hint written
+    before the port was recorded, or one whose address has no port, answers
+    ``None``, and a lookup for it then names nobody rather than guessing.
+    """
+    hint = str(row.get("caller_hint") or "")
+    address, _, _ = hint.partition("|")
+    host, separator, port = address.rpartition(":")
+    if not separator:
+        return address or "unknown", None
+    try:
+        return (host or "unknown"), int(port)
+    except ValueError:
+        return (host or "unknown"), None
 
 
 def _label(value: object) -> str:
@@ -315,6 +345,7 @@ def callers_block(
     *,
     now: datetime | None = None,
     window_seconds: float = WINDOW_SECONDS,
+    owners: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The ``callers`` block: each caller's share of the gate over the window.
 
@@ -323,6 +354,11 @@ def callers_block(
     with no record, or a record that cannot be parsed, yields an ``unavailable``
     block naming why rather than an empty list a reader would take for an idle
     lane.
+
+    *owners* is a page of the caller-owner map, when the caller has one. Passing
+    it adds the account that owns each unattributed caller's connection and the
+    map's per-host standing to the block; omitting it leaves the block exactly
+    as it was, so a document shared with other users carries no account name.
     """
     moment = (now or datetime.now(UTC)).astimezone(UTC)
     span_seconds = _read_span(window_seconds)
@@ -335,11 +371,15 @@ def callers_block(
         covered=_window_covered(rows, moment, window_seconds, reached=reached),
         moment=moment,
         window_seconds=window_seconds,
+        owners=owners,
     )
 
 
 def record_blocks(
-    directory: str | Path, *, now: datetime | None = None
+    directory: str | Path,
+    *,
+    now: datetime | None = None,
+    owners: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The ``callers``, ``history`` and ``outcomes`` blocks from one read.
 
@@ -371,6 +411,7 @@ def record_blocks(
             ),
             moment=moment,
             window_seconds=WINDOW_SECONDS,
+            owners=owners,
         ),
         "history": _history_from_rows(
             rows,
@@ -465,7 +506,8 @@ def _callers_from_rows(
     *,
     covered: bool,
     moment: datetime,
-    window_seconds: float
+    window_seconds: float,
+    owners: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The callers level, from rows already read."""
     opened = moment - timedelta(seconds=window_seconds)
@@ -514,6 +556,7 @@ def _callers_from_rows(
                 "runs": set(),
                 "account_counts": Counter(),
                 "project_counts": Counter(),
+                "user_counts": Counter(),
                 "requests": 0.0,
                 "held": 0.0,
                 "in_service": 0.0,
@@ -530,6 +573,12 @@ def _callers_from_rows(
         group["clients"].add(product)
         group["account_counts"][account] += weight
         group["project_counts"][project] += weight
+        if owners is not None and account == UNATTRIBUTED:
+            # The owner names a caller only where the row has no account of its
+            # own, and only for the exact connection it came from.
+            connection_host, connection_port = _caller_connection(row)
+            owner = caller_owners.owner_for(owners, connection_host, connection_port)
+            group["user_counts"][owner or caller_owners.UNKNOWN_USER] += weight
         held = weight * _overlap(arrived, ended, low, high) / window_seconds
         group["held"] += held
         # The part of the same interval spent admitted. Only this part occupies
@@ -626,6 +675,20 @@ def _callers_from_rows(
                 else None,
             }
         )
+        if owners is not None:
+            if _dominant(group["account_counts"]) == UNATTRIBUTED:
+                counts = group["user_counts"]
+                callers[-1]["user"] = (
+                    counts.most_common(1)[0][0]
+                    if counts
+                    else caller_owners.UNKNOWN_USER
+                )
+                if len(counts) > 1:
+                    callers[-1]["users"] = sorted(counts)
+            else:
+                # The row reported an account, which is the authority: the
+                # connection's local owner is not consulted over it.
+                callers[-1]["user"] = None
         if multi:
             callers[-1]["held_by_engine"] = _by_engine(group["held_by_engine"])
             callers[-1]["engine"] = next(
@@ -652,6 +715,11 @@ def _callers_from_rows(
     )
     if multi:
         block["engines"] = sorted(_engine_labels(rows))
+    if owners is not None:
+        # Every configured host's resolution, so a caller reading "unknown"
+        # beside a host can tell a host that was read and found nothing from one
+        # that could not be read at all.
+        block["owners"] = caller_owners.host_report(owners)
     return block
 
 
