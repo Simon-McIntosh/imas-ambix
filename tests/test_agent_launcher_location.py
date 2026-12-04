@@ -17,6 +17,7 @@ from types import ModuleType
 
 from click.testing import CliRunner
 
+from imas_ambix.agent.profile import SiteConfig
 from imas_ambix.cli import main
 
 GROUP_OR_OTHER_WRITE = stat.S_IWGRP | stat.S_IWOTH
@@ -85,4 +86,5 @@ def test_refresh_script_default_launcher_is_the_deploy_target(monkeypatch, tmp_p
     launcher = home / ".local" / "bin" / "clive"
 
     assert launcher == module.LAUNCHER
+    assert SiteConfig().clive_path == module.LAUNCHER
     assert module.output_reservation(module.LAUNCHER) > 0
