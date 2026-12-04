@@ -132,6 +132,7 @@ def _bins(occupancy: list[float]) -> dict[str, Any]:
                 "start": f"2026-10-23T04:{index:02d}:00Z",
                 "end": f"2026-10-23T04:{index + 1:02d}:00Z",
                 "occupancy": value,
+                "in_service": value,
                 "requests": float(index),
                 "gate_wait_p50_s": float(index % 7),
                 "gate_wait_p95_s": float(index % 11),
@@ -166,6 +167,7 @@ def _account_row(account: str, sessions: int, runs: int, held: float,
         "sessions": sessions,
         "runs": runs,
         "held": held,
+        "in_service": held,
         "held_per_run": round(held / runs, 2) if runs else None,
         "mean_gate_wait_s": wait,
         "share": share,
@@ -180,6 +182,7 @@ def _project_row(account: str, project: str, sessions: int, runs: int,
         "sessions": sessions,
         "runs": runs,
         "held": held,
+        "in_service": held,
         "held_per_run": round(held / runs, 2) if runs else None,
         "mean_gate_wait_s": wait,
     }
@@ -196,6 +199,7 @@ def _session_row(account: str, project: str, session: str, runs: int,
         "runs": runs,
         "requests": float(runs),
         "held": held,
+        "in_service": held,
         "waiting": 0.0,
         "held_per_run": round(held / runs, 2) if runs else None,
         "heaviest_run_held": round(held / runs, 2) if runs else None,
@@ -888,6 +892,31 @@ def test_accounts_table_reads_the_account_level() -> None:
     wider["callers"]["window_seconds"] = 1800.0
     assert "accounts 5m" in text
     assert "accounts 30m" in render(wider)
+
+
+def test_the_in_use_columns_leave_out_time_queued_at_the_gate() -> None:
+    """An account's in use is its admitted requests, and its share follows.
+
+    The level's ``held`` also counts the time requests queued, so a full gate
+    with a queue behind it would list accounts whose in-use totals more than
+    the width. The row is given a held figure well above its admitted one, and
+    the view must print the admitted one and take the share from it.
+    """
+    document = eight_project_fixture()
+    accounts = document["callers"]["accounts"]
+    for row in accounts:
+        row["held"] = row["in_service"] + 7.0
+    text = render(document)
+    cells = {
+        _cells(line)[0]: _cells(line)
+        for line in _accounts_region(text).splitlines()
+        if _cells(line) and _cells(line)[0] in _ACCOUNT_NAMES
+    }
+    total = sum(row["in_service"] for row in accounts)
+    for row in accounts:
+        printed = cells[row["account"]]
+        assert printed[3] == f"{row['in_service']:.1f}"
+        assert f"{100.0 * row['in_service'] / total:.0f}" in " ".join(printed[5:])
 
 
 def test_eight_project_fixture_folds_two_rows() -> None:

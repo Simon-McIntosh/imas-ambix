@@ -108,6 +108,9 @@ def test_held_is_the_time_averaged_requests_each_caller_kept_at_the_gate(
     fan = callers["fan"]
     assert fan["held"] == pytest.approx(1.5)
     assert fan["waiting"] == pytest.approx(0.5)
+    # Admission to end only: 3 x 100 s / 300 s. The queued 0.5 is not use.
+    assert fan["in_service"] == pytest.approx(1.0)
+    assert fan["in_service"] + fan["waiting"] == pytest.approx(fan["held"])
     assert fan["runs"] == 1
     assert fan["held_per_run"] == pytest.approx(1.5)
     assert fan["heaviest_run_held"] == pytest.approx(1.5)
@@ -445,7 +448,7 @@ def test_every_base_key_survives_on_a_fixture_copied_from_today(
     }
     for expected in BASE_CALLERS:
         caller = got[expected["session"] or expected["hosts"][0]]
-        assert set(caller) - set(expected) == {"account", "project"}
+        assert set(caller) - set(expected) == {"account", "project", "in_service"}
         for key, value in expected.items():
             assert caller[key] == value, key
 
@@ -468,6 +471,7 @@ def test_rows_copied_from_today_are_all_unattributed_with_their_hosts(
             "sessions": 3,
             "runs": 5,
             "held": 0.22,
+            "in_service": 0.22,
             "held_per_run": 0.04,
             "mean_gate_wait_s": 0.0,
         }
@@ -939,6 +943,15 @@ def test_history_bins_hold_the_occupancy_computed_by_hand(tmp_path: Path) -> Non
         + [1.0, 1.0, 1.0, 1.0, 1.0, 0.17, 0.0, 0.0, 0.33, 0.0]
     )
     assert [bin_["occupancy"] for bin_ in block["bins"]] == expected
+    # Row B queued for its first 20 s, which is the first third of bin 5, and
+    # row A for the first 10 s of bin 20: admitted time alone fills a slot.
+    served = [bin_["in_service"] for bin_ in block["bins"]]
+    assert served[5] == pytest.approx(0.67)
+    assert served[20] == pytest.approx(0.83)
+    assert served[6] == 2.0
+    assert all(
+        bin_["in_service"] <= bin_["occupancy"] for bin_ in block["bins"]
+    )
     assert [bin_["requests"] for bin_ in block["bins"]][5] == 1.0
     assert [bin_["requests"] for bin_ in block["bins"]][6] == 1.0
     assert [bin_["requests"] for bin_ in block["bins"]][28] == 4.0
@@ -1151,3 +1164,32 @@ def test_a_single_engine_document_carries_none_of_the_engine_dimension(
     assert "held_by_engine" not in blocks["callers"]["accounts"][0]
     assert "engines" not in blocks["history"]
     assert "by_engine" not in blocks["outcomes"]
+
+
+def test_requests_queued_at_a_full_gate_do_not_count_as_requests_in_use(
+    tmp_path: Path,
+) -> None:
+    """A gate two wide, kept full for the window by six requests in a queue.
+
+    Two requests are admitted on arrival and four queue behind them, each pair
+    admitted as the pair before it ends after 100 s. Every request is at the
+    gate from the window's start, so ``held`` totals (2 x 100 + 2 x 200 + 2 x
+    300) / 300 = 4.0, twice the width; the admitted time totals 6 x 100 / 300
+    = 2.0, which is the width, at every level that totals the window.
+    """
+    rows = []
+    for index, wait in enumerate((0, 0, 100, 100, 200, 200)):
+        rows.append(
+            _row(wait, duration=100, wait=wait, session="s", run_id=f"r-{index}",
+                 account="one", project="p")
+        )
+    _write(tmp_path, rows)
+    block = callers_block(tmp_path, now=NOW)
+
+    (caller,) = block["callers"]
+    assert caller["held"] == pytest.approx(4.0)
+    assert caller["in_service"] == pytest.approx(2.0)
+    (account,) = block["accounts"]
+    assert account["in_service"] == pytest.approx(2.0)
+    (project,) = block["projects"]
+    assert project["in_service"] == pytest.approx(2.0)

@@ -877,6 +877,25 @@ def _held(value: object) -> str:
     return f"{float(value):.1f}" if isinstance(value, (int, float)) else DASH
 
 
+def _in_service(row: dict[str, Any]) -> float | None:
+    """The requests one row kept admitted, the figure a gate width bounds.
+
+    A row's ``held`` also counts the time its requests queued, so a column of
+    it totals more than the width and reads as use the lane never gave.
+    """
+    value = row.get("in_service")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def _in_service_per_run(row: dict[str, Any]) -> float | None:
+    value, runs = _in_service(row), row.get("runs")
+    if value is None or not isinstance(runs, (int, float)) or not runs:
+        return None
+    return value / runs
+
+
 def _per_run(value: object) -> str:
     if not isinstance(value, (int, float)):
         return DASH
@@ -915,15 +934,17 @@ def accounts_table(
     table = flex_table((ACCOUNT_NAME_WIDTH,), 6)
     head(table, ["account", "sessions", "runs", "in use", "per run", "wait s",
                  "share %"])
+    total = sum(_in_service(row) or 0.0 for row in rows)
     for row in rows:
         name = str(row.get("account") or UNATTRIBUTED)
-        share = row.get("share")
+        served = _in_service(row)
+        share = served / total if served is not None and total > 0 else None
         table.add_row(
             escape(name),
             f"{row.get('sessions') or 0}",
             f"{row.get('runs') or 0}",
-            _held(row.get("held")),
-            _per_run(row.get("held_per_run")),
+            _held(served),
+            _per_run(_in_service_per_run(row)),
             _wait(row.get("mean_gate_wait_s")),
             (pct(100.0 * float(share), "good", width=bar_width(width))
              if isinstance(share, (int, float)) else DASH),
@@ -957,8 +978,8 @@ def _detail_rows(
                 "session": str(caller.get("session") or "")[:4] or DASH,
                 "sessions": 1,
                 "runs": caller.get("runs"),
-                "held": caller.get("held"),
-                "held_per_run": caller.get("held_per_run"),
+                "held": _in_service(caller),
+                "held_per_run": _in_service_per_run(caller),
                 "mean_gate_wait_s": caller.get("mean_gate_wait_s"),
                 "engine": _dominant_engine(caller),
             }
@@ -971,8 +992,8 @@ def _detail_rows(
                 "label": str(row.get("project") or UNATTRIBUTED),
                 "sessions": row.get("sessions"),
                 "runs": row.get("runs"),
-                "held": row.get("held"),
-                "held_per_run": row.get("held_per_run"),
+                "held": _in_service(row),
+                "held_per_run": _in_service_per_run(row),
                 "mean_gate_wait_s": row.get("mean_gate_wait_s"),
                 "engine": _dominant_engine(row),
             }
@@ -1066,7 +1087,7 @@ def _history_rows(
     width = _number(lane.get("router_generation_gate") or {}, "effective_width")
 
     def strips(who: str, bins: list[dict[str, Any]]) -> tuple[str, str, str]:
-        occupancy = [float(bin_.get("occupancy") or 0.0) for bin_ in bins]
+        occupancy = [float(bin_.get("in_service") or 0.0) for bin_ in bins]
         waits = [float(bin_.get("gate_wait_p50_s") or 0.0) for bin_ in bins]
         return (who, f"[bold]{spark(occupancy, width)}[/]",
                 f"[cyan]{spark(waits)}[/]")

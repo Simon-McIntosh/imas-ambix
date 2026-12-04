@@ -31,6 +31,12 @@ worker -- is counted as one run while holding several slots, so a session's held
 requests per run is published beside its run count, and ``heaviest_run_held``
 names the worst single run.
 
+**``in_service`` is the part of ``held`` that occupied a slot.** ``held``
+counts a request from arrival to end, so it includes the time it queued at the
+gate, and its total exceeds the width whenever a queue stood. ``in_service``
+counts from admission to end: its total over every caller is at most the gate's
+width, which makes it the figure comparable with the lane's requests in use.
+
 **The same rows are totalled by account and by project beside the sessions.**
 Each request row may carry an ``account`` and a ``project``, which the caller
 reports about the identity behind it; the block's ``accounts`` level totals the
@@ -245,6 +251,7 @@ def _account_rows(
             "sessions": len(entry["sessions"]),
             "runs": runs,
             "held": round(entry["held"], 2),
+            "in_service": round(entry["in_service"], 2),
             "held_per_run": round(entry["held"] / runs, 2) if runs else None,
             "mean_gate_wait_s": _mean_gate_wait(entry),
             "share": _share(entry["held"], total_held),
@@ -270,6 +277,7 @@ def _project_rows(
                 "sessions": len(entry["sessions"]),
                 "runs": runs,
                 "held": round(entry["held"], 2),
+                "in_service": round(entry["in_service"], 2),
                 "held_per_run": round(entry["held"] / runs, 2) if runs else None,
                 "mean_gate_wait_s": _mean_gate_wait(entry),
             }
@@ -508,6 +516,7 @@ def _callers_from_rows(
                 "project_counts": Counter(),
                 "requests": 0.0,
                 "held": 0.0,
+                "in_service": 0.0,
                 "waiting": 0.0,
                 "gate_wait_sum": 0.0,
                 "gate_wait_count": 0.0,
@@ -523,6 +532,10 @@ def _callers_from_rows(
         group["project_counts"][project] += weight
         held = weight * _overlap(arrived, ended, low, high) / window_seconds
         group["held"] += held
+        # The part of the same interval spent admitted. Only this part occupies
+        # one of the gate's slots, so only this sums to at most the width.
+        serving = weight * _overlap(admitted, ended, low, high) / window_seconds
+        group["in_service"] += serving
         engine = _engine_label(row)
         group["held_by_engine"][engine] += held
         group["waiting"] += (
@@ -540,6 +553,7 @@ def _callers_from_rows(
                 "sessions": set(),
                 "runs": set(),
                 "held": 0.0,
+                "in_service": 0.0,
                 "gate_wait_sum": 0.0,
                 "gate_wait_count": 0.0,
                 "held_by_engine": defaultdict(float),
@@ -553,6 +567,7 @@ def _callers_from_rows(
                 "sessions": set(),
                 "runs": set(),
                 "held": 0.0,
+                "in_service": 0.0,
                 "gate_wait_sum": 0.0,
                 "gate_wait_count": 0.0,
                 "held_by_engine": defaultdict(float),
@@ -560,6 +575,7 @@ def _callers_from_rows(
         )
         for entry in (account_entry, project_entry):
             entry["held"] += held
+            entry["in_service"] += serving
             entry["held_by_engine"][engine] += held
             _tally(entry, session, run_id)
         if account == UNATTRIBUTED:
@@ -591,6 +607,7 @@ def _callers_from_rows(
                 "runs": runs,
                 "requests": round(group["requests"], 1),
                 "held": round(group["held"], 2),
+                "in_service": round(group["in_service"], 2),
                 "waiting": round(group["waiting"], 2),
                 "held_per_run": round(group["held"] / runs, 2) if runs else None,
                 "heaviest_run_held": round(heaviest, 2)
@@ -677,10 +694,12 @@ def _history_from_rows(
 ) -> dict[str, Any]:
     """The ``history`` strip: one-minute bins over the last half hour.
 
-    A bin's ``occupancy`` is the same quantity the callers block publishes --
-    the time-averaged requests held at the gate, waiting or generating -- so a
-    bin is directly comparable with the lane's own width and with a caller's
-    held figure. ``gate_wait_p50_s`` and ``gate_wait_p95_s`` describe the waits
+    A bin's ``occupancy`` is the same quantity the callers block publishes as
+    ``held`` -- the time-averaged requests at the gate, waiting or generating --
+    so it exceeds the lane's width whenever a queue stood. ``in_service`` is
+    the admitted part of it, which is what fills the gate's slots and is the
+    figure to read against the width. ``gate_wait_p50_s`` and
+    ``gate_wait_p95_s`` describe the waits
     of the requests admitted inside that bin, and are None for a bin that
     admitted none: a bin nobody had to wait in is a different fact from a bin
     nobody used.
@@ -701,10 +720,12 @@ def _history_from_rows(
     count = int(round(HISTORY_WINDOW_SECONDS / HISTORY_BIN_SECONDS))
     edges = [end - (count - index) * HISTORY_BIN_SECONDS for index in range(count + 1)]
     held = [0.0] * count
+    serving = [0.0] * count
     admitted = [0.0] * count
     waits: list[list[float]] = [[] for _ in range(count)]
     multi = len(_served_engines(rows)) > 1
     engine_held: dict[str, list[float]] = defaultdict(lambda: [0.0] * count)
+    engine_serving: dict[str, list[float]] = defaultdict(lambda: [0.0] * count)
     engine_waits: dict[str, list[list[float]]] = defaultdict(
         lambda: [[] for _ in range(count)]
     )
@@ -719,22 +740,27 @@ def _history_from_rows(
             low, high = edges[index], edges[index + 1]
             share = weight * _overlap(arrived, ended, low, high) / HISTORY_BIN_SECONDS
             held[index] += share
+            served = (
+                weight * _overlap(admitted_at, ended, low, high) / HISTORY_BIN_SECONDS
+            )
+            serving[index] += served
             if engine is not None:
                 engine_held[engine][index] += share
+                engine_serving[engine][index] += served
             if low <= admitted_at < high:
                 admitted[index] += weight
                 waits[index].append(admitted_at - arrived)
                 if engine is not None:
                     engine_waits[engine][index].append(admitted_at - arrived)
-    block["bins"] = _bin_rows(edges, held, admitted, waits)
+    block["bins"] = _bin_rows(edges, held, serving, admitted, waits)
     block["state"] = "measured"
     if multi:
         block["engines"] = [
             {
                 "engine": engine,
                 "bins": _bin_rows(
-                    edges, engine_held[engine], [0.0] * count,
-                    engine_waits[engine],
+                    edges, engine_held[engine], engine_serving[engine],
+                    [0.0] * count, engine_waits[engine],
                 ),
             }
             for engine in sorted(
@@ -749,6 +775,7 @@ def _history_from_rows(
 def _bin_rows(
     edges: list[float],
     held: list[float],
+    serving: list[float],
     admitted: list[float],
     waits: list[list[float]],
 ) -> list[dict[str, Any]]:
@@ -758,6 +785,7 @@ def _bin_rows(
             "start": _isoformat(datetime.fromtimestamp(edges[index], UTC)),
             "end": _isoformat(datetime.fromtimestamp(edges[index + 1], UTC)),
             "occupancy": round(0.0 if held[index] is None else held[index], 2),
+            "in_service": round(serving[index], 2),
             "requests": round(admitted[index], 1),
             "gate_wait_p50_s": _bin_percentile(waits[index], 0.5),
             "gate_wait_p95_s": _bin_percentile(waits[index], 0.95),
