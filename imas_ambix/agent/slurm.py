@@ -433,6 +433,15 @@ def engine_environment_problems(
             f"no interpreter at {python}.\n"
             f"  Provision it with: imas-ambix agent setup {profile.engine.type}"
         )
+    else:
+        from imas_ambix.agent.envs.record import environment_problems
+
+        problems.extend(
+            environment_problems(
+                profile.engine.type,
+                site.venv_path(profile.engine.type),
+            )
+        )
     container = profile.engine.container
     if container is not None and not Path(container.sif_path).is_file():
         problems.append(

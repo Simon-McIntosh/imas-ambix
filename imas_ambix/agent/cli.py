@@ -4768,6 +4768,43 @@ def width(width: str, gate_file: str | None) -> None:
     _print_lane_counts(site)
 
 
+def _write_engine_record(
+    engine: str,
+    site: SiteConfig,
+    destination: Path | None,
+) -> None:
+    """Take the record of the engine environment as it stands and write it.
+
+    The directory is resolved through ``SiteConfig``, so the record describes
+    the environment the serve path will consume rather than one this module
+    found on its own.
+    """
+    from imas_ambix.agent.envs.record import record_file, snapshot, write_record
+
+    python = site.python_path(engine)
+    if not python.is_file():
+        raise click.ClickException(
+            f"Engine environment for {engine!r} is not provisioned: "
+            f"no interpreter at {python}.\n"
+            f"  Provision it with: imas-ambix agent setup {engine}"
+        )
+    target = destination or record_file(engine)
+    data = snapshot(engine, site.venv_path(engine))
+    try:
+        write_record(target, data)
+    except OSError as exc:
+        raise click.ClickException(
+            f"Could not write the record to {target}: {exc}.\n"
+            f"  Pass --record-path to write it elsewhere and commit it there."
+        ) from exc
+    console.print(
+        f"Recorded {len(data['packages'])} installed distributions from "
+        f"{site.venv_path(engine)}.",
+        markup=False,
+    )
+    console.print(f"  Record: {target}  (commit it)", markup=False)
+
+
 @agent.command()
 @click.argument("engine", type=click.Choice(ENGINE_TYPES))
 @click.option(
@@ -4775,7 +4812,25 @@ def width(width: str, gate_file: str | None) -> None:
     is_flag=True,
     help="Print the SLURM setup script instead of submitting it.",
 )
-def setup(engine: str, dry_run: bool) -> None:
+@click.option(
+    "--record",
+    "record",
+    is_flag=True,
+    help="Write the committed record of the existing environment, taken from "
+    "the environment as it stands, instead of provisioning one.",
+)
+@click.option(
+    "--record-path",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=None,
+    help="Where --record writes, when it should not write the bundled record.",
+)
+def setup(
+    engine: str,
+    dry_run: bool,
+    record: bool,
+    record_path: Path | None,
+) -> None:
     """Create or sync the uv-managed venv for an engine.
 
     Copies the engine's pyproject.toml to its per-user environment directory
@@ -4783,6 +4838,9 @@ def setup(engine: str, dry_run: bool) -> None:
     """
     site = SiteConfig.from_env()
     env_dir = site.env_dir(engine)
+    if record:
+        _write_engine_record(engine, site, record_path)
+        return
     pyproject_content = _engine_pyproject(engine)
     setup_identity = secrets.token_hex(16)
 

@@ -1,0 +1,101 @@
+<section class="evidence-fragment" data-reckon="evidence" id="the-lane-restarts-from-git-and-home-s7">
+  <header>
+    <h3>An engine environment verifies against its committed record at submit</h3>
+    <p class="meta">
+      Node <code>the-lane-restarts-from-git-and-home-s7</code> &middot; record taken from the
+      live environment, checked in the serve pre-submit path
+    </p>
+  </header>
+  <p>
+    An engine environment lives under the operator's home, so it is the one part of a serve
+    that git cannot recreate. Each engine a profile names now carries a record at
+    <code>imas_ambix/agent/envs/&lt;engine&gt;/env-record.json</code> holding the interpreter it
+    was built for, the resolved package set with a digest of each installed distribution, and
+    every source patch applied over it. The serve pre-submit validation compares the
+    environment it would use against that record and refuses on the first difference, at the
+    same point the weights preflight runs, so a drift costs a line of output rather than a
+    granted allocation and an engine that cannot import.
+  </p>
+
+  <figure id="the-lane-restarts-from-git-and-home-s7-flow">
+    <img src="/imas-ambix/figures/the-lane-restarts-from-git-and-home/the-lane-restarts-from-git-and-home-s7/environment-record-at-submit.svg" alt="Three engine environments on the left feed three committed records, which the serve pre-submit validation reads; a matching environment is accepted, and one that differs is refused naming its first difference. The vllm and sglang records are measured from their live environments; the ktransformers record is resolved from its declared dependencies because that environment does not exist yet.">
+    <figcaption>
+      vllm and sglang records are taken from the environments as they stand, with 195 and 206
+      distributions at CPython 3.12.11. ktransformers has no provisioned environment, so its
+      record is resolved from the engine's declared dependencies, 221 packages with the digest
+      of the wheel a rebuild would install.
+    </figcaption>
+  </figure>
+
+  <h4>The records</h4>
+  <table>
+    <thead><tr><th>Engine</th><th>Source</th><th>Packages</th><th>Interpreter</th><th>Verifies against the live environment</th></tr></thead>
+    <tbody>
+      <tr><td><code>vllm</code></td><td>measured</td><td>195</td><td>CPython 3.12.11</td><td>yes, no differences reported</td></tr>
+      <tr><td><code>sglang</code></td><td>measured</td><td>206</td><td>CPython 3.12.11</td><td>yes, no differences reported</td></tr>
+      <tr><td><code>ktransformers</code></td><td>resolved</td><td>221</td><td>CPython 3.12</td><td>no environment exists to compare</td></tr>
+    </tbody>
+  </table>
+  <p>
+    A package's digest is the SHA-256 over the sorted <code>path&#9;hash</code> rows of its
+    installed <code>RECORD</code>, so a different version, a different wheel build of the same
+    version, and a rebuilt distribution all differ from the record. Sorting before hashing
+    matters and is why the file list is normalised: an installer's traversal order is a
+    property of the installer, not of the manifest.
+  </p>
+
+  <h4>What the refusal says</h4>
+  <p>
+    Both messages below are produced by the committed code against real inputs: the first
+    compares a two-package environment against the committed vllm record, and the second names
+    an absent record.
+  </p>
+  <pre>Engine environment for 'vllm' differs from its committed record at
+.../imas_ambix/agent/envs/vllm/env-record.json: aiohappyeyeballs 2.7.1 is recorded
+but not installed (and 194 further differences).
+  Re-take the record with: imas-ambix agent setup vllm --record</pre>
+  <pre>No committed record for the 'ktransformers' engine environment: no file at .../env-record.json.
+  Take one from the environment as it stands with: imas-ambix agent setup ktransformers --record</pre>
+  <p>
+    The first difference is the one named, and the count of the rest follows it, because the
+    operator acts on one fact and a wall of differences hides which one to fix first. The
+    remedy is printed with the refusal in both cases.
+  </p>
+
+  <h4>Gate</h4>
+  <ul>
+    <li><code>tests/test_agent_engine_env_record.py</code>: <strong>7 passed</strong> at revision
+      <code>e097488e</code>, on <code>rigel</code> (node <code>98dci4-clu-2006</code>), EXIT 0.
+      The suite builds a small environment from a record in a temporary directory, alters one
+      installed package, and requires the unaltered environment to be accepted, the altered one
+      refused naming that package and its two versions, and an environment with no record
+      refused naming the missing record. A fourth case covers a source patch, and a fifth drives
+      the real <code>engine_environment_problems</code> pre-submit path.</li>
+    <li><code>ruff check imas_ambix tests</code>: <strong>All checks passed</strong>, EXIT 0, on
+      the same revision.</li>
+    <li>Rebuild and verification touch no running serve; both work in temporary directories.</li>
+  </ul>
+
+  <h4>Negative control</h4>
+  <p>
+    The same mutation applied at base revision <code>87821fe3</code> is <strong>accepted</strong>:
+    a probe using only the base revision's API builds an environment installing
+    <code>six 1.17.0</code> while the record names <code>six 1.16.0</code>, and the base
+    pre-submit validation returns an empty problem list. The probe prints the
+    <code>slurm.py</code> under test, so the log shows it ran against the extracted base tree
+    rather than the worktree. The refusal therefore comes from this change and not from
+    something already present.
+  </p>
+
+  <h4>Limits of this evidence</h4>
+  <ul>
+    <li>The rebuild path's default installer, <code>uv pip install</code> from the recorded
+      pins, is not exercised by the gate: installing the 195&ndash;221 real distributions is a
+      multi-gigabyte network build. The gate supplies an installer over a small stand-in index,
+      which exercises the verification and the environment layout but not the resolution
+      against PyPI.</li>
+    <li>The ktransformers record is resolved, not measured. It is correct as a statement of what
+      the engine declares, and it will be replaced by a measured one the first time that
+      environment is provisioned and recorded.</li>
+  </ul>
+</section>
