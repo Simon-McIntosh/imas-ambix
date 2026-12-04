@@ -22,9 +22,9 @@
   <title>Serving Record Warehouse | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;implementable&quot;,&quot;s5&quot;:&quot;implementable&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s11&quot;:&quot;implementable&quot;,&quot;s12&quot;:&quot;done&quot;,&quot;s13&quot;:&quot;done&quot;,&quot;s14&quot;:&quot;done&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;done&quot;,&quot;s18&quot;:&quot;done&quot;,&quot;s19&quot;:&quot;done&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;done&quot;,&quot;s22&quot;:&quot;done&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;implementable&quot;,&quot;s26&quot;:&quot;implementable&quot;,&quot;s27&quot;:&quot;implementable&quot;,&quot;s28&quot;:&quot;implementable&quot;,&quot;s29&quot;:&quot;implementable&quot;,&quot;s30&quot;:&quot;deferred&quot;}">
-<meta name="plan-version" content="289">
-<meta name="plan-modified" content="2026-12-04">
+<meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s11&quot;:&quot;implementable&quot;,&quot;s12&quot;:&quot;done&quot;,&quot;s13&quot;:&quot;done&quot;,&quot;s14&quot;:&quot;done&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;done&quot;,&quot;s18&quot;:&quot;done&quot;,&quot;s19&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;done&quot;,&quot;s22&quot;:&quot;done&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;implementable&quot;,&quot;s26&quot;:&quot;implementable&quot;,&quot;s27&quot;:&quot;implementable&quot;,&quot;s28&quot;:&quot;implementable&quot;,&quot;s29&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s30&quot;:&quot;deferred&quot;,&quot;s4&quot;:&quot;implementable&quot;,&quot;s5&quot;:&quot;implementable&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;}">
+<meta name="plan-version" content="290">
+<meta name="plan-modified" content="2026-12-05">
 <meta name="plan-section-depends-on" content="{&quot;s26&quot;:[&quot;serving-record-warehouse#s25&quot;],&quot;s29&quot;:[&quot;serving-record-warehouse#s28&quot;],&quot;s30&quot;:[&quot;serving-record-warehouse#s27&quot;,&quot;serving-record-warehouse#s28&quot;]}">
 </head>
 <body>
@@ -925,6 +925,14 @@
       </p>
     <p class="r-dec-rat">The channel already exists and already carries a value on every request, which was not known when the options were written. The generated launcher sets ANTHROPIC_AUTH_TOKEN to the fixed string clive-no-auth on every session, because the harness requires the variable to be set, and the router forwards every header it receives except host, content-length and transfer-encoding. So a client-declared identity needs no new transport, no key management and no change to the keyless posture: the launcher stamps what only it knows -- which consumer, which session, which worker node -- and the router records it. What it buys is attribution of workload, not authentication of a principal: any client can claim any value, and on a single-user workstation the OS user is the same for all of them, so the report must say caller and never user. The alternative that would authenticate, a key per consumer, ends the keyless lane for every consumer to gain a distinction nothing here needs. The two rejected options are refuted rather than merely dispreferred: host-only and the process hint were both tried as an admission key in the router until 2026-09-14, and every harness process on one login node collapsed into a single bucket -- 402 of 1,075 requests refused, 37.4%, while the engine sat at 0.0% KV occupancy.</p>
     </div>
+<div class="r-dec" data-key="contended-share" data-choice="" data-by="" data-when="" data-sections="s30">
+    <p class="r-dec-q">When the gate is contended, how are its slots divided among named users? Today requests carrying this project&#x27;s run headers are served first and all others share at most 4 of 12.</p>
+    <p class="r-dec-opts">
+      <button class="r-opt" data-value="project-first">Keep the project&#x27;s requests first; divide the remaining bound equally among the other users</button>
+      <button class="r-opt" data-value="equal-per-user">Equal share for every user, the project&#x27;s own included</button>
+      </p>
+    <p class="r-dec-rat"></p>
+    </div>
 <div class="r-dec" data-key="cost-price-policy" data-choice="provider-median" data-by="Simon McIntosh (lead)" data-when="2026-10-15T07:00:06+00:00" data-sections="s17,s18">
     <p class="r-dec-q">Which price is the OpenRouter-equivalent cost estimate priced at?</p>
     <p class="r-dec-ctx">On 2026-10-15 the headline for deepseek/deepseek-v4.1-flash matched none of its 29 endpoints. The month row cost $732 at the headline, $1,595 at the provider median and $2,019 at DeepSeek&#x27;s own peak rate.</p>
@@ -974,14 +982,6 @@
       <button class="r-opt chosen" data-value="publish-now-rollups-later">Both: publish now to unblock gpu-watch, and add rollups in the same rebuild as the name/kind dictionary</button>
       </p>
     <p class="r-dec-rat">Lead decision 2026-10-02. Publishing from the fleet node unblocks gpu-watch now, with a small change deployed before any rollup exists, and puts the 48 s computation on the fleet allocation instead of the login node. The rollups are the durable fix. They are a schema addition, so they are built in the same single index rebuild that also introduces the name/kind dictionary: one rebuild event producing both. That dictionary was recommended for f-srw-014 by the index-size breakdown (comment c-srw-index-size-breakdown-2026-10-02). The work is in f-srw-019 (publisher) and f-srw-020 (rollups with the dictionary).</p>
-    </div>
-<div class="r-dec" data-key="contended-share" data-choice="" data-by="" data-when="" data-sections="s30">
-    <p class="r-dec-q">When the gate is contended, how are its slots divided among named users? Today requests carrying this project&#x27;s run headers are served first and all others share at most 4 of 12.</p>
-    <p class="r-dec-opts">
-      <button class="r-opt" data-value="project-first">Keep the project&#x27;s requests first; divide the remaining bound equally among the other users</button>
-      <button class="r-opt" data-value="equal-per-user">Equal share for every user, the project&#x27;s own included</button>
-      </p>
-    <p class="r-dec-rat"></p>
     </div>
 </section>
 
@@ -1801,6 +1801,9 @@
 </div>
 <div class="r-comment" data-section="s9" data-id="c-run-r-20261001T053737580018-review-of-srw-estimated-cost-claims-are-checkable" data-who="reckon-build" data-when="2026-10-01T06:01:44.619Z">
     <div class="r-comment-body"><p>independent review of run r-20261001T052729800306-srw-estimated-cost-claims-are-checkable stored as a parsed record scoring goal_fidelity 20, evidence 19, scope_discipline 20, durability 18, fit 19 (total 96), added_failure_count 0; the run closes both prior findings (278,174 attributed to its record, 40,000 labelled assumed, non-numeric branch now tested) with two residual follow-ons (stratum mix, no resolvable source path in the docstring).</p></div>
+</div>
+<div class="r-comment" data-section="s28" data-id="c-run-r-20261204T154746676107-serving-record-warehouse-s28" data-who="reckon-build" data-when="2026-12-04T23:21:51.684Z">
+    <div class="r-comment-body"><p>docs/evidence/fragments/serving-record-warehouse/srw-caller-named-by-connection-owner.html — maps each open connection to the router to the account that owns its socket, lists an unread host with its reason, expires a page past its lifetime, and keeps a reported account over the connection owner.</p></div>
 </div>
 </section>
 </main>
