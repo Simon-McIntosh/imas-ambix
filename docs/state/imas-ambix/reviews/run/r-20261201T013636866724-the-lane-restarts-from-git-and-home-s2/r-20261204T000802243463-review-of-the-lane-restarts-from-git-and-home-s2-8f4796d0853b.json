@@ -1,0 +1,58 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/agent/cli.py:2341",
+    "scripts/refresh_clive_context_window.py:35"
+  ],
+  "completed_at": "2026-12-04T00:16:23.788Z",
+  "dispatched_at": "2026-12-04T00:09:48Z",
+  "finding_dispositions": {
+    "0": {
+      "kind": "deferred",
+      "recorded_at": "2026-12-04T00:33:35.968659+00:00",
+      "rule": "landing-defers-non-blocking-findings",
+      "run": "r-20261201T013636866724-the-lane-restarts-from-git-and-home-s2"
+    }
+  },
+  "findings": [
+    {
+      "file": "tests/test_agent_launcher_location.py",
+      "line": 89,
+      "severity": "non-blocking",
+      "text": "The assertion compares SiteConfig().clive_path to module.LAUNCHER, but module.LAUNCHER is itself SiteConfig().clive_path evaluated at import (scripts/refresh_clive_context_window.py:35), so it repeats line 87's guard against the same computation rather than an independent source; the meaningful independent check is line 87, which compares the module value to the literal home path. It is redundant, not circular in the harmful sense: the reverted-script control reddens it."
+    }
+  ],
+  "justifications": {
+    "durability": "tests/test_agent_launcher_location.py:87-89 reddens when a74d0c7f's script change is reverted, shown by the recorded 1 failed EXIT=1 in negative-control-refresh-default.log; line 89 is redundant with line 87 but does not carry the guard alone.",
+    "evidence": "tests/test_agent_launcher_location.py:45-60 asserts the temporary-home measure, and the recorded head gate names its command at head-gate.log:3 with 37 passed EXIT=0; the workstation half of the done_when is unexecuted and recorded as the coordinator's.",
+    "fit": "imas_ambix/agent/profile.py:968-977 now states the mechanism (every agent executes whatever clive it resolves) rather than narrating the prior state, matching the surrounding docstring style.",
+    "goal_fidelity": "imas_ambix/agent/profile.py:975 and scripts/refresh_clive_context_window.py:35 now resolve one launcher path, so the run's 'every consumer resolves the new one' clause is met.",
+    "reuse": "scripts/refresh_clive_context_window.py:35 reuses SiteConfig.clive_path rather than keeping a second spelling, which is the reuse the repository already owns at imas_ambix/agent/profile.py:963.",
+    "scope_discipline": "The delta's three changed paths (imas_ambix/agent/profile.py, tests/test_agent_launcher_location.py, scripts/refresh_clive_context_window.py) are all in the declared write set."
+  },
+  "project": "imas-ambix",
+  "review_run_id": "r-20261204T000802243463-review-of-the-lane-restarts-from-git-and-home-s2-8f4796d0853b",
+  "reviewed_base_sha": "87821fe38c7cc98301ad66b70a8444ca56457310",
+  "reviewed_head_sha": "8f4796d0853bd4ee38dd7d219279e7a8ef398673",
+  "reviewed_run_id": "r-20261201T013636866724-the-lane-restarts-from-git-and-home-s2",
+  "scores": {
+    "durability": 19,
+    "evidence": 17,
+    "fit": 18,
+    "goal_fidelity": 19,
+    "reuse": 20,
+    "scope_discipline": 19
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-04T22:48:44.007211+00:00",
+  "total": 112,
+  "verdicts": {
+    "diff": "Read the delta 0323936c..8f4796d0 commit by commit: a74d0c7f derives scripts/refresh_clive_context_window.py:35 LAUNCHER from SiteConfig.clive_path instead of the removed /work/projects/imas_gpu/agents/clive literal, and 8f4796d0 restates the clive_path docstring in mechanism terms and adds tests/test_agent_launcher_location.py:80-90; all three paths are declared and the prior blocking finding (old literal at script line 30) is repaired.",
+    "done_when": "The temporary-home measure is asserted by tests/test_agent_launcher_location.py:45-60 (no group or other write on the launcher or its directory, a group-writable target refused by name, the header naming 'imas-ambix agent clive --deploy'); the recorded head gate is 37 passed EXIT=0 at the final content, the base arm is 2 failed EXIT=1 at 87821fe3, and the reverted-script control is 1 failed EXIT=1; the workstation clauses (real-home deploy, removal of the old copy, two-project watcher) are the coordinator's by instruction and are not run here, disclosed under outside_scope.",
+    "goal": "The plan section 2 deliverable: a deploy into the operator's home in a directory no group or other user can write, the shared project directory holding no launcher, every consumer resolving the new location, and the launcher recording its regenerating command; imas_ambix/agent/profile.py:975 and imas_ambix/agent/cli.py:2341 deliver the location and the refusal, and the delta closes the last consumer at scripts/refresh_clive_context_window.py:35.",
+    "manifest": "Read in full; it records status complete, head gate 37 passed EXIT=0, base arm 2 failed EXIT=1, the reverted-script control 1 failed EXIT=1, and the workstation steps under outside_scope; it carries no baseline_suite or after_suite keys; added_failure_count and added_failure_ids were derived from head-gate.log (after arm: 0 failures) and negative-control-base-deploy.log (base arm: 2 failures), so the added count is 0.",
+    "write_paths": "The delta 0323936c..8f4796d0 touches only imas_ambix/agent/profile.py, tests/test_agent_launcher_location.py and scripts/refresh_clive_context_window.py, all declared write paths of this run; the run-level tests/test_agent.py edit is a disclosed stale expectation outside this delta and is not re-scored here."
+  }
+}
