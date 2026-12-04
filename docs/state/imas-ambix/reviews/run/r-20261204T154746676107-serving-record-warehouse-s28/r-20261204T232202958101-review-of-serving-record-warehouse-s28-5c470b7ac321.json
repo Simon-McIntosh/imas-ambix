@@ -1,0 +1,53 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failure_note": "The reviewed run recorded no baseline_suite and after_suite gate logs (its manifest carries neither key and its run directory holds only gate.log and negative-control.log), so no added-failure pair can be derived. The zero here is the absence of a measured pair, not a measured no-regression.",
+  "call_sites": [
+    "imas_ambix/agent/cli.py:caller_owners",
+    "imas_ambix/agent/lane_callers.py:_callers_from_rows",
+    "imas_ambix/agent/live_panel.py:956"
+  ],
+  "completed_at": "2026-12-04T23:51:25.055Z",
+  "dispatched_at": "2026-12-04T23:32:13Z",
+  "findings": [
+    {
+      "file": "tests/test_lane_callers.py",
+      "id": "f24239ba151",
+      "line": 1292,
+      "severity": "non-blocking",
+      "text": "test_an_unread_host_is_stated_beside_the_figures builds a caller-owner page whose only host carries state \"read\" and no connections, so it never exercises an unread host or the reason beside it; the done-when clause that an unread host's callers read unknown is covered only by the page-level parametrised state cases, not by any lane-level unread fixture."
+    },
+    {
+      "file": "imas_ambix/agent/caller_owners.py",
+      "id": "ff3a88596cc",
+      "line": 385,
+      "severity": "non-blocking",
+      "text": "caller_owners.refresh is reachable only from the new `agent caller-owners` CLI command; no service, loop or existing command calls it, and live_panel.py:956 still builds the published block without owners. Nothing refreshes the map on a cadence, so after a manual run the page expires at its 180 s lifetime and unattributed callers read unknown until someone runs the command again."
+    }
+  ],
+  "project": "imas-ambix",
+  "review_run_id": "r-20261204T232202958101-review-of-serving-record-warehouse-s28-5c470b7ac321",
+  "reviewed_base_sha": "e62e5ce7bc8ea2571a116cebe423ea30e42044e0",
+  "reviewed_head_sha": "5c470b7ac321cd1a13916d69c73512ffc80cf9c7",
+  "reviewed_run_id": "r-20261204T154746676107-serving-record-warehouse-s28",
+  "rubric_summary": "Review of the landed caller-owner node; six dimensions scored 0..20, two non-blocking findings.",
+  "scores": {
+    "durability": 17,
+    "evidence": 16,
+    "fit": 18,
+    "goal_fidelity": 17,
+    "reuse": 19,
+    "scope_discipline": 17
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-04T23:51:27.936853+00:00",
+  "total": 104,
+  "verdicts": {
+    "diff": "Read both commits against e62e5ce7: a new 597-line caller_owners module, a 148-line addition to cli.py registering one command, a 76-line change to lane_callers.py adding an optional owners argument; 485 test lines; request_receipts.py and the per-request record are untouched, as the plan requires.",
+    "done_when": "The manifest's gate log records 163 passed for the focused modules and ruff clean; negative-control.log records EXIT=1 with test_a_map_older_than_its_lifetime_is_treated_as_absent failing (the head arm passes it). The live-lane clause is quoted in the manifest from a document the worker generated, but no test asserts it.",
+    "goal": "Read docs/plans/serving-record-warehouse.html:904-912 against imas_ambix/agent/caller_owners.py:1-597 and imas_ambix/agent/lane_callers.py:503-722: the landed module maps each established client socket whose remote end is the router to the account that owns it, writes a private map with a read instant, lifetime and per-host resolution, and lane_callers names only an unattributed caller from it.",
+    "manifest": "Read: status complete, commits 855303df7 and 5c470b7ac, the focused gate command and gate.log path, the negative control with its red test, and the live document contents (14 connections on the readable host mapped to this account; the second host unread with its SSH-configuration-permission reason).",
+    "write_paths": "Five of the six changed paths are inside the declared set; docs/evidence/fragments/serving-record-warehouse/srw-caller-named-by-connection-owner.html is outside it (the declared evidence path was .../serving-record-warehouse-s28.html), a differently-named evidence fragment."
+  }
+}
