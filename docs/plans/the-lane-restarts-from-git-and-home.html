@@ -21,12 +21,12 @@
   <meta name="plan-owner" content="Simon McIntosh">
   <meta name="plan-tags" content="agent-serving,gpu-deployment">
   <meta name="plan-after" content="local-lane-admission-control">
-  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;done&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;done&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
+  <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s4&quot;:&quot;done&quot;,&quot;s5&quot;:&quot;done&quot;,&quot;s6&quot;:&quot;done&quot;,&quot;s7&quot;:&quot;done&quot;,&quot;s8&quot;:&quot;done&quot;,&quot;s9&quot;:&quot;deferred&quot;}">
   <meta name="plan-section-depends-on" content="{&quot;s10&quot;:[&quot;the-lane-restarts-from-git-and-home#s2&quot;,&quot;the-lane-restarts-from-git-and-home#s3&quot;,&quot;the-lane-restarts-from-git-and-home#s4&quot;,&quot;the-lane-restarts-from-git-and-home#s5&quot;,&quot;the-lane-restarts-from-git-and-home#s6&quot;,&quot;the-lane-restarts-from-git-and-home#s7&quot;,&quot;the-lane-restarts-from-git-and-home#s8&quot;]}">
   <title>The Lane Restarts From Git And Home | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-version" content="21">
+<meta name="plan-version" content="22">
 <meta name="plan-modified" content="2026-12-04">
 </head>
 <body>
@@ -76,7 +76,7 @@
     <p><strong>Done when.</strong> Both cases pass on a node where <code>/work/projects/imas_gpu</code> is not mounted or is empty, and open no path outside the temporary directory and the repository, shown by a test that fails on any such open. Each still fails when the restart behaviour it guards is reverted. Negative control: at the base revision both fail on that node. Tests run on <code>all_debug</code>. Write paths: <code>tests/test_agent.py</code>.</p>
 
     <h2 id="s7">§7 — An engine environment is rebuilt from a committed record</h2>
-<section data-reckon="section" data-id="s7" data-effort-hours="2.0" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="implementable" data-links=""></section>
+<section data-reckon="section" data-id="s7" data-effort-hours="2.0" data-capability-version="1.0" data-capability-class="general" data-capability-reasoning="deep" data-capability-verification="strict" data-capability-risk="elevated" data-status="done" data-links=""></section>
     <p><strong>Why.</strong> The engine environments survived because they are under home. They are also the one part of a serve that cannot be recreated from git.</p>
     <p><strong>Deliverable.</strong> Each engine environment a profile names has a committed record from which it is rebuilt: the resolved package set with versions and digests, the interpreter, and every source patch applied. A serve submission is refused when the environment it would use differs from its record, naming the first difference. The record of each existing environment is taken from the environment as it stands.</p>
     <p><strong>Done when.</strong> A test builds a small environment from a record in a temporary directory, then alters one installed package: the unaltered environment is accepted, the altered one is refused naming that package, and an environment with no record is refused naming the missing record. Negative control: at the base revision the altered environment is accepted. The committed records cover every environment the committed profiles name, checked by a test over the profiles. Building an environment runs on <code>rigel</code>; no running serve is touched. Write paths: <code>imas_ambix/agent/envs</code>, <code>imas_ambix/agent/slurm.py</code>, <code>imas_ambix/agent/cli.py</code> and <code>tests/test_agent_engine_env_record.py</code>.</p>
@@ -160,6 +160,9 @@
 </div>
 <div class="r-comment" data-section="s7" data-id="c-run-r-20261201T013649233383-the-lane-restarts-from-git-and-home-s7" data-who="reckon-build" data-when="2026-12-03T12:34:34.622Z">
     <div class="r-comment-body"><p>Each profile-named engine now carries a committed record rebuilt-verified at serve submit. vllm (195 packages) and sglang (206) records were taken from their live environments and verify against them with no differences; ktransformers (221 packages) was resolved from its declared dependencies because no environment exists for it. The check runs inside the existing pre-submit validation the serve, key and restart commands call, refuses naming the first difference or the missing record, and prints the `agent setup &lt;engine&gt; --record` remedy; a test builds a small environment from a record in a temporary directory, alters one package, and requires acceptance, refusal naming that package, and refusal naming an absent record. Gate: 7 passed at e097488e on rigel, ruff clean over imas_ambix and tests. Negative control at 87821fe3 accepts the same altered environment.</p></div>
+</div>
+<div class="r-comment" data-section="s7" data-id="c-close-s7" data-who="reckon-build" data-when="2026-12-04T00:00:45.854592+00:00">
+    <div class="r-comment-body"><p>Landed r-20261201T013649233383-the-lane-restarts-from-git-and-home-s7 on the measured suite pair; <a href="/imas-ambix/evidence/archive/the-lane-restarts-from-git-and-home-landed.html#the-lane-restarts-from-git-and-home-s7">evidence</a></p></div>
 </div>
 <div class="r-comment" data-section="s8" data-id="c-run-r-20261203T124858341899-review-of-the-lane-restarts-from-git-and-home-s8-b71f8d254730" data-who="reckon-build" data-when="2026-12-03T13:04:26.743Z">
     <div class="r-comment-body"><p>Reviewed r-20261201T013651422256-the-lane-restarts-from-git-and-home-s8 at b71f8d2547308e23d8f0bfe8d1c92142002c4951 (base 87821fe38c7cc98301ad66b70a8444ca56457310): the one-gigabyte bound, its WAL accounting, the whole-hour cut, the 24-hour retained floor and the negative control all hold, with two non-blocking findings — the snapshot read path has no production caller, and a window straddling the retained floor is answered only in part.</p></div>
