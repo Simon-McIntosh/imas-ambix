@@ -332,11 +332,15 @@ def lane_sections(
     return parts
 
 
-def ledger_section(ledger: list | None, published_at: object, width: int) -> list:
+def ledger_section(
+    ledger: list | None, published_at: object, width: int,
+    slots: float | None = None,
+) -> list:
     """Tokens and their cost per period, as ``llm-watch`` draws them."""
     return section(
         "[bold]ledger[/]",
-        [llm_watch.ledger_table(ledger, published_at=published_at, width=width)],
+        [llm_watch.ledger_table(
+            ledger, published_at=published_at, width=width, slots=slots)],
         width,
     )
 
@@ -477,7 +481,10 @@ def view(
             )
         parts += lane_sections(readings, lanes, width, reason, work)
         if with_ledger:
-            parts += ledger_section(ledger, published_at, width)
+            parts += ledger_section(
+                ledger, published_at, width,
+                llm_watch.gate_slots(lane.lane for lane in lanes),
+            )
         return parts
 
     def rows_left(parts: list[object]) -> int | None:

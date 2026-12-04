@@ -264,6 +264,7 @@ LEDGER = [
         "cached": 227000000.0,
         "tokens_out": 1150000.0,
         "utilisation": 97.0,
+        "mean_running": 11.6,
         "cost": 7.45,
     },
     {
@@ -274,6 +275,7 @@ LEDGER = [
         "cached": 3180000000.0,
         "tokens_out": 18200000.0,
         "utilisation": 96.0,
+        "mean_running": 11.5,
         "cost": 131.02,
     },
 ]
@@ -799,12 +801,36 @@ def test_no_label_is_cut_at_the_narrowest_page() -> None:
 
 def test_a_full_ledger_period_is_drawn_as_healthy() -> None:
     """A lane is paid for whether or not it is used, so full use is green."""
-    full = _coloured(lw.ledger_table([dict(LEDGER[0], utilisation=100.0)]))
+    full = _coloured(lw.ledger_table(
+        [dict(LEDGER[0], mean_running=12.0)], slots=12))
     assert "32" in _cell_colour(full, "████").split(";")
     idle = _coloured(lw.ledger_table(
-        [dict(LEDGER[0], utilisation=10.0, cached=0.0)]
+        [dict(LEDGER[0], mean_running=1.2, cached=0.0)], slots=12
     ))
     assert "31" in _cell_colour(idle, "░░░░").split(";")
+
+
+def test_ledger_use_is_requests_running_over_the_width_not_the_cards() -> None:
+    """A period one request in twelve full reads 8, whatever the cards read.
+
+    The card figure is left at 98, as a card reads with a single request
+    generating; the column must follow the running mean and draw a dash when
+    it has no width to read that mean against.
+    """
+    import io
+
+    from rich.console import Console
+
+    def last_row(table: Any) -> list[str]:
+        buffer = io.StringIO()
+        Console(file=buffer, width=lw.GOLDEN_WIDTH, highlight=False).print(table)
+        return _cells(buffer.getvalue().rstrip().splitlines()[-1])
+
+    row = dict(LEDGER[0], utilisation=98.0, mean_running=1.0, cached=0.0)
+    cells = last_row(lw.ledger_table([row], slots=12))
+    assert "8" in cells and "98" not in cells
+    unsized = last_row(lw.ledger_table([row]))
+    assert "98" not in unsized and "8" not in unsized
 
 
 def test_the_lane_leads_with_requests_in_use_and_its_rates() -> None:

@@ -191,6 +191,11 @@ class Period:
     tokens_out: float | None
     utilisation: float | None
     cost: float | None
+    #: Mean requests the engine was running across the period, every caller
+    #: counted. Read against the gate's width this is the share of the lane's
+    #: capacity that was used, which card utilisation cannot say: a card reads
+    #: busy with one request generating exactly as it does with a full gate.
+    mean_running: float | None = None
     #: The label printed beside the cost figure: the estimated third-party hit
     #: rate as a percentage, its source kind and its citation, or why no
     #: estimate is installed. Carried on the row so the JSON document and the
@@ -926,6 +931,25 @@ def card_utilisation(
     return float(sum(readings) / len(readings))
 
 
+def mean_requests_running(
+    index: TelemetryIndex,
+    start: float,
+    end: float,
+    *,
+    stamps: Sequence[float] | None = None,
+) -> float | None:
+    """Mean requests the engine ran across the window, whoever sent them.
+
+    The engine's own running count, weighted by the interval each reading
+    stood for, so it is the lane's gross load and owes nothing to which caller
+    or account a request belonged to. Declined on the same ground as
+    :func:`card_utilisation` when too little of the window was observed.
+    """
+    if observed_fraction(index, start, end, stamps=stamps) < OBSERVED_ENOUGH:
+        return None
+    return index.time_weighted_mean(REQUESTS_RUNNING, start, end)
+
+
 # ── the price history, walked segment by segment ─────────────────────
 
 
@@ -1260,6 +1284,7 @@ def period_row(
         cached=cached,
         tokens_out=tokens_out,
         utilisation=card_utilisation(index, start, end, stamps=stamps),
+        mean_running=mean_requests_running(index, start, end, stamps=stamps),
         cost=cost,
         cost_label=_priced_for(model, _cost_label(estimate, walk)),
         price_segments=None if walk is None else walk.segments,
@@ -1529,6 +1554,7 @@ def _total_row(
         cached=_summed(period_rows, "cached"),
         tokens_out=_summed(period_rows, "tokens_out"),
         utilisation=card_utilisation(index, start, end),
+        mean_running=mean_requests_running(index, start, end),
         cost=cost,
         cost_label=(
             f"sum of {len(period_rows)} models, each at its own rate"

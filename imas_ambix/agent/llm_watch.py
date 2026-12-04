@@ -1243,13 +1243,37 @@ def _published_age(stamp: object) -> float | None:
     return max(0.0, _time.time() - calendar.timegm(moment))
 
 
+def gate_slots(lanes: Iterable[object]) -> float | None:
+    """The gate width in force across *lanes*, or None when none states one.
+
+    Each lane document carries its own engine's gate, so several engines'
+    widths add: the ledger's periods total every engine's requests, and are
+    read against the capacity of all of them.
+    """
+    widths = [
+        width
+        for lane in lanes
+        if isinstance(lane, dict)
+        and (width := _number(lane.get("router_generation_gate") or {},
+                              "effective_width"))
+    ]
+    return sum(widths) if widths else None
+
+
 def ledger_table(
     ledger: list[dict[str, Any]] | None,
     note: str | None = None,
     published_at: object = None,
     width: int = DEFAULT_WIDTH,
+    slots: float | None = None,
 ) -> object:
     """Tokens and their cost, one row per published period.
+
+    ``util %`` is the period's mean requests running over *slots*, the gate
+    width in force: the share of the lane's capacity every caller together
+    used. It is not the cards' own busy reading, which sits near 100 with one
+    request generating and so reads a nearly idle day as a full one. A row
+    that published no running mean, or a page given no width, draws a dash.
 
     Every figure comes from the published watch document, which the recorder
     derives from the lane's own receipts, so a period's tokens and cost cannot
@@ -1293,7 +1317,11 @@ def ledger_table(
     for row in rows:
         tokens_in = float(row.get("tokens_in") or 0.0)
         cached = float(row.get("cached") or 0.0)
-        utilisation = _number(row, "utilisation")
+        running = _number(row, "mean_running")
+        utilisation = (
+            min(100.0, 100.0 * running / slots)
+            if running is not None and slots else None
+        )
         cost = row.get("cost")
         cells = [
             str(row.get("label")),
@@ -1442,7 +1470,8 @@ def render(
         "[bold]ledger[/]",
         [ledger_table(document.get("ledger"),
                       published_at=document.get("ledger_published_at"),
-                      width=width)], width,
+                      width=width, slots=gate_slots([document.get("lane")]))],
+        width,
     )
     return page(parts[:-1], width)
 

@@ -320,6 +320,30 @@ def test_utilisation_declines_on_thin_coverage(tmp_path: Path) -> None:
     index.close()
 
 
+def test_a_period_carries_the_requests_running_and_not_only_the_cards(
+    tmp_path: Path,
+) -> None:
+    """A card busy with one request reads as busy as a card serving a full gate.
+
+    Every row has the card at 98% while the engine runs one request for the
+    first half of the hour and nine for the second. The card's figure is 98
+    across the hour whatever the load was; the period's mean requests running
+    is the five that load averages to, which is what a width is read against.
+    """
+    now = _dt.datetime.now(_dt.UTC).timestamp()
+    rows = _dense_rows(now, steps=61, spacing=60.0)
+    for step, row in enumerate(rows):
+        row["engine"]["requests_running"] = 1 if step < 30 else 9  # type: ignore[index]
+        row["cards"]["cards"][0]["utilisation_percent"] = 98.0  # type: ignore[index]
+    index = _index(tmp_path, rows)
+    period = watch.ledger(index, now=now, periods=((3600.0, "1 hour"),))[0]
+    assert period.utilisation == pytest.approx(98.0)
+    assert period.mean_running == pytest.approx(5.0, abs=0.2)
+    # Too little of the hour observed: declined with the card figure.
+    assert watch.mean_requests_running(index, now - 30 * HOUR, now) is None
+    index.close()
+
+
 def test_sample_times_are_read_from_the_stored_epoch_column(tmp_path: Path) -> None:
     """The window's epochs come from the store's column, matching the payload parse.
 
