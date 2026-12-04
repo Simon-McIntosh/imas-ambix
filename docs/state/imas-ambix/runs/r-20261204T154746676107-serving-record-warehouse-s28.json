@@ -3133,6 +3133,25 @@
     "reason": "section-implementable",
     "verdict": "section-open"
   },
+  "integrated_gate_check": {
+    "base_verdict": "passed",
+    "exit_status": 0,
+    "failure_ids": [],
+    "finding": null,
+    "gate_command": "UV_PROJECT_ENVIRONMENT=/home/ITER/mcintos/Code/imas-ambix/.venv PYTHONPATH=$PWD /home/ITER/mcintos/Code/imas-ambix/.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_agent_caller_owners.py tests/test_lane_callers.py tests/test_live_panel.py tests/test_llm_watch.py tests/test_agent_router_keyed_capacity.py",
+    "integrated_revision": "ecc0721ce3f7d6d9e1634053bd27f26bca6d5b7d",
+    "integrated_verdict": "passed",
+    "log_path": "/home/ITER/mcintos/.config/reckon/crew/archive/runs/r-20261204T154746676107-serving-record-warehouse-s28/review-landing/gate-ecc0721ce3f7d6d9e1634053bd27f26bca6d5b7d.log",
+    "measure_partition": "all_debug",
+    "ok": true,
+    "ran": true,
+    "reason": "",
+    "replayed_command": "sh -c 'UV_PROJECT_ENVIRONMENT=./.venv PYTHONPATH=$PWD ./.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_agent_caller_owners.py tests/test_lane_callers.py tests/test_live_panel.py tests/test_llm_watch.py tests/test_agent_router_keyed_capacity.py'",
+    "timed_out": false,
+    "worktree_roots_rewritten": [
+      "/home/ITER/mcintos/Code/imas-ambix"
+    ]
+  },
   "lane": "clive",
   "lane_advisory": {
     "backend": "clive",
