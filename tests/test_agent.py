@@ -2506,9 +2506,10 @@ def test_engine_pyproject_bundled():
 
 
 def test_siteconfig_launcher_paths():
-    """The clive launcher deploys under agents/."""
+    """The clive launcher deploys under the operator's home, not the site."""
     site = SiteConfig()
-    assert str(site.clive_path).endswith("agents/clive")
+    assert site.clive_path == Path.home() / ".local" / "bin" / "clive"
+    assert not site.clive_path.is_relative_to(site.base_dir)
 
 
 def _catalog_item(

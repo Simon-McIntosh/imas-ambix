@@ -1617,14 +1617,26 @@ work. Once installed, explicit opt-in may start that per-user proxy; the proxy
 is not part of default shared-consumer discovery.
 
 **Sync discipline — repo is the source of truth (binding):** `imas-ambix agent
-clive --deploy` generates the default shared artifact at
-`/work/projects/imas_gpu/agents/clive` from `imas_ambix/agent/clive.py`.
-`--destination PATH` writes the same generated launcher elsewhere.
+clive --deploy` generates the launcher at `~/.local/bin/clive` from
+`imas_ambix/agent/clive.py`. `--destination PATH` writes the same generated
+launcher elsewhere.
 `AMBIX_AGENT_GLOBAL_URL` is operator input at generation time, not a consumer
 override. **NEVER hand-edit a deployed copy** — edit the generator, commit it,
 and redeploy. Read-only verification may compare
 `imas-ambix agent clive --print` byte-for-byte with a deployed copy; deployment
 itself requires explicit operator authority.
+
+**The launcher lives under the operator's home, never in the shared project
+directory.** The fleet runs whatever `clive` resolves on `PATH`, so a launcher
+in a group-writable directory is an executable any worker can replace — the
+19 November removal took the copy at `/work/projects/imas_gpu/agents/clive`,
+and that copy is not regenerated there. `~/.local/bin` is on the standard
+`PATH` and carries no group or other write bit. A deploy whose target
+directory is group- or other-writable is refused and names the directory;
+directory creation uses mode `0755` and the launcher is written `0755`. The
+generated header names its regenerating command (`imas-ambix agent clive
+--deploy`), because a deployed copy's provenance is otherwise only in whoever
+last ran the deploy.
 
 - **Direct route, no tunnel.** Login and standard compute nodes route directly
   to `<gpu-node>:PORT` (verified 2026-06-25: login → `98dci4-gpu-0003:18800` =
@@ -1634,7 +1646,8 @@ itself requires explicit operator authority.
 - **Operator vs consumer.** `imas-ambix agent` owns profiles, scheduler
   inspection, serving, key management for authenticated backends, and launcher
   deployment from the repository environment. `clive` owns only anonymous
-  catalog discovery, selection, and harness launch from the shared GPFS script.
+  catalog discovery, selection, and harness launch from the deployed launcher
+  in the operator's home.
   Neither user identity nor operator state crosses that boundary.
 
 ## 5. Available Model Profiles

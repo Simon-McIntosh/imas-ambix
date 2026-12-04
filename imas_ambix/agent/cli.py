@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import shlex
+import stat
 import subprocess
 import sys
 import tempfile
@@ -2497,7 +2498,7 @@ def key_command(reveal: bool, rotate: bool, yes: bool) -> None:
 @click.option(
     "--deploy",
     is_flag=True,
-    help="Write the generated launcher to the shared GPFS path (default action).",
+    help="Write the generated launcher under the operator's home (default action).",
 )
 @click.option(
     "--mode",
@@ -2518,7 +2519,7 @@ def key_command(reveal: bool, rotate: bool, yes: bool) -> None:
     type=click.Path(path_type=Path, dir_okay=False),
     default=None,
     metavar="PATH",
-    help="Write the launcher to PATH instead of the shared GPFS location.",
+    help="Write the launcher to PATH instead of the operator's home.",
 )
 def clive_command(
     slug: str | None,
@@ -2532,7 +2533,7 @@ def clive_command(
 
     The distinct site-global origin is resolved from operator config at
     generation time. With no flags, deploys the launcher to
-    ``{base_dir}/agents/``. A profile is consulted only when explicitly
+    ``~/.local/bin/clive``. A profile is consulted only when explicitly
     installing the optional OpenRouter proxy.
     """
     from imas_ambix.agent.clive import generate_clive_script
@@ -2563,8 +2564,10 @@ def clive_command(
         )
         return
 
-    # Default action: deploy the shared launcher from the repository to /work.
+    # Default action: deploy the launcher from the repository into the
+    # operator's home, where no worker holds a write bit.
     _ = deploy  # deploy is the default; the flag is for explicitness only
+    launcher_directory_preflight(deploy_path)
     _deploy_launcher("clive", deploy_path, clive_script)
 
     if mode == "hybrid":
@@ -2616,18 +2619,45 @@ def _deploy_openrouter_proxy(site: SiteConfig, native_release: str) -> None:
 
 
 def _deploy_launcher(name: str, path, content: str, mode: int = 0o755) -> None:
-    """Write a generated artifact to *path* (group-matched), or raise."""
-    import shutil
+    """Write a generated artifact to *path*, or raise.
 
+    Both the directory and the file are created without group or other write
+    so a deployed artifact cannot be replaced by another user. The group is
+    not remapped: every deploy target is under the operator's own home, where
+    only that account reads the file.
+    """
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
         path.write_text(content, encoding="utf-8")
         path.chmod(mode)
-        # Match the parent dir's group so the storage group can use it.
-        shutil.chown(path, group=path.parent.stat().st_gid)
     except OSError as exc:
         raise click.ClickException(f"Failed to deploy {name} to {path}: {exc}") from exc
     console.print(f"[green]Deployed {name}[/] → {path}")
+
+
+def launcher_directory_preflight(path: Path) -> None:
+    """Refuse a launcher deploy into a directory group or other can write.
+
+    The launcher sits on every agent's ``PATH`` and is executed by every
+    worker, so a directory a group or other user can write lets any of them
+    replace the executable the fleet runs. The deployment target is the
+    operator's own home; a shared project directory is exactly the case this
+    refuses. A directory that does not exist yet is not refused -- it is
+    created with no group or other write bit -- so the check names only a
+    directory that already exists in an unsafe state.
+    """
+    directory = path.parent
+    try:
+        mode = directory.stat().st_mode
+    except FileNotFoundError:
+        return
+    if mode & (stat.S_IWGRP | stat.S_IWOTH):
+        raise click.ClickException(
+            f"Refusing to deploy {path.name} into {directory}: the directory "
+            f"is {stat.filemode(mode)}, so any group or other user could "
+            "replace the launcher every agent runs. Deploy under the "
+            "operator's home instead."
+        )
 
 
 WEIGHTS_INDEX_NAME = "model.safetensors.index.json"
