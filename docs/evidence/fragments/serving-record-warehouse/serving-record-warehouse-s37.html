@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="docs-project" content="imas-ambix">
+  <meta name="reckon-type" content="evidence">
+  <meta name="plan-slug" content="serving-record-warehouse">
+</head>
+<body>
+  <main class="plan-doc">
+    <p><strong>One stretch of readings sat in two daily files, and a ledger
+    counting both counted that stretch twice.</strong> The receipts record of
+    serve job 1294597 holds 2026-12-03's opening ten hours in two files.
+    <code>deepseek-v4-1-flash-1294597.20261202.jsonl</code> carries the day's
+    readings from <code>2026-12-03T00:00:02.974803Z</code> to
+    <code>2026-12-03T23:59:59.445343Z</code> in 15,712 rows.
+    <code>deepseek-v4-1-flash-1294597.20261203.jsonl</code> carries
+    <code>2026-12-03T00:00:04.561555Z</code> to
+    <code>2026-12-03T10:12:35.244970Z</code> in 6,629 rows, wholly inside the
+    first file's window.</p>
+
+    <p><strong>The two series are independent recorders, not replayed rows.</strong>
+    No instant appears in both files -- 0 common instants across the 6,629
+    repeated receipts.</p>
+
+    <p>Their opening rows carry different cumulative counters -- prompt tokens
+    108,775,559,519 against 108,775,455,421, generation tokens 605,000,878
+    against 605,000,751 -- so the second file is a second recorder's series
+    over the same hours, not the first file's rows written again. Two
+    recorders appended to one serve's record, and each took its own
+    <code>(inode, offset)</code> sample key, so the index stored both.</p>
+
+    <p><strong>Why it doubled the span.</strong> Coverage is summed per source
+    file, so the week row's use figure added the repeated ten hours to the
+    hours it had already counted. The fixture shows the arithmetic plainly:
+    a day file whose opening ten hours are repeated by a second file gives the
+    ledger's day row a use figure covering 122,400 s inside an 86,400 s period,
+    against 86,400 s when the repeat is removed.</p>
+
+    <p><strong>Both sides of the record were repaired.</strong> Ingest now
+    compares the first and last record instant of every candidate file of one
+    serve job and leaves a file whose window another file already holds, then
+    drops any samples an earlier pass stored from it. Two recorders appending
+    to one record are what produced the second series, so the recorder takes an
+    exclusive lock on its record file and refuses a second writer; a filesystem
+    without the lock keeps recording with a warning rather than losing the
+    record. The lock is re-taken after each UTC-day roll.</p>
+
+    <figure>
+      <img src="/imas-ambix/figures/serving-record-warehouse/serving-record-warehouse-s37/a_window_held_twice_doubles_its_span.svg" alt="Left: the live week row's use figure covers 578,969 s at this revision and 619,714 s at the base revision, against a 604,800 s week. Right: the two-file fixture's day row covers 86,400 s at this revision and 122,400 s at the base revision, against an 86,400 s day.">
+      <figcaption>Seconds the use figure covers, against the period it is
+      measured over. The base revision draws a span longer than the period
+      wherever one stretch of readings is held twice; counting the stretch
+      once brings the live week back inside its 604,800 s and the fixture's
+      day to the 86,400 s of the single-series record.</figcaption>
+    </figure>
+
+    <p><strong>The live record at the fixed instant
+    <code>2026-12-06T00:00:00Z</code>.</strong> Ingesting the receipt files
+    with this revision's index code read 16 files and 924,557,953 bytes and
+    inserted 243,403 rows, none malformed. The week row's use figure covers
+    578,968.8 s -- inside the 604,800 s week, and the record's own readings
+    stop at 2026-12-05T17:08Z so a full week is not observable yet. Its token
+    totals are 20,271,573,201 in and 174,726,073 out. The base revision's
+    index code, over the nine receipt files that can hold a reading in the
+    base week, gives the week row a use figure covering 619,714 s -- above the
+    604,800 s week, and 40,745 s more than this revision's. Those nine files
+    hold 481,578,157 bytes and 126,627 rows; the base revision inserts all of
+    them, the record here keeping one file of the two-recorded window.</p>
+
+    <p><strong>The independent pass.</strong> A second pass read the same
+    receipt files at the same instant without the index, kept one file of each
+    window a serve job holds, and summed cumulative-counter increments run by
+    run. It reports 20,367,624,630 prompt tokens and 175,240,908 generation
+    tokens over 580,095.4 s covered. The two agree to 99.53 % on prompt
+    tokens, 99.71 % on generation tokens and 99.81 % on the covered span. The
+    independent pass read the open record a little later than the ingest did,
+    so it carries the receipts up to its own read time; that drift is part of
+    the 0.5 % difference.</p>
+
+    <p><strong>The repeat count across the whole record.</strong> Of 17 raw
+    receipt files and 250,234 rows, the pass found one repeated file holding
+    6,629 rows: <code>deepseek-v4-1-flash-1294597.20261203.jsonl</code> inside
+    <code>deepseek-v4-1-flash-1294597.20261202.jsonl</code>. Every other daily
+    file's window is disjoint from the rest; the record holds one serve job,
+    so this is the whole of it.</p>
+
+    <p><strong>The receipt files are untouched.</strong> No daily file was
+    rewritten, truncated or removed. The repeated file's last write is
+    <code>2026-12-03T11:12:35Z</code>, before this work began, and the open
+    record continues to append. The index is built in a scratch directory and
+    discarded.</p>
+
+    <p><strong>Negative control.</strong> At the base revision the two-file
+    fixture's day row carries a use figure covering 122,400 s and counts 408
+    samples where the single-series fixture counts 288; the live week row's
+    use figure covers 619,714 s against the 604,800 s week. Both
+    of this node's tests fail at the base revision
+    (<code>AttributeError: module 'imas_ambix.agent.serving_receipts' has no
+    attribute 'claim_record'</code> for the recorder guard, and the 122,400 s
+    day row for the counting). The five test files pass at this revision: 202
+    passed, EXIT=0.</p>
+  </main>
+</body>
+</html>
