@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import contextlib
 import gzip
+import hashlib
 import json
 import logging
 import os
@@ -83,6 +84,38 @@ COORDINATOR_SESSION_HEADER = "x-reckon-session"
 # agent or the scheduler.
 ACCOUNT_HEADER = "x-ambix-account"
 PROJECT_HEADER = "x-ambix-project"
+
+# The standard request header an OpenAI-style client puts its API key in. When a
+# request carries no account header, a bearer token here names its account. The
+# key is the second source and the declared header stays the first, so a caller
+# that sets both is recorded under what it explicitly declared.
+AUTHORIZATION_HEADER = "authorization"
+
+# Which source produced a row's account, recorded beside it so a reader can tell
+# a claim from a key-derived label. ``header`` is the caller's own account
+# header; ``key`` is the digest label of a bearer token. None records an account
+# that came from neither.
+ACCOUNT_SOURCE_HEADER = "header"
+ACCOUNT_SOURCE_KEY = "key"
+
+# A bearer token is kept as a one-way digest, never as its text: the record is
+# retained indefinitely, and a token's own bytes must not survive in it. The
+# label is short, stable across processes and restarts (a plain digest of the
+# token, with no per-process salt), so one key yields one label for as long as
+# the record is kept. A short token a caller chooses is a name rather than a
+# secret; its label is not claimed to hide the name, only to keep a real
+# credential out of the record.
+KEY_LABEL_PREFIX = "key:"
+KEY_LABEL_HEX_DIGITS = 12
+
+# Fixed, non-secret values a client's configuration requires but which identify
+# no caller. The generated launcher sets ``clive-no-auth`` as its API key (global
+# and bare paths) and ``clive`` as its auth token (local-proxy path) because each
+# harness demands the variable be set; ``EMPTY`` is the sentinel a client sends
+# for "no key"; the empty string is no value at all. Recording a placeholder
+# would merge every such session into one account -- the single-bucket collapse
+# the caller-identity rule exists to prevent -- so each names no account.
+PLACEHOLDER_API_KEYS = frozenset({"", "EMPTY", "clive", "clive-no-auth"})
 
 # A well-formed identity is a short token. A value longer than this, empty, or
 # carrying a control character is not one this router will publish, and is
@@ -157,6 +190,24 @@ def identity_from_headers(
     applies when it assembles them. The account and project follow the run and
     session tokens' rule exactly: an absent, empty, over-long or control-bearing
     value records absent rather than a guess.
+
+    The account falls back to a bearer token when no account header is present,
+    so a request with only an API key is still attributed. Use
+    :func:`caller_identity` where the source of that account matters.
+    """
+    return caller_identity(headers)[:4]
+
+
+def caller_identity(
+    headers: Iterable[tuple[bytes, bytes]],
+) -> tuple[str | None, str | None, str | None, str | None, str | None]:
+    """Return the four identity fields and the source of the account.
+
+    The fifth element is ``ACCOUNT_SOURCE_HEADER``, ``ACCOUNT_SOURCE_KEY`` or
+    None, saying whether the account came from the caller's declared header, a
+    bearer token's digest label, or neither. The account header stays the first
+    source: a request carrying both is recorded under the header, and its token
+    is not consulted.
     """
     found: dict[str, str | None] = {
         RUN_ID_HEADER: None,
@@ -164,16 +215,55 @@ def identity_from_headers(
         ACCOUNT_HEADER: None,
         PROJECT_HEADER: None,
     }
+    bearer: bytes | None = None
     for name, value in headers or ():
         key = bytes(name).decode("latin-1").lower()
         if key in found:
             found[key] = _identity_token(bytes(value))
+        elif key == AUTHORIZATION_HEADER:
+            bearer = bytes(value)
+    account = found[ACCOUNT_HEADER]
+    account_source = ACCOUNT_SOURCE_HEADER if account is not None else None
+    if account is None:
+        account = _key_account_label(_bearer_token(bearer))
+        if account is not None:
+            account_source = ACCOUNT_SOURCE_KEY
     return (
         found[RUN_ID_HEADER],
         found[COORDINATOR_SESSION_HEADER],
-        found[ACCOUNT_HEADER],
+        account,
         found[PROJECT_HEADER],
+        account_source,
     )
+
+
+def _bearer_token(raw: bytes | None) -> str | None:
+    """Return the token of an ``Authorization`` value, or None when it names no key.
+
+    Only a ``Bearer`` scheme names an API key, and a token that is empty, a
+    placeholder a client sends for "no key", or carries a control character names
+    none either -- each yields None so the request records no account rather than
+    a shared one.
+    """
+    if not raw:
+        return None
+    scheme, _, rest = raw.decode("utf-8", "replace").strip().partition(" ")
+    if scheme.lower() != "bearer":
+        return None
+    token = rest.strip()
+    if not token or token in PLACEHOLDER_API_KEYS:
+        return None
+    if any(unicodedata.category(character) == "Cc" for character in token):
+        return None
+    return token
+
+
+def _key_account_label(token: str | None) -> str | None:
+    """Return a token's short one-way digest label, or None for no token."""
+    if token is None:
+        return None
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return KEY_LABEL_PREFIX + digest[:KEY_LABEL_HEX_DIGITS]
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,9 +275,12 @@ class RequestReceipt:
     coordinator session behind it, both None when the caller reported neither.
     ``account`` and ``project`` name who the load belongs to; they are
     self-reported and cannot enforce a share, and both are None when the caller
-    reported neither. Every field is copied from request headers and never
-    inferred, so a row's null says the caller reported nothing rather than that
-    the router failed to read it.
+    reported neither. An account is the caller's declared header when it sent
+    one, and otherwise the digest label of its bearer token; ``account_source``
+    says which, so a key-derived label is never read as a declaration. A token's
+    text is never carried on the row. Every field is read from request headers
+    and never inferred from the peer, so a row's null says the caller reported
+    nothing rather than that the router failed to read it.
     """
 
     timestamp: str
@@ -219,6 +312,11 @@ class RequestReceipt:
     run_id: str | None
     coordinator_session: str | None
     account: str | None
+    # Where the account came from: ``header`` for the caller's own account
+    # header, ``key`` for a bearer token's digest label, None when there is no
+    # account. A reader that prints an account beside its source never presents
+    # a key label as though the caller had declared it.
+    account_source: str | None
     project: str | None
     status: str
     # Why a row ended the way it did, when the status alone cannot say. The
@@ -865,6 +963,7 @@ class RequestReceiptSink:
         run_id: str | None = None,
         coordinator_session: str | None = None,
         account: str | None = None,
+        account_source: str | None = None,
         project: str | None = None,
         reason: str | None = None,
         timestamp: datetime | None = None,
@@ -893,6 +992,7 @@ class RequestReceiptSink:
             run_id=run_id,
             coordinator_session=coordinator_session,
             account=account,
+            account_source=account_source,
             project=project,
             status=status,
             reason=reason,

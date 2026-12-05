@@ -45,6 +45,7 @@ from imas_ambix.agent.request_receipts import (
     STATUS_FAILED,
     RequestReceiptSink,
     StreamAccounting,
+    caller_identity,
     identity_from_headers,
 )
 from imas_ambix.agent.tool_input_markup import (
@@ -4079,11 +4080,16 @@ class RouterApp:
         run_id: str | None = None
         coordinator_session: str | None = None
         account: str | None = None
+        account_source: str | None = None
         project: str | None = None
         try:
-            run_id, coordinator_session, account, project = identity_from_headers(
-                scope.get("headers") or ()
-            )
+            (
+                run_id,
+                coordinator_session,
+                account,
+                project,
+                account_source,
+            ) = caller_identity(scope.get("headers") or ())
         except (TypeError, ValueError) as error:
             logger.warning(
                 "request identity unreadable error=%s: %s",
@@ -4102,6 +4108,7 @@ class RouterApp:
                 run_id=run_id,
                 coordinator_session=coordinator_session,
                 account=account,
+                account_source=account_source,
                 project=project,
                 timestamp=started_at,
                 reason=reason,
