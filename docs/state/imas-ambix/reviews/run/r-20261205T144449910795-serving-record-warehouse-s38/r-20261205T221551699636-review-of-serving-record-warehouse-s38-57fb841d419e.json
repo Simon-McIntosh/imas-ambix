@@ -1,0 +1,85 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failures_note": "The reviewed manifest carries no baseline_suite/after_suite keys; the count is derived from the two gate logs the reviewed run does record: after arm tests.log at 76403f63e (132 passed, EXIT=0) and base arm negative_control.log at 8de21d6a3 with the head tests (4 failed, 104 passed, EXIT=1). Deriving with reckon.crew.review.added_failures_from_gate_logs over that pair gives 0 added failures.",
+  "call_sites": [
+    "imas_ambix/agent/watch.py:1899",
+    "imas_ambix/agent/watch_publish.py:111",
+    "imas_ambix/agent/cli.py:4173",
+    "imas_ambix/agent/cli.py:3717"
+  ],
+  "completed_at": "2026-12-05T22:45:01.303Z",
+  "dispatched_at": "2026-12-05T22:16:12Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/cli.py",
+      "line": 4224,
+      "severity": "non-blocking",
+      "text": "recover-hours unpacks a .zst snapshot with its own tempfile.TemporaryDirectory plus zstd.open/shutil.copyfileobj, duplicating the capability owned by imas_ambix/agent/index_placement.py:278 (_decompress_and_check, which also runs PRAGMA quick_check and uses the scratch root chosen for the expansion size at :48); it therefore skips the snapshot's integrity check and ignores the scratch placement rule."
+    },
+    {
+      "file": "imas_ambix/agent/cli.py",
+      "line": 4224,
+      "severity": "non-blocking",
+      "text": "The documented compressed-snapshot path breaks the import's idempotency: import_recovered_hours de-duplicates on (path, sha256) at imas_ambix/agent/`telemetry_index.py:2350 but is handed the temporary unpacked path, which differs on every run, so a second recover-hours run inserts every recovered row again; totals survive because identical duplicate segments collapse in _partitioned_rows, but the table grows and the reported import count doubles."
+    },
+    {
+      "file": "tests/test_telemetry_index.py",
+      "line": 2521,
+      "severity": "non-blocking",
+      "text": "assert source[\"sha256\"] == result[\"sha256\"] compares the digest the function returned with the value the same call stored, so a defect that computes and stores the same wrong digest passes; it does not compare against hashlib.sha256 of the snapshot file, which the test module already imports."
+    },
+    {
+      "file": "imas_ambix/agent/telemetry_index.py",
+      "line": 1334,
+      "severity": "non-blocking",
+      "text": "Plan section 38 requires a test that recovered hours survive the size-bound trim with identical totals, and the diff adds none; trim_to_bound does not touch recovered_rollup by inspection, but the stated test is absent so the survival is unexercised."
+    },
+    {
+      "file": "imas_ambix/agent/telemetry_index.py",
+      "line": 2562,
+      "severity": "non-blocking",
+      "text": "The rebuild restore keys recovered_source rows by (path, sha256) with the stored value but looks them up with row[\"source_sha\"] or \"\", so a row whose sha256 is NULL would KeyError; import_recovered_hours always writes a digest, so it is unreachable through the current API."
+    },
+    {
+      "file": "/home/ITER/mcintos/.config/reckon/crew/runs/r-20261205T144449910795-serving-record-warehouse-s38/manifest.md",
+      "line": 11,
+      "severity": "non-blocking",
+      "text": "The done_when's 'month row covers 30 days' clause is reported nowhere: evidence-report.json gives November covered_days 29.704 (the 7.1-hour hole of 19 November), so the November row covers 29.7 of 30 days; the manifest states the token difference but not the missing day-fraction."
+    }
+  ],
+  "item_verdicts": {
+    "call_sites": "CALL_SITES: imas_ambix/agent/watch.py:1899 (document), imas_ambix/agent/watch_publish.py:111 (watch_document), imas_ambix/agent/cli.py:4173 (recover-hours), imas_ambix/agent/cli.py:3717 (watch command), imas_ambix/agent/llm_watch.py:64 (imports watch for watch_publish)",
+    "diff": "VERDICT diff: read commit by commit (76403f63e feat, 83eff435f/fd2b8302a/57fb841d4 evidence); it adds recovered_source/recovered_rollup, import/rebuild carry-across, the once-only exclusion, record_start, month_rows, and the recover-hours CLI, plus the evidence fragment and figure.",
+    "done_when": "VERDICT done_when: the done_when names the live published month rows plus tests for rebuild survival and the once-only rule; tests.log records 132 passed and the added tests at tests/test_telemetry_index.py:2459 assert both properties, while the live published document is left to the operator restart the node declares outside scope.",
+    "goal": "VERDICT goal: the node's goal is to make the durable record include every hour the recovered snapshot holds, publishing a record start and one row per calendar month; imas_ambix/agent/watch.py:1909 and imas_ambix/agent/telemetry_index.py:2312 are where the landed change does it.",
+    "manifest": "VERDICT manifest: read; it reports 132 passed EXIT=0, 380348 recovered hour rows over 1395 distinct prompt hours, the month rows, and the two out-of-bound results (November 0.162 percent, 19 November 50.8 percent short) with both figures.",
+    "write_paths": "VERDICT write_paths: read the declared exclusive paths (evidence fence and the evidence fragment plus figure directory); every changed path in 8de21d6a3..57fb841d4 is inside them."
+  },
+  "justifications": {
+    "durability": "tests/test_telemetry_index.py:2459 and :2471 fail if rebuild drops recovered hours (after.total!=before.total==300.0) and if a receipt-covered hour adds the recovered copy (total!=147.0), but the digest assertion at :2521 compares the function's own returned digest with the value it stored, and the plan-required trim-survival test is absent.",
+    "evidence": "The head gate is recorded (tests.log, 132 passed, EXIT=0) and the base arm is a real red run (negative_control.log, 4 failed), but the node's own 0.1 percent month-row bound is missed for November at 0.162 percent and the 'month row covers 30 days' clause reads 29.70 days with neither recorded beside the figure in the manifest.",
+    "fit": "Names (MonthRecord, month_rows, recovered_hours, import_recovered_hours) follow the surrounding style and carry no plan or ticket identifiers; the rebuild block at imas_ambix/agent/telemetry_index.py:2538 has an oddly broken string continuation, and the incidental reformat hunks in cli.py/watch.py belong to no stated change.",
+    "goal_fidelity": "The landed change imports the snapshot's hourly_rollup rows into recovered_rollup (imas_ambix/agent/telemetry_index.py:2312), carries them across rebuild (:2492), and publishes record_start and one row per calendar month (imas_ambix/agent/watch.py:1794), which is the node's stated deliverable.",
+    "reuse": "imas_ambix/agent/cli.py:4224 re-implements the snapshot unpack-and-open capability the repository already owns at imas_ambix/agent/index_placement.py:278 (_decompress_and_check with a PRAGMA quick_check) and its scratch placement at :48, without extending or wrapping it; the decompressed copy is made in the process temp dir instead.",
+    "scope_discipline": "Every path in the diff (repo-root-relative imas_ambix/agent/{telemetry_index,watch,cli}.py, tests/test_{telemetry_index,agent_telemetry_watch}.py, the evidence fragment and the figure directory) is inside the declared write paths; the only extra is ruff reformatting of pre-existing lines in the three touched source/test files."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node's goal is to make the durable record include every hour the recovered snapshot holds before the first receipt file, publishing a record start and one row per calendar month; the landed change does this at imas_ambix/agent/watch.py:1909 and imas_ambix/agent/telemetry_index.py:2312.\nVERDICT done_when: the done_when names the live published month rows (left to the operator restart the node declares outside scope) plus tests for rebuild survival and the once-only rule, which tests/test_telemetry_index.py:2459 and :2471 supply and tests.log records as 132 passed.\nVERDICT write_paths: the diff 8de21d6a3..57fb841d4 changes only paths inside the declared write list: the three agent modules, the two test files, the evidence fragment and the figure directory.\nVERDICT manifest: read; it states 132 passed EXIT=0, 380348 recovered hour rows over 1395 distinct prompt hours, the month rows and both out-of-bound results with both figures.\nVERDICT diff: read commit by commit; it adds recovered_source/recovered_rollup, import and rebuild carry-across, the once-only exclusion, record_start, month_rows and the recover-hours CLI, then the evidence fragment and figure.\nCALL_SITES: imas_ambix/agent/watch.py:1899, imas_ambix/agent/watch_publish.py:111, imas_ambix/agent/cli.py:4173, imas_ambix/agent/cli.py:1197\nSCORE goal_fidelity: 18\nJUSTIFICATION goal_fidelity: imas_ambix/agent/watch.py:1909 publishes record_start and the month rows, and imas_ambix/agent/telemetry_index.py:2492 keeps recovered hours across a rebuild.\nSCORE evidence: 14\nJUSTIFICATION evidence: tests.log records 132 passed EXIT=0 and negative_control.log records 4 failed at the base, but the node's 0.1 percent month-row bound is missed for November at 0.162 percent (evidence-report.json) and the 30-day coverage clause reads 29.70 days.\nSCORE scope_discipline: 18\nJUSTIFICATION scope_discipline: every path in the diff is inside the declared write paths; the only extra is ruff reformatting of untouched lines in imas_ambix/agent/cli.py, watch.py and the two test files.\nSCORE durability: 14\nJUSTIFICATION durability: tests/test_telemetry_index.py:2459 and :2471 redden on the regressions they guard (rebuild losing recovered hours; a covered hour adding the recovered copy) while :2521 compares the function's own digest to itself.\nSCORE fit: 16\nJUSTIFICATION fit: the new names and module style match imas_ambix/agent/watch.py:1794 and carry no plan identifiers, with a broken string continuation at imas_ambix/agent/telemetry_index.py:2538.\nSCORE reuse: 5\nJUSTIFICATION reuse: imas_ambix/agent/cli.py:4224 re-implements the snapshot unpack-and-check capability owned by imas_ambix/agent/index_placement.py:278 without extending it.\nFINDING imas_ambix/agent/cli.py:4224 non-blocking: recover-hours duplicates index_placement._decompress_and_check and its scratch placement, skipping the PRAGMA quick_check that capability performs.\nFINDING imas_ambix/agent/cli.py:4224 non-blocking: the (path, sha256) de-duplication is defeated because the compressed snapshot is unpacked to a fresh temp path each run, so a second recover-hours run duplicates every recovered row.\nFINDING tests/test_telemetry_index.py:2521 non-blocking: the digest assertion compares the function's returned digest with the value it stored rather than with an independently computed digest of the snapshot.\nFINDING imas_ambix/agent/telemetry_index.py:1334 non-blocking: the plan's required test that recovered hours survive the size-bound trim is absent.\nFINDING imas_ambix/agent/telemetry_index.py:2562 non-blocking: a NULL sha256 in recovered_source would KeyError in the rebuild restore because the lookup substitutes an empty string.\nFINDING /home/ITER/mcintos/.config/reckon/crew/runs/r-20261205T144449910795-serving-record-warehouse-s38/manifest.md:11 non-blocking: the done_when's 30-day month-row coverage is unmet for November at 29.704 days and is not reported beside the token difference.\n",
+  "review_run_id": "r-20261205T221551699636-review-of-serving-record-warehouse-s38-57fb841d419e",
+  "reviewed_base_sha": "8de21d6a3b801bbccd49736aa8d4259ce389f4de",
+  "reviewed_head_sha": "57fb841d419e3ac7a4a036dca8d20431ac060cf1",
+  "reviewed_run_id": "r-20261205T144449910795-serving-record-warehouse-s38",
+  "scores": {
+    "durability": 14,
+    "evidence": 14,
+    "fit": 16,
+    "goal_fidelity": 18,
+    "reuse": 5,
+    "scope_discipline": 18
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T22:45:13.899446+00:00",
+  "total": 85
+}
