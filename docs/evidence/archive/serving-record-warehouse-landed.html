@@ -237,6 +237,18 @@
     <h3>The record begins on 20 November, and the earliest segment is named 19 November</h3>
     <p>The earliest daily segment is <code>deepseek-v4-1-flash-1294597.20261119.jsonl</code>. Its first row is stamped <code>2026-11-20T00:00:05.826767Z</code> and its last <code>2026-11-20T23:59:56.969212Z</code>; no row in any segment or tier carries a <code>2026-11-19</code> stamp. The month row therefore begins at the first receipt the files actually hold — 20 November 00:00:05.8, 15.089 days — and the ledger does not pad its coverage back by a day to the segment's name. The index's own oldest durable rollup hour is <code>498648</code>, which is <code>2026-11-20T00:00Z</code>: the rebuild reached the whole record, not part of it.</p>
 
+    <figure>
+      <img src="/imas-ambix/figures/serving-record-warehouse/serving-record-warehouse-s26/ledger-windows-over-the-record.svg" alt="Left: the receipt record runs from its first receipt on 20 November to the last one read on 5 December; the month row spans all of it, the week row seven days, and the row published before the rebuild 2.43 days. Right: a zoom on the segment boundary, where the segment's name says 19 November and the first receipt is stamped 20 November 00:00:05, with nothing on the 19th.">
+      <figcaption>The record's whole extent against the ledger rows, drawn from the
+      two published documents' own covered seconds and the receipts the
+      independent pass read. Left: the month row spans the record (15.09 d), the
+      week row seven days, and the week row published before the rebuild 2.43 d.
+      Right: the earliest segment is named for 19 November, but its first receipt
+      is stamped <code>2026-11-20T00:00:05</code>; no receipt carries a 19
+      November stamp, so the month row begins at the receipt and its coverage is
+      the record's, not the segment name's.</figcaption>
+    </figure>
+
     <h3>Negative control</h3>
     <p>The same comparison against the captured copy fails on coverage. The capture has no month row at all, and its week row covers 2.434 days against the week's 7.000, so neither window it holds can be compared over the span the criterion names. Against the independent week figure its prompt total is 58.2% short (7,092,718,980 against 16,966,830,994) — far outside 2% — which is what a document built from the record's tail should look like. <strong>The control is exempted from this node only by having no month span to compare; it is not a second passing measurement.</strong></p>
 
