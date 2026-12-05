@@ -255,6 +255,16 @@
     <h3>How it was built and installed</h3>
     <p>The rebuild ran as a <code>rigel</code> job (1360846, node <code>98dci4-clu-2011</code>, EXIT=0), never on the fleet node: it read every receipt file under that directory, wrote a fresh index, and trimmed it to the index bound. The trim removed nothing — 892,518,400 bytes against a 1,000,000,000-byte limit — and left 82,713 samples, 17,445 hourly rollups and 32,936 durable rollups. The build's own cross-check, differencing each engine run's counters across the ledger windows, agreed with its rendered rows to 0.0004% on the week's prompt and cached totals and 0.037% on its completion total, and to 0.000% on all three month totals. The independent pass above is a separate script with a different window rule, and it reproduces all six quantities exactly.</p>
     <p>The rebuilt file was staged on the fleet node's local disk and its sha256 verified before use. The ingest service's pid was printed first (1863909), signalled once with SIGTERM, and confirmed gone; the staged file was then moved into place after its <code>-wal</code> and <code>-shm</code> were removed. The fleet supervisor restarted the declared service on its own 6 s later; no service was launched by hand, and the serve and router jobs were not touched. The first tick re-read all 19 sources and caught up (<code>skipped=0</code>, <code>inserted=221</code>, <code>duplicate=0</code>, <code>malformed</code> zero too), and the publish that followed is the document quoted above.</p>
+</section>
+
+  <section id="serving-record-warehouse-s27" data-evidence-origin="append">
+    <h2>s27 landed</h2>
+    <p>Run <code>r-20261204T154745320701-serving-record-warehouse-s27</code> landed after the landing pass measured its suite at base and head.</p>
+  </section>
+
+  <section id="serving-record-warehouse-s29" data-evidence-origin="append">
+    <h2>s29 landed</h2>
+    <p>Run <code>r-20261204T154748570044-serving-record-warehouse-s29</code> landed after the landing pass measured its suite at base and head.</p>
   </section>
 
 </main>

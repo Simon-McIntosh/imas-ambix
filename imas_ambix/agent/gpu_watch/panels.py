@@ -285,7 +285,8 @@ def lane_section(
     if lane.context is not None:
         facts.append(f"{fmt_ctx(lane.context)} ctx")
     return llm_watch.lane_section(
-        {"lane": lane.lane, "live": lane.live, "queue": queue},
+        {"lane": lane.lane, "live": lane.live, "queue": queue,
+         "callers": lane.callers},
         width,
         title=llm_watch.lane_title(lane.model, [fact for fact in facts if fact]),
         note="",

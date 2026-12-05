@@ -597,3 +597,64 @@ def test_the_work_lined_up_is_one_band_under_the_first_lane():
     assert first < bands[0] < second
     assert lines[bands[0] + 1].split() == ["17", "32", "7", "42", "74", "9h"]
     assert all(len(line) <= WIDE for line in lines)
+
+
+def _split_loads() -> dict:
+    """The lane's callers block, with each engine's own share of both loads."""
+    return {
+        "state": "measured",
+        "project_load": {"in_service": 5.0, "waiting": 0.0, "requests": 5.0},
+        "other_load": {
+            "in_service": 8.0,
+            "waiting": 5.0,
+            "requests": 13.0,
+            "longest_wait_s": 300.0,
+        },
+        "load_by_engine": [
+            {
+                "engine": "98dci4-gpu-0003.iter.org:18810",
+                "project": {"in_service": 5.0, "waiting": 0.0, "requests": 5.0},
+                "other": {
+                    "in_service": 8.0,
+                    "waiting": 5.0,
+                    "requests": 13.0,
+                    "longest_wait_s": 300.0,
+                },
+            },
+            {
+                "engine": "98dci4-gpu-0004.iter.org:18810",
+                "project": {"in_service": 2.0, "waiting": 0.0, "requests": 2.0},
+                "other": {
+                    "in_service": 0.0,
+                    "waiting": 0.0,
+                    "requests": 0.0,
+                    "longest_wait_s": None,
+                },
+            },
+        ],
+        "accounts": [],
+        "projects": [],
+        "callers": [],
+    }
+
+
+def test_each_lane_draws_its_own_use_bar_beside_the_other_load() -> None:
+    """A lane's bar is its own engine's share, over the shared gate width."""
+    document = _document(engines=2)
+    document["callers"] = _split_loads()
+
+    lines = _lines(app.render([_h200(jobs=3)], document, WINDOW, (NARROW, 0)),
+                   NARROW)
+    uses = [line for line in lines if line.lstrip().startswith("use")]
+    assert len(uses) == 2
+    assert "13/16" not in lines[0]
+    # Engine one: 5 + 8 of a 16-wide gate is 81 percent; engine two alone is 12.
+    assert "81%" in uses[0]
+    assert "12%" in uses[1]
+    assert any("other load" in line and "8 running" in line for line in lines)
+
+
+def test_a_lane_document_without_the_split_draws_no_use_bar() -> None:
+    lines = _lines(app.render([_h200(jobs=3)], _document(engines=1), WINDOW,
+                              (NARROW, 0)), NARROW)
+    assert not any(line.lstrip().startswith("use") for line in lines)
