@@ -183,7 +183,7 @@ def _serving_snapshot(text: str) -> dict[str, Any]:
     }
 
 
-class RecordAlreadyOpen(RuntimeError):
+class RecordAlreadyOpenError(RuntimeError):
     """A one-row-per-tick record already has a recorder.
 
     Two recorders appending to one serve's record produced a window held
@@ -460,7 +460,7 @@ def claim_record(handle: Any, path: str | Path) -> None:
     try:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError as exc:
-        raise RecordAlreadyOpen(
+        raise RecordAlreadyOpenError(
             f"{path} already has a recorder; one serve's record holds one "
             "series, and a second recorder writes a second copy of the same "
             "window"

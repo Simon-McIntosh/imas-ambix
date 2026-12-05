@@ -2329,10 +2329,13 @@ def test_rebuild_drops_the_durable_summaries_and_reproduces_the_record(
 def _daily_rows(day_start: float, hours: float, every: float = 300.0) -> list[dict]:
     """Recorder rows for *hours* of one day, one every *every* seconds."""
     count = int(hours * 3600 // every)
-    return [
-        _row(day_start + number * every, num_requests_running=6.0 + number % 3)
-        for number in range(count)
-    ]
+    rows = []
+    for number in range(count):
+        running = 6.0 + number % 3
+        row = _row(day_start + number * every, num_requests_running=running)
+        row["engine"]["requests_running"] = running
+        rows.append(row)
+    return rows
 
 
 def test_one_window_held_in_two_files_is_counted_once(tmp_path):
@@ -2358,22 +2361,36 @@ def test_one_window_held_in_two_files_is_counted_once(tmp_path):
         (folder / "deepseek-v4-flash-1262921.minute.jsonl").unlink(missing_ok=True)
 
     def ledger(folder: Path, name: str) -> tuple:
+        from imas_ambix.agent.watch import ledger as period_rows
+
         index_path = tmp_path / f"{name}.db"
         with TelemetryIndex(index_path) as index:
             index.ingest(discover(folder, "deepseek-v4-flash-1262921.*.jsonl"))
             covered = index.time_weighted_means_with_coverage(
-                ["num_requests_running"], _at(0), _at(day)
-            )["num_requests_running"][2]
+                ["engine.requests_running"], _at(0), _at(day)
+            )["engine.requests_running"][2]
             prompt = index.partitioned_total("engine.prompt_tokens", _at(0), _at(day))
             generation = index.partitioned_total(
                 "engine.generation_tokens", _at(0), _at(day)
             )
+            rows = [
+                (
+                    row.label,
+                    row.tokens_in,
+                    row.tokens_out,
+                    row.cost,
+                    row.mean_running,
+                    row.mean_running_covers,
+                )
+                for row in period_rows(index, now=_at(day))
+            ]
             return (
                 index.sample_count(),
                 prompt.total,
                 generation.total,
                 covered,
                 prompt.spans,
+                rows,
             )
 
     with_repeat = ledger(repeated, "repeat")
@@ -2381,4 +2398,6 @@ def test_one_window_held_in_two_files_is_counted_once(tmp_path):
 
     assert with_repeat == without
     assert with_repeat[3] <= day
-    assert _at(day) - _at(0) == day
+    day_rows = [row for row in with_repeat[5] if row[0] == "1 day"]
+    assert day_rows, with_repeat[5]
+    assert day_rows[0][5] <= day

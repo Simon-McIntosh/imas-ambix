@@ -1691,16 +1691,16 @@ def test_a_second_recorder_writes_no_second_series(tmp_path: Path) -> None:
     held = receipts_path.open("a", encoding="utf-8")
     try:
         sr.claim_record(held, receipts_path)
-        with patch(
-            "urllib.request.urlopen", _stub_urlopen([SAMPLE_T0, SAMPLE_T1])
+        with (
+            patch("urllib.request.urlopen", _stub_urlopen([SAMPLE_T0, SAMPLE_T1])),
+            pytest.raises(sr.RecordAlreadyOpenError),
         ):
-            with pytest.raises(sr.RecordAlreadyOpen):
-                sr.record_receipts(
-                    "http://98dci4-gpu-0003:18800",
-                    receipts_path,
-                    interval_s=5.0,
-                    duration_s=5.0,
-                )
+            sr.record_receipts(
+                "http://98dci4-gpu-0003:18800",
+                receipts_path,
+                interval_s=5.0,
+                duration_s=5.0,
+            )
     finally:
         held.close()
     assert receipts_path.read_text(encoding="utf-8") == ""
