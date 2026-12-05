@@ -1,0 +1,59 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failures_note": "No baseline_suite/after_suite pair is recorded in the reviewed manifest; derived from its own gate logs instead: logs/gate.log at head 86c34dd24 ends '173 passed' with EXIT=0 (zero failures), and logs/negative-control.log at base e7b501ac3 shows 3 failed, all of them the newly added tests, so the head adds none.",
+  "completed_at": "2026-12-05T08:16:57.568Z",
+  "dispatched_at": "2026-12-05T08:00:49Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/live_panel.py",
+      "line": 956,
+      "severity": "blocking",
+      "summary": "The watch's live document is built with record_blocks(Path(lane_path).parent, now=now), passing neither the owner page nor an account; llm-watch (imas_ambix/agent/llm_watch.py:1581 build_document) and ambix-watch (imas_ambix/agent/gpu_watch/app.py:64) both render that document, so the watch a reader actually sees never resolves a connection owner and still counts an owner-only caller as other load in the bar, the rows and every history bin. The landed tests call record_blocks(..., owners=page) directly, proving the renderer works but not that the watch is fed, so the goal's 'a watch ... the connection owner included' is delivered only in the private callers document. A fix is reachable inside a declared path: llm_watch.build_document could read the published callers document (imas_ambix/agent/caller_owners.py default_document_path) or load the owner map and hand the resolved callers block to the renderer."
+    },
+    {
+      "file": "imas_ambix/agent/lane_callers.py",
+      "line": 735,
+      "severity": "non-blocking",
+      "summary": "An accounts entry is keyed by (account, owner) but not by membership, so for an unattributed account the same owner bucket can hold a session- or run-identified project row and an unidentified other row; its is_project flag (lane_callers.py:367, other_weight == 0.0) is then False and the accounts level drops the project's share while the bar and the strip count it. The projects level is keyed by membership and stays correct, and the fixtures never mix the two under one owner, so the mixed case is untested."
+    },
+    {
+      "file": "tests/test_llm_watch.py",
+      "line": 1534,
+      "severity": "non-blocking",
+      "summary": "The new fixtures carry another caller's host and client string (198.51.100.7, zopaqueclient/1.0) but none of the new tests asserts that neither reaches the render, which the done_when requires on these views; the existing assertion at tests/test_llm_watch.py's test_no_other_callers_name_host_or_client_reaches_the_render uses a different hand-built fixture, so a regression that printed the new fixture's strings would be caught by no test."
+    }
+  ],
+  "item_verdicts": {
+    "diff": "Read the single commit against e7b501ac3: it moves project membership into one predicate used by the bar, the history bins and the detail filter, keys account and project entries by the resolved owner and membership, and leaves gpu_watch untouched because it renders the same llm_watch sections.",
+    "done_when": "The done-when asks for publisher-built fixtures whose bars, detail rows and every strip bin agree at 4 and 8 for both an owner-only and a run/session fixture; tests/test_lane_callers.py:1499 and tests/test_llm_watch.py:1520 assert exactly those counts and logs/gate.log records 173 passed, EXIT=0.",
+    "goal": "The goal is a published callers document and a watch whose detailed rows, bar and history strip agree on this project's work including the connection owner; lane_callers.py:_request_identity now decides that for the bar and every bin, but the watch's own builder at imas_ambix/agent/live_panel.py:956 passes no owners, so the watch half is not delivered.",
+    "manifest": "Read; it records the head 86c34dd24, the gate command, logs/gate.log at 173 passed and the base arm red with the probe quoting bar 4/8, bins 0/12 and no detail row, and it names the live-panel gap under outside_scope.",
+    "write_paths": "Read the manifest's declared paths; the diff's four files (imas_ambix/agent/lane_callers.py, imas_ambix/agent/llm_watch.py, tests/test_lane_callers.py, tests/test_llm_watch.py) all lie inside them."
+  },
+  "justifications": {
+    "durability": "tests/test_llm_watch.py:1520 reddens when _history_from_rows stops consulting owners (base prints 0.0 against 4.0) and tests/test_llm_watch.py:1534 reddens when the detail filter reverts to matching the reported account, but nothing guards the watch's own document builder at imas_ambix/agent/live_panel.py:956.",
+    "evidence": "The gate asserts the measured agreement with fixture-pinned counts of 4 and 8 (tests/test_llm_watch.py:1520, tests/test_lane_callers.py:1499) and the base arm in logs/negative-control.log prints bar 4/8, bins 0/12 and no detail row.",
+    "fit": "The added helpers are named for what they decide (_request_identity, _detail_row_belongs, _names_account) and their docstrings state the mechanism, consistent with imas_ambix/agent/lane_callers.py:196.",
+    "goal_fidelity": "The publisher path delivers agreement (imas_ambix/agent/lane_callers.py:_request_identity is shared by the bar, the detail rows and every history bin), but imas_ambix/agent/live_panel.py:956 builds the callers block with no owner page, so the watch itself never resolves the connection owner the goal names.",
+    "reuse": "The change consolidates the existing caller-owner mechanism (imas_ambix/agent/caller_owners.py:owner_for) behind one predicate rather than adding a second attribution path.",
+    "scope_discipline": "All four changed paths are among the declared write paths and no plan, index, sprint or figure file is touched."
+  },
+  "project": "imas-ambix",
+  "review_run_id": "r-20261205T075733209356-review-of-serving-record-warehouse-s32-86c34dd24363",
+  "reviewed_base_sha": "e7b501ac3efdad30c720fa021b4e261a342e4d66",
+  "reviewed_head_sha": "86c34dd24363881f6ae1804c0b628c76e05c0bd7",
+  "reviewed_run_id": "r-20261205T072107478597-serving-record-warehouse-s32",
+  "scores": {
+    "durability": 14,
+    "evidence": 15,
+    "fit": 18,
+    "goal_fidelity": 11,
+    "reuse": 19,
+    "scope_discipline": 18
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T08:21:45.837752+00:00",
+  "total": 95
+}
