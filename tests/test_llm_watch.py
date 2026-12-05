@@ -15,14 +15,14 @@ has not written yet.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from rich.text import Text
 
-from imas_ambix.agent import live_panel
+from imas_ambix.agent import lane_callers, live_panel
 from imas_ambix.agent import llm_watch as lw
 from imas_ambix.agent.request_receipts import SELF_ANSWERED_UPSTREAM
 from imas_ambix.agent.watch_style import DASH, WIDTHS
@@ -1439,3 +1439,214 @@ def test_the_split_views_render_whole_at_both_page_widths() -> None:
             output, soft_wrap=False
         )
         assert all(len(line) <= width for line in buffer.getvalue().splitlines())
+
+
+# ── the split agreed by the rows, the bar and the strip ──────────────
+
+
+OWNER_HOST = "10.154.6.12"
+OWNER_PORT = 41234
+OTHER_HOST = "198.51.100.7"
+OTHER_PORT = 42500
+OTHER_CLIENT = "zopaqueclient/1.0"
+
+
+def _spanned_row(now: datetime, host: str, port: int, *,
+                 session: str | None = None, run_id: str | None = None,
+                 agent: str = "probe/1.0") -> dict:
+    """A request in service across the strip's whole half hour."""
+    admitted = now - timedelta(seconds=1800)
+    return {
+        "account": None,
+        "project": None,
+        "timestamp": admitted.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "model": "deepseek-v4.1-flash",
+        "upstream": "http://98dci4-gpu-0003.iter.org:18810",
+        "dialect": "anthropic",
+        "duration_s": 1800,
+        "gate_wait_s": 0.0,
+        "caller_hint": f"{host}:{port}|{agent}",
+        "run_id": run_id,
+        "coordinator_session": session,
+        "status": "completed",
+        "sample_fraction": 1.0,
+    }
+
+
+def _record_document(tmp_path: Path, *, identity: bool) -> dict[str, Any]:
+    """A document whose caller levels come from the publisher's own read.
+
+    Four of this project's requests and eight of another caller's are in
+    service across the strip. The project's rows carry no account at all; with
+    ``identity`` they carry a run and a session instead, and without it their
+    only identity is the owner of the connection they came from.
+    """
+    now = datetime.now(UTC).replace(microsecond=0)
+    if identity:
+        rows = [
+            _spanned_row(now, OWNER_HOST, 41000, session="sess-mine",
+                         run_id=f"run-{index}")
+            for index in range(4)
+        ]
+    else:
+        rows = [_spanned_row(now, OWNER_HOST, OWNER_PORT) for _ in range(4)]
+    rows += [
+        _spanned_row(now, OTHER_HOST, OTHER_PORT, agent=OTHER_CLIENT)
+        for _ in range(8)
+    ]
+    path = tmp_path / "requests.jsonl"
+    path.write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    page = {
+        "state": "measured",
+        "refreshed_at": "2026-12-05T07:30:00Z",
+        "life_seconds": 180.0,
+        "hosts": [{"host": "10.154.6.12", "state": "read", "reason": None,
+                   "connections": 1}],
+        "connections": [
+            {"host": OWNER_HOST, "port": OWNER_PORT, "user": VIEWER}
+        ],
+    }
+    blocks = lane_callers.record_blocks(tmp_path, now=now, owners=page)
+    callers = dict(blocks["callers"])
+    callers["history"] = blocks["history"]
+    callers["outcomes"] = blocks["outcomes"]
+    return {"lane": _lane(), "live": _live(), "callers": callers,
+            "ledger": LEDGER}
+
+
+@pytest.mark.parametrize("identity", [False, True])
+def test_the_rows_the_bar_and_every_bin_agree_on_the_projects_share(
+    tmp_path: Path, identity: bool
+) -> None:
+    """A caller named by its connection's owner is the project's everywhere."""
+    callers = _record_document(tmp_path, identity=identity)["callers"]
+
+    assert callers["project_load"]["in_service"] == pytest.approx(4.0)
+    assert callers["other_load"]["in_service"] == pytest.approx(8.0)
+    for bin_ in callers["history"]["bins"]:
+        assert bin_["project_in_service"] == pytest.approx(4.0)
+        assert bin_["other_in_service"] == pytest.approx(8.0)
+
+
+@pytest.mark.parametrize("identity", [False, True])
+def test_the_projects_rows_are_detailed_and_no_other_caller_is(
+    tmp_path: Path, identity: bool
+) -> None:
+    """The rows show the project's work, named or not, and only that."""
+    document = _record_document(tmp_path, identity=identity)
+
+    text = lw.render_text(document, account=VIEWER, width=100)
+    assert "holds nothing" not in text
+    rows = lw._detail_rows(document["callers"], VIEWER, False)
+    assert [row["held"] for row in rows] == [pytest.approx(4.0)]
+
+
+@pytest.mark.parametrize("identity", [False, True])
+def test_the_bar_and_the_strip_draw_the_projects_share_in_its_colour(
+    tmp_path: Path, identity: bool
+) -> None:
+    """The bar splits 4 and 8 over a gate twelve wide, and the strip agrees."""
+    document = _record_document(tmp_path, identity=identity)
+    callers, lane = document["callers"], document["lane"]
+
+    row = lw.use_bar(callers, lane, width=100)[0]
+    cells = lw.bar_width(100) * 3
+    fill = int(round(cells * 12 / 12))
+    mine = int(round(cells * 4 / 12))
+    start = row.plain.index("█")
+    styles = ["none"] * len(row.plain)
+    for span_start, span_end, style in row.spans:
+        for index in range(span_start, span_end):
+            styles[index] = str(style)
+    assert set(styles[start:start + mine]) == {lw.PROJECT_MARK}
+    assert set(styles[start + mine:start + fill]) == {lw.OTHER_MARK}
+    assert row.plain[start + fill] != "█"
+
+    strip = lw._occupancy_strip(callers["history"]["bins"], 12)
+    # Every bin carried another caller's request, so every bin is drawn in the
+    # other-load colour -- the same rule the bar applies to the same minutes.
+    assert strip.count(f"[{lw.OTHER_MARK}]") == len(callers["history"]["bins"])
+    assert lw.PROJECT_MARK not in strip
+    # A bin only this project filled is drawn in the project's colour.
+    mine_only = lw._occupancy_strip(
+        [{"in_service": 4.0, "project_in_service": 4.0, "other_in_service": 0.0}],
+        12,
+    )
+    assert lw.PROJECT_MARK in mine_only and lw.OTHER_MARK not in mine_only
+
+
+def _publish_owner_map(state_home: Path, now: datetime) -> Path:
+    """Publish a measured caller map naming this login's own connection."""
+    directory = state_home / "ambix"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "caller-owners.json"
+    path.write_text(
+        json.dumps({
+            "state": "measured",
+            "refreshed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "life_seconds": 180.0,
+            "hosts": [{"host": OWNER_HOST, "state": "read", "reason": None,
+                       "connections": 1}],
+            "connections": [{"host": OWNER_HOST, "port": OWNER_PORT,
+                             "user": VIEWER}],
+        }),
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize("identity", [False, True])
+def test_the_watch_document_resolves_the_owner_only_caller(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, identity: bool
+) -> None:
+    """The document the watch builds carries the published owner map's split.
+
+    This is the live path the watch and the GPU panel actually render, not the
+    private callers document: the owner page is read from the state home the
+    caller-refresh command publishes to, so a caller that carries no account
+    is the project's in the bar, the rows and every history bin.
+    """
+    now = datetime.now(UTC).replace(microsecond=0)
+    state_home = tmp_path / "state"
+    monkeypatch.setenv("XDG_STATE_HOME", str(state_home))
+    _publish_owner_map(state_home, now)
+    if identity:
+        rows = [
+            _spanned_row(now, OWNER_HOST, 41000, session="sess-mine",
+                         run_id=f"run-{index}")
+            for index in range(4)
+        ]
+    else:
+        rows = [_spanned_row(now, OWNER_HOST, OWNER_PORT) for _ in range(4)]
+    rows += [
+        _spanned_row(now, OTHER_HOST, OTHER_PORT, agent=OTHER_CLIENT)
+        for _ in range(8)
+    ]
+    (tmp_path / "requests.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    lane = tmp_path / "lane.json"
+    lane.write_text(
+        json.dumps({"observed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ")}),
+        encoding="utf-8",
+    )
+
+    document = lw.build_document(
+        record_dir=tmp_path,
+        lane_path=lane,
+        endpoints_path=tmp_path / "endpoints.json",
+        watch_path=tmp_path / "watch.json",
+        queue_dir=tmp_path / "queue",
+        now=now,
+    )
+
+    callers = document["callers"]
+    assert callers["project_load"]["in_service"] == pytest.approx(4.0)
+    assert callers["other_load"]["in_service"] == pytest.approx(8.0)
+    for bin_ in callers["history"]["bins"]:
+        assert bin_["project_in_service"] == pytest.approx(4.0)
+        assert bin_["other_in_service"] == pytest.approx(8.0)
+    detail = lw._detail_rows(callers, VIEWER, False)
+    assert [row["held"] for row in detail] == [pytest.approx(4.0)]
