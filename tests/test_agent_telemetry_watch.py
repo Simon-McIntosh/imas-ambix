@@ -633,6 +633,16 @@ def test_watch_document_matches_raw_rows_across_whole_hours(
             built._conn.commit()
     monkeypatch.setattr(watch, "_owned_history", lambda: [])
     monkeypatch.setattr(watch, "_installed_estimate", lambda: None)
+    # The live blocks come from files a peer republishes whenever it likes, so
+    # two reads of the same record a second apart can differ there alone. The
+    # equality under test is the index-derived part, which is what the rollup
+    # shortcut changes; pin the live blocks so a republication cannot read as a
+    # disagreement about the record.
+    monkeypatch.setattr(
+        watch,
+        "live_document",
+        lambda **_kwargs: {"lane": {}, "live": {}, "callers": {}},
+    )
     candidate = watch.watch_document(
         record_dir=directory, index_path=target, now=now, prices=[]
     )
