@@ -1,0 +1,65 @@
+{
+  "absent": [],
+  "absent_items": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "base_log_revision": "a6ce2694784302217a4e6f9f76192e434787c6f7",
+  "call_site_count": 3,
+  "call_sites": [
+    "imas_ambix/agent/watch_publish.py:111 publish_once calls watch_mod.watch_document, whose ledger rows now carry mean_running_covers; the publisher writes ~/public/imas-ambix/watch.json",
+    "imas_ambix/agent/watch.py:1745 watch.document serialises each Period with dataclasses.asdict at :1782, so the new field reaches the published JSON",
+    "imas_ambix/agent/cli.py:3717 the agent watch CLI path calls watch_document(record_dir=..., index_path=...)"
+  ],
+  "completed_at": "2026-12-05T07:42:41.679Z",
+  "dispatched_at": "2026-12-05T07:30:40Z",
+  "findings": [
+    {
+      "file": "docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s31.html",
+      "line": "3",
+      "severity": "non-blocking",
+      "text": "non-blocking: the live arm reads watch.ledger in-process over the receipt directory rather than the published ~/public/imas-ambix/watch.json, so the done_when's clause that the published week and month rows carry the figure is evidenced by substitution; a publish_once to a scratch output path with the changed code would have produced the published artefact itself. The pre-change publication at 07:20:14Z is quoted, so the defect and the reader's repair are both measured, but no post-change published document exists in the evidence."
+    },
+    {
+      "file": "imas_ambix/agent/llm_watch.py",
+      "line": "1509",
+      "severity": "non-blocking",
+      "text": "non-blocking: the rendered ledger reads only mean_running from the row, so on the terminal view a figure drawn from two days still appears under a seven-day label with no span beside it; the deliverable's 'states the span a figure covers' reaches the published JSON but not the display a reader actually looks at. The file lies outside the node's declared write paths and the manifest records the gap under outside_scope, so this is a plan-section or follow-on decision rather than a repair the node could have made."
+    }
+  ],
+  "head_log_revision": "2c5ef1fb4d30a3439c8133e2f259e421f23eeee2",
+  "item_aggregate": 6,
+  "item_verdicts": {
+    "call_sites": "verified imas_ambix/agent/watch_publish.py:111 publish_once -> watch_document, imas_ambix/agent/watch.py:1745 document -> dataclasses.asdict, and imas_ambix/agent/cli.py:3717 watch_document; also confirmed the new field reaches the document through asdict and that no production caller passes the removed stamps argument.",
+    "diff": "read all four commits against a6ce2694: 7ffd00137 adds requests_running_covered and time_weighted_means_with_coverage and moves the publication gate from raw sample stamps to the store's own coverage; 2c5ef1fb4 stubs live_document in the whole-hour comparison; ccf7e176b adds the evidence fragment; 33b0febb2 quotes the gate results in it.",
+    "done_when": "the done_when names three fixture behaviours and a live receipt comparison; tests/test_agent_telemetry_watch.py:378-500 assert all three, logs/after-watch-tests-final.log records the 30-passed gate at 2c5ef1fb4, and logs/live-measure-1361677.log records the live week and month figures against an independent pass at 0.44 and 0.00 percent; the published watch.json itself is quoted only in its pre-change form at 07:20:14Z.",
+    "goal": "the node's goal is a ledger whose use figure covers the span its row is labelled with and states that span where it is shorter; imas_ambix/agent/watch.py:1317-1327 computes it from the store's coverage and publishes mean_running_covers beside it, and the fixture measure at logs/measure-fixture-three-cases.log shows month 8.0 over 15.00 days, week 12.0 over 7.00 days, and a two-day-use week 14.5 over 2.00 days with the month row empty.",
+    "manifest": "read; status complete, commits 7ffd00137, 2c5ef1fb4, ccf7e176b, 33b0febb2 over base a6ce2694, changed_paths the four landed files, tests the pytest gate at tests/test_agent_telemetry_watch.py, test_logs naming the baseline, after and negative-control logs, baseline_suite (0 failures) and after_suite (0 failures), and both live measure logs.",
+    "write_paths": "the declared fence was watch.py, telemetry_index.py, tests/test_agent_telemetry_watch.py, the evidence fragment and a figures directory; the landed diff touches the first four and nothing else, and the figures directory carries nothing because the done-when asks for no figure."
+  },
+  "justifications": {
+    "durability": "tests/test_agent_telemetry_watch.py:434-448 fails if the base gate is reinstated, because requests_running_covered would return None over the month window and row.mean_running would not equal the fixture's 8.0 and the independent summary pass; the no-use case at :494-500 reddens only through the absent field at base, but it still fails on a regression that publishes 0.0.",
+    "evidence": "logs/after-watch-tests-final.log records 30 passed EXIT=0 at 2c5ef1fb4 and logs/baseline-watch-tests.log 27 passed EXIT=0 at a6ce2694, logs/negative-control-base-source-head-tests.log records 3 failed EXIT=1 for base source against head tests, and logs/live-measure-1361677.log records the week and month figures beside an independent receipt pass at 0.44 and 0.00 percent; the done_when's clause about the published watch.json is met by substitution rather than by reading a post-change publication.",
+    "fit": "the added field imas_ambix/agent/watch.py:204 follows Period's dataclass idiom with a docstring stating the mechanism, and requests_running_covered at :940 reads as a sibling of card_utilisation at :905; no plan, sprint or ticket identifier appears in the added names.",
+    "goal_fidelity": "imas_ambix/agent/watch.py:1317-1327 gives every period row a mean taken over the record's own coverage and carries mean_running_covers beside it, so on a record whose use data covers two of seven days the week row reads 14.5 over 2.00 days and the month row carries nothing; the span reaches the published JSON through dataclasses.asdict at imas_ambix/agent/watch.py:1782, while the rendered terminal ledger at imas_ambix/agent/llm_watch.py:1509 reads only mean_running and so still shows the partial figure under the full-period label.",
+    "reuse": "the change extends the capability owner rather than forking it: imas_ambix/agent/telemetry_index.py:2177 adds time_weighted_means_with_coverage beside the existing time_weighted_means, mean_requests_running at watch.py:977 delegates to the new reader, and the test double at tests/test_agent_telemetry_watch.py:91 mirrors the same extension.",
+    "scope_discipline": "git diff --stat a6ce2694..33b0febb2 lists exactly the four declared paths -- watch.py, telemetry_index.py, tests/test_agent_telemetry_watch.py and the evidence fragment -- and the pinning change in 2c5ef1fb4 touches only the declared test file."
+  },
+  "project": "imas-ambix",
+  "review_run_id": "r-20261205T072756582419-review-of-serving-record-warehouse-s31-33b0febb2cf9",
+  "reviewed_base_sha": "a6ce2694784302217a4e6f9f76192e434787c6f7",
+  "reviewed_head_sha": "33b0febb2cf9eedd9069f66865a9dc053541fb79",
+  "reviewed_run_id": "r-20261205T061047179441-serving-record-warehouse-s31",
+  "reviewer_run_id": "r-20261205T072756582419-review-of-serving-record-warehouse-s31-33b0febb2cf9",
+  "scores": {
+    "durability": 17,
+    "evidence": 16,
+    "fit": 18,
+    "goal_fidelity": 17,
+    "reuse": 19,
+    "scope_discipline": 19
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T07:45:58.991062+00:00",
+  "total": 106
+}
