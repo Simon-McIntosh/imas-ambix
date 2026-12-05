@@ -96,10 +96,14 @@ self-answered with no gate wait, and one whose caller left while uploading is
 from __future__ import annotations
 
 import os
+import subprocess
 from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
 
 from imas_ambix.agent import caller_owners
 from imas_ambix.agent.receipt_bins import inclusive_quantile
@@ -427,6 +431,7 @@ def record_blocks(
     now: datetime | None = None,
     owners: dict[str, Any] | None = None,
     account: str | None = None,
+    owners_from_rows: Callable[[list[dict[str, Any]]], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The ``callers``, ``history`` and ``outcomes`` blocks from one read.
 
@@ -436,6 +441,12 @@ def record_blocks(
     they are built together from a single bounded read of the record's tail. A
     document builder calls this rather than the blocks separately, so one poll
     costs one pass over a file the router is appending to.
+
+    *owners_from_rows* builds the caller-owner page from the rows of that same
+    read, for a publisher that has to choose which hosts to read from the
+    record itself. Passing it rather than *owners* is what keeps such a
+    publisher to one read of the record: the page is built here, after the
+    rows are in hand, and handed straight to the ``callers`` block.
     """
     moment = (now or datetime.now(UTC)).astimezone(UTC)
     span_seconds = _read_span(WINDOW_SECONDS)
@@ -450,6 +461,8 @@ def record_blocks(
                 moment, OUTCOMES_WINDOW_SECONDS, detail=detail
             ),
         }
+    if owners is None and owners_from_rows is not None:
+        owners = owners_from_rows(rows)
     return {
         "callers": _callers_from_rows(
             rows,
@@ -526,6 +539,90 @@ def _window_covered(
     opened = (moment - timedelta(seconds=window_seconds)).timestamp()
     ended = [interval[2] for row in rows if (interval := receipt_interval(row))]
     return bool(ended) and min(ended) <= opened
+
+
+def publish_callers_document(
+    directory: str | Path,
+    *,
+    router_origin: str,
+    document_path: str | Path | None = None,
+    map_path: str | Path | None = None,
+    hosts: Sequence[str] | None = None,
+    now: datetime | None = None,
+    account: str | None = None,
+    life_seconds: float = caller_owners.DEFAULT_LIFE_SECONDS,
+    timeout: float = caller_owners.DEFAULT_READ_TIMEOUT_SECONDS,
+    run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    resolve_user: Callable[[int], str] = caller_owners._user_name,
+) -> dict[str, Any]:
+    """Refresh the connection-owner map, then publish the callers document.
+
+    The map is refreshed before it is read, so the owners a publication states
+    are the ones holding the connections open at that publication, not the
+    ones open when some earlier command last ran. A publisher that runs more
+    often than once per lifetime therefore never leaves a reader an expired
+    page, and the freshness is a property of publishing rather than of a
+    separate step somebody has to remember.
+
+    The cost of a publication is one short read per host in *hosts*, bounded by
+    *timeout*; the read is the publisher's own short-lived child, so nothing
+    survives the cycle that asked for it. When *hosts* is omitted the
+    configured list is used, and when that is unset the hosts the request
+    record names as callers are used, so an unconfigured lane still reads the
+    hosts that actually called it. Every host in the chosen list is written to
+    the map, read or unread with its reason.
+
+    The three request-record blocks come from one bounded read of the record's
+    tail -- the same read that chooses hosts when none is configured -- and the
+    document is written private beside the map. The refreshed page and the
+    written path are returned with the document so a caller can report the
+    map's standing without reading it back.
+    """
+    moment = (now or datetime.now(UTC)).astimezone(UTC)
+    router_host, router_port = caller_owners.parse_origin(router_origin)
+
+    def refresh_map(chosen: Sequence[str]) -> dict[str, Any]:
+        return caller_owners.refresh(
+            chosen,
+            router_host=router_host,
+            router_port=router_port,
+            path=map_path,
+            now=moment,
+            life_seconds=life_seconds,
+            timeout=timeout,
+            run=run,
+            resolve_user=resolve_user,
+        )
+
+    page: dict[str, Any] | None = None
+
+    def map_page(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        nonlocal page
+        chosen = (
+            tuple(hosts) if hosts is not None else caller_owners.configured_hosts()
+        )
+        if not chosen:
+            chosen = caller_owners.client_hosts(rows)
+        page = refresh_map(chosen)
+        return page
+
+    blocks = record_blocks(
+        directory, now=moment, account=account, owners_from_rows=map_page
+    )
+    if page is None:
+        # The record could not be read, so it cannot name the hosts; the map
+        # still stands for whatever hosts are configured or were named.
+        page = refresh_map(
+            tuple(hosts) if hosts is not None else caller_owners.configured_hosts()
+        )
+    document: dict[str, Any] = {
+        "generated_at": _isoformat(moment),
+        "callers": blocks["callers"],
+        "history": blocks["history"],
+        "outcomes": blocks["outcomes"],
+    }
+    written = caller_owners.write_document(document_path, document)
+    return {"map": page, "document": document, "path": written}
 
 
 def _unavailable_block(
