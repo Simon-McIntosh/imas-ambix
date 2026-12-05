@@ -12,6 +12,7 @@ import gzip
 import json
 import logging
 import math
+import re
 import time
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
@@ -1612,25 +1613,58 @@ def test_a_bearer_token_placeholder_names_no_account(tmp_path: Path) -> None:
     asyncio.run(exercise())
 
 
-def test_every_placeholder_the_launcher_sets_names_no_account() -> None:
-    """The placeholder set is checked against the launcher, not just asserted.
+# Each of the generated launcher's launch paths, named with the export that
+# carries its non-secret placeholder and the value that export names. A
+# ``$KEY`` value is resolved from the launcher's own ``KEY=`` assignment, so a
+# path whose placeholder changes is checked against the new value rather than a
+# literal this test remembers.
+_LAUNCHER_PATHS = (
+    ("codex", "local", 'OPENAI_API_KEY="$KEY"', "$KEY"),
+    ("clive-local", "local", 'export ANTHROPIC_AUTH_TOKEN="$KEY"', "$KEY"),
+    ("clive-local-bare", "local", 'export ANTHROPIC_API_KEY="$KEY"', "$KEY"),
+    ("clive-hybrid", "hybrid", 'export ANTHROPIC_AUTH_TOKEN="clive"', "clive"),
+    ("clive-hybrid-bare", "hybrid", 'export ANTHROPIC_API_KEY="$KEY"', "$KEY"),
+)
 
-    The generated launcher sets its key and its two auth-token values from fixed
-    strings that live in the launcher. Reading them back here means a launcher
-    value that changes without the router's placeholder set changing is caught,
-    rather than silently becoming one shared account.
+
+def _launcher_key(script: str) -> str:
+    match = re.search(r'^KEY="([^"]*)"$', script, re.MULTILINE)
+    assert match, "the launcher has no KEY assignment"
+    return match.group(1)
+
+
+@pytest.mark.parametrize(("path", "mode", "export", "value"), _LAUNCHER_PATHS)
+def test_each_launcher_launch_path_sends_a_placeholder_that_names_no_account(
+    path: str, mode: str, export: str, value: str
+) -> None:
+    """Every launch path's own placeholder names no account at the router.
+
+    The generated launcher exports a fixed, non-secret value on every path
+    because each harness requires its API-key variable to be set. This case
+    reads the value the path itself exports and requires the router's own
+    reader to record neither an account nor an account source for a bearer
+    request carrying it. Removing that value from the recognised placeholder
+    set fails this case by path, which is what makes it a guard rather than a
+    restatement of text the launcher happens to contain.
     """
 
     from imas_ambix.agent.clive import generate_clive_script
     from imas_ambix.agent.profile import SiteConfig
 
-    script = generate_clive_script(SiteConfig(global_origin="http://127.0.0.1:1"))
-    values = {b"clive-no-auth", b"clive"}
-    for value in values:
-        assert value.decode() in script, f"launcher no longer sets {value!r}"
-        assert request_receipts._bearer_token(b"Bearer " + value) is None
-    assert request_receipts._bearer_token(b"Bearer EMPTY") is None
-    assert request_receipts._bearer_token(b"Bearer ") is None
+    script = generate_clive_script(
+        SiteConfig(global_origin="http://127.0.0.1:1"),
+        mode=mode,
+        openrouter_native_release="test-release" if mode == "hybrid" else None,
+    )
+    assert export in script, f"launcher path {path!r} no longer exports {export}"
+    token = _launcher_key(script) if value == "$KEY" else value
+    _run, _session, account, _project, source = request_receipts.caller_identity(
+        [(b"authorization", b"Bearer " + token.encode("utf-8"))]
+    )
+    assert account is None and source is None, (
+        f"launcher path {path!r} sends {token!r}, which the router records as "
+        f"{account!r} from source {source!r}"
+    )
 
 
 def test_one_key_gives_one_label_in_two_separately_started_processes() -> None:
