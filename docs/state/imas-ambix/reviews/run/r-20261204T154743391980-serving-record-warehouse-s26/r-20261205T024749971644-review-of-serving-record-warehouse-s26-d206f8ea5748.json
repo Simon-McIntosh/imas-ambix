@@ -1,0 +1,68 @@
+{
+  "absent": [],
+  "absent_items": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failures_note": "the reviewed run changed documentation and one figure script only, so it has no baseline_suite or after_suite pair; no test could reach the landed change and nothing was added to a suite",
+  "call_site_count": 0,
+  "call_sites": [],
+  "completed_at": "2026-12-05T03:11:41.059Z",
+  "declared_checks": [],
+  "dispatched_at": "2026-12-05T02:51:38Z",
+  "findings": [
+    {
+      "file": "docs/evidence/archive/serving-record-warehouse-landed.html",
+      "line": "238",
+      "severity": "non-blocking",
+      "text": "non-blocking: the done_when requires month coverage to begin on 19 November 2026 and the row begins on 20 November 00:00:05.8; the node states the deviation and its reason, which I verified, so the plan's date reads as a misreading of the segment filename and should be corrected there rather than the coverage padded."
+    },
+    {
+      "file": "docs/evidence/archive/serving-record-warehouse-landed.html",
+      "line": "252",
+      "severity": "non-blocking",
+      "text": "non-blocking: the negative control is a capture with no month row, so it shows the comparison failing on an absent row rather than on a numerically wrong one and cannot distinguish a working comparison from one that errors on a control input whose expected verdict is dirty; a 2 percent check against a deliberately perturbed month row would show the instrument sees a wrong number as well as a missing one."
+    },
+    {
+      "file": "manifest.md",
+      "line": "14",
+      "severity": "non-blocking",
+      "text": "non-blocking: the tests: field carries a multi-line narrative instead of the literal gate command, and promotion fills its receipt from that line, so the measurement cannot be re-run from the manifest alone."
+    }
+  ],
+  "item_aggregate": 6,
+  "item_verdicts": {
+    "call_sites": "no production call sites found",
+    "diff": "three commits (ab0db7b5a, edb96f4a9, d206f8ea5) reviewed against 77b1c1f0; four files, 1,663 insertions, zero deletions, all documentation and one unshipped-at-HEAD figure script, with the cumulative archive appended via data-evidence-origin=\"append\" rather than rewritten.",
+    "done_when": "the done_when names four measures -- month coverage from 19 November, 2 percent token agreement, a seven-day week row, and a captured control that fails on coverage; the manifest records all four and I confirmed the agreement is exact (independent-window.json totals equal watch.published.json row for row), but the month row begins on 20 November 00:00:05.826767Z rather than 19 November, verified against /work/projects/imas_gpu/agents/receipts/deepseek-v4-1-flash-1294597.20261119.jsonl whose first row carries that stamp and which holds zero 2026-11-19 timestamps.",
+    "goal": "the node's goal is that the live watch ledger's week and month rows span every day the receipt files record; /home/ITER/mcintos/public/imas-ambix/watch.json read at 2026-12-05T02:51:38Z carries a 1 month row covering 1,306,286 s (15.089 d) back to the first receipt and a 1 week row covering 604,795 s (7.000 d), so both rows span the whole record.",
+    "manifest": "read; it reports week 16,966,830,994 prompt / 16,190,087,168 cached / 157,897,458 completion and month 38,153,035,834 / 36,344,605,696 / 268,789,710 at 02:08:26Z which match attachments-s26-build/watch.published.json exactly, and its tests: field is a prose account of the measurement rather than the literal command a shell was handed.",
+    "write_paths": "the node was fenced to docs/evidence/archive/serving-record-warehouse-landed.html, docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s26.html and docs/figures/serving-record-warehouse/serving-record-warehouse-s26; the diff 77b1c1f0..d206f8ea touches exactly those four paths and adds no fifth."
+  },
+  "justifications": {
+    "durability": "tests/test_agent_telemetry_watch.py:921 guards the month row surviving the bound, but nothing in the diff fails if the live index is rebuilt from the record's tail again.",
+    "evidence": "docs/evidence/archive/serving-record-warehouse-landed.html:225-231 records both tables and the independent pass, whose file allows 0.000 percent agreement to be checked rather than claimed.",
+    "fit": "the fragment follows the sibling docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s26.html convention and the figure script matches docs/figures/serving-record-warehouse/serving-record-warehouse-s25/ledger_coverage_after_bound.py.",
+    "goal_fidelity": "/home/ITER/mcintos/public/imas-ambix/watch.json now carries a 1 month row at 1,306,286 s of coverage, which reaches the record's first receipt.",
+    "reuse": "a search over imas_ambix for a matplotlib save or style owner found none (savefig appears only in per-script figures), so the figure script extends the repository's existing per-topic figure pattern rather than forking a mechanism.",
+    "scope_discipline": "every path in git diff --stat 77b1c1f0..d206f8ea lies inside the three declared write paths, and the archive diff is +65/-0."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node's goal is that the live watch ledger's week and month rows span every day the receipt files record; /home/ITER/mcintos/public/imas-ambix/watch.json read at 2026-12-05T02:51:38Z carries a 1 month row covering 1,306,286 s (15.089 d) back to the first receipt and a 1 week row covering 604,795 s (7.000 d), so both rows span the whole record.\nVERDICT done_when: the done_when names four measures -- month coverage from 19 November, 2 percent token agreement, a seven-day week row, and a captured control that fails on coverage; the manifest records all four and I confirmed the agreement is exact (independent-window.json totals equal watch.published.json row for row), but the month row begins on 20 November 00:00:05.826767Z rather than 19 November, verified against /work/projects/imas_gpu/agents/receipts/deepseek-v4-1-flash-1294597.20261119.jsonl whose first row carries that stamp and which holds zero 2026-11-19 timestamps.\nVERDICT write_paths: the node was fenced to docs/evidence/archive/serving-record-warehouse-landed.html, docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s26.html and docs/figures/serving-record-warehouse/serving-record-warehouse-s26; the diff 77b1c1f0..d206f8ea touches exactly those four paths and adds no fifth.\nVERDICT manifest: read; it reports week 16,966,830,994 prompt / 16,190,087,168 cached / 157,897,458 completion and month 38,153,035,834 / 36,344,605,696 / 268,789,710 at 02:08:26Z which match attachments-s26-build/watch.published.json exactly, and its tests: field is a prose account of the measurement rather than the literal command a shell was handed.\nVERDICT diff: three commits (ab0db7b5a, edb96f4a9, d206f8ea5) reviewed against 77b1c1f0; four files, 1,663 insertions, zero deletions, all documentation and one unshipped-at-HEAD figure script, with the cumulative archive appended via data-evidence-origin=\"append\" rather than rewritten.\nCALL_SITES: none\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: /home/ITER/mcintos/public/imas-ambix/watch.json now carries a 1 month row at 1,306,286 s of coverage, which reaches the record's first receipt.\nSCORE evidence: 17\nJUSTIFICATION evidence: docs/evidence/archive/serving-record-warehouse-landed.html:225-231 records both tables and the independent pass, whose file allows 0.000 percent agreement to be checked rather than claimed.\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: every path in git diff --stat 77b1c1f0..d206f8ea lies inside the three declared write paths, and the archive diff is +65/-0.\nSCORE durability: 12\nJUSTIFICATION durability: tests/test_agent_telemetry_watch.py:921 guards the month row surviving the bound, but nothing in the diff fails if the live index is rebuilt from the record's tail again.\nSCORE fit: 18\nJUSTIFICATION fit: the fragment follows the sibling docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s26.html convention and the figure script matches docs/figures/serving-record-warehouse/serving-record-warehouse-s25/ledger_coverage_after_bound.py.\nSCORE reuse: 20\nJUSTIFICATION reuse: a search over imas_ambix for a matplotlib save or style owner found none (savefig appears only in per-script figures), so the figure script extends the repository's existing per-topic figure pattern rather than forking a mechanism.\nFINDING docs/evidence/archive/serving-record-warehouse-landed.html:238 non-blocking: the done_when requires month coverage to begin on 19 November 2026 and the row begins on 20 November 00:00:05.8; the node states the deviation and its reason, which I verified, so the plan's date reads as a misreading of the segment filename and should be corrected there rather than the coverage padded.\nFINDING docs/evidence/archive/serving-record-warehouse-landed.html:252 non-blocking: the negative control is a capture with no month row, so it shows the comparison failing on an absent row rather than on a numerically wrong one and cannot distinguish a working comparison from one that errors on a control input whose expected verdict is dirty; a 2 percent check against a deliberately perturbed month row would show the instrument sees a wrong number as well as a missing one.\nFINDING manifest.md:14 non-blocking: the tests: field carries a multi-line narrative instead of the literal gate command, and promotion fills its receipt from that line, so the measurement cannot be re-run from the manifest alone.\n",
+  "review_run_id": "r-20261205T024749971644-review-of-serving-record-warehouse-s26-d206f8ea5748",
+  "reviewed_base_sha": "77b1c1f0311bae07c4a6ab0e4304e493e85d1d0c",
+  "reviewed_head_sha": "d206f8ea5748cecf037c0aaf5b988d95d32e879c",
+  "reviewed_run_id": "r-20261204T154743391980-serving-record-warehouse-s26",
+  "reviewer_run_id": "r-20261205T024749971644-review-of-serving-record-warehouse-s26-d206f8ea5748",
+  "scores": {
+    "durability": 12,
+    "evidence": 17,
+    "fit": 18,
+    "goal_fidelity": 19,
+    "reuse": 20,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T03:11:56.476952+00:00",
+  "total": 106
+}
