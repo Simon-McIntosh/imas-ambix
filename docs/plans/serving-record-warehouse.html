@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
 <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s11&quot;:&quot;implementable&quot;,&quot;s12&quot;:&quot;done&quot;,&quot;s13&quot;:&quot;done&quot;,&quot;s14&quot;:&quot;done&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;done&quot;,&quot;s18&quot;:&quot;done&quot;,&quot;s19&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;done&quot;,&quot;s22&quot;:&quot;done&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;implementable&quot;,&quot;s26&quot;:&quot;implementable&quot;,&quot;s27&quot;:&quot;implementable&quot;,&quot;s28&quot;:&quot;done&quot;,&quot;s29&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s30&quot;:&quot;deferred&quot;,&quot;s4&quot;:&quot;implementable&quot;,&quot;s5&quot;:&quot;implementable&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;}">
-<meta name="plan-version" content="293">
+<meta name="plan-version" content="294">
 <meta name="plan-modified" content="2026-12-05">
 <meta name="plan-section-depends-on" content="{&quot;s26&quot;:[&quot;serving-record-warehouse#s25&quot;],&quot;s29&quot;:[&quot;serving-record-warehouse#s28&quot;],&quot;s30&quot;:[&quot;serving-record-warehouse#s27&quot;,&quot;serving-record-warehouse#s28&quot;]}">
 </head>
@@ -1538,6 +1538,12 @@
 <div class="r-comment" data-section="s24" data-id="c-s24-deployed" data-who="reckon-build" data-when="2026-10-15T14:09:00Z">
     <div class="r-comment-body"><p>Deployed: <code>publish-watch</code> was restarted at 13:47:33Z on <code>40f5b90e</code>. Its first three cycles logged <code>compute_seconds</code> of 213.12, 198.41 and 199.02, a mean of 203.5 s. That compares with 247.5 s after §18 and 141.7 s before it. The retention vacuum shrank the index from 9.89 GB to 7.93 GB in the same hour, so part of the drop may come from that rather than from this change. The rest of the gap to 141.7 s is the <code>time_weighted_mean</code> whole-table scan that f-srw-020 owns.</p></div>
 </div>
+<div class="r-comment" data-section="s25" data-id="c-run-r-20261204T235849876521-review-of-serving-record-warehouse-s25-47687318c4ea-figure" data-who="reckon-build" data-when="2026-12-05T00:17:19.547Z">
+    <div class="r-comment-body"><p>Figure review of docs/figures/serving-record-warehouse/serving-record-warehouse-s25/ledger-coverage-after-bound.svg at 47687318c4eae041d439b4b19a4c422fbfa1fce0 — all six rubric items pass on the rendered PNG (1400x720, content within rows 26-698 and columns 19-1379, closest label pair 36 px apart), no findings, and the parsed read-only record passes `crew check --review` EXIT=0 at both declared paths.</p></div>
+</div>
+<div class="r-comment" data-section="s25" data-id="c-run-r-20261204T235825052899-review-of-serving-record-warehouse-s25-47687318c4ea" data-who="reckon-build" data-when="2026-12-05T00:22:47.225Z">
+    <div class="r-comment-body"><p>Independent review of s25 at 47687318c: all six dimensions scored (goal_fidelity 19, evidence 18, scope_discipline 19, durability 17, fit 19, reuse 20), no blocking findings, three non-blocking findings recorded (stamps-based means on a trimmed week row, hard-coded figure data, negative control red landing on the retained-span assertion).</p></div>
+</div>
 <div class="r-comment" data-section="s28" data-id="c-run-r-20261204T154746676107-serving-record-warehouse-s28" data-who="reckon-build" data-when="2026-12-04T23:21:51.684Z">
     <div class="r-comment-body"><p>docs/evidence/fragments/serving-record-warehouse/srw-caller-named-by-connection-owner.html — maps each open connection to the router to the account that owns its socket, lists an unread host with its reason, expires a page past its lifetime, and keeps a reported account over the connection owner.</p></div>
 </div>
@@ -1810,9 +1816,6 @@
 </div>
 <div class="r-comment" data-section="s9" data-id="c-run-r-20261001T053737580018-review-of-srw-estimated-cost-claims-are-checkable" data-who="reckon-build" data-when="2026-10-01T06:01:44.619Z">
     <div class="r-comment-body"><p>independent review of run r-20261001T052729800306-srw-estimated-cost-claims-are-checkable stored as a parsed record scoring goal_fidelity 20, evidence 19, scope_discipline 20, durability 18, fit 19 (total 96), added_failure_count 0; the run closes both prior findings (278,174 attributed to its record, 40,000 labelled assumed, non-numeric branch now tested) with two residual follow-ons (stratum mix, no resolvable source path in the docstring).</p></div>
-</div>
-<div class="r-comment" data-section="s25" data-id="c-run-r-20261204T235849876521-review-of-serving-record-warehouse-s25-47687318c4ea-figure" data-who="reckon-build" data-when="2026-12-05T00:17:19.547Z">
-    <div class="r-comment-body"><p>Figure review of docs/figures/serving-record-warehouse/serving-record-warehouse-s25/ledger-coverage-after-bound.svg at 47687318c4eae041d439b4b19a4c422fbfa1fce0 — all six rubric items pass on the rendered PNG (1400x720, content within rows 26-698 and columns 19-1379, closest label pair 36 px apart), no findings, and the parsed read-only record passes `crew check --review` EXIT=0 at both declared paths.</p></div>
 </div>
 </section>
 </main>

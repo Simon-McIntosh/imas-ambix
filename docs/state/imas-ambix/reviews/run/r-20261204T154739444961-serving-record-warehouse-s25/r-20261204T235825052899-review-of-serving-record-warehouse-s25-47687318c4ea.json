@@ -1,0 +1,62 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failures_note": "The reviewed run records both suite arms as null (classification.json baseline_suite/after_suite), so no baseline/after pair exists; its head gate log gate-tests.log reports 100 passed with no failing id, and added failures are a subset of the after arm's failures, so the added count is 0.",
+  "call_sites": [
+    "imas_ambix/agent/telemetry_ingest.py:158",
+    "imas_ambix/agent/telemetry_ingest.py:172",
+    "imas_ambix/agent/telemetry_index.py:1172",
+    "imas_ambix/agent/watch.py:1729",
+    "imas_ambix/agent/gpu_watch/panels.py:342"
+  ],
+  "completed_at": "2026-12-05T00:22:47.225Z",
+  "dispatched_at": "2026-12-04T23:58:52Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/telemetry_index.py",
+      "line": 2552,
+      "severity": "non-blocking",
+      "text": "timestamps() returns early once two raw samples remain, so the durable-endpoint fallback never reaches the readers that weight by stamps; watch.py:948 mean_requests_running on a week row now describes the retained ~2 days while covered reports the full week."
+    },
+    {
+      "file": "docs/figures/serving-record-warehouse/serving-record-warehouse-s25/ledger_coverage_after_bound.py",
+      "line": 27,
+      "severity": "non-blocking",
+      "text": "the plotted values are literal constants copied from shares.jsonl rather than read from it, so the figure silently drifts from the ledger it claims to show."
+    },
+    {
+      "file": "tests/test_agent_telemetry_watch.py",
+      "line": 948,
+      "severity": "non-blocking",
+      "text": "the base-revision negative control reds on the retained-span bound before reaching the coverage-equality assertion at :957, so the recorded red does not demonstrate that the regression assertion itself fails."
+    }
+  ],
+  "item_verdicts": {
+    "call_sites": "examined telemetry_ingest.py:158/:172, watch.py:1729, gpu_watch/panels.py:342 and telemetry_index.py:1172.",
+    "diff": "read commit by commit against e62e5ce7; one commit, five paths, all inside the declared scope.",
+    "done_when": "read; tests/test_agent_telemetry_watch.py:921 asserts the 30-day/bound/0.1-percent measure and the manifest records its 100-passed run and the green lint gate.",
+    "goal": "read; the change moves each shed hour's summary into durable_rollup before its samples are deleted, and the readers union live and durable summaries.",
+    "manifest": "read; it records the head gate, the lint gate and the base and head probes with their log paths.",
+    "write_paths": "read; every delivered path is inside the declared write paths."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node's goal is that a ledger's week and month rows report the same tokens, cost and coverage after the size bound sheds its samples; imas_ambix/agent/telemetry_index.py:1276 moves each shed hour's summary into durable_rollup before deleting it, and the readers union the live and durable summaries, so the goal is met.\nVERDICT done_when: the done_when asks for a 30-day index built through the service receipt path, the four ledger rows read before and after the bound leaves two days, agreement to 0.1 percent, and a green lint gate; tests/test_agent_telemetry_watch.py:921 asserts exactly that, and the manifest records 100 passed at 47687318c with the lint gate green.\nVERDICT write_paths: read the manifest's declared paths; every delivered path (telemetry_index.py, tests/test_telemetry_index.py, tests/test_agent_telemetry_watch.py, and the figure directory's generator and svg) is inside them, and watch.py and index_placement.py are declared but unchanged.\nVERDICT manifest: read; it states the head gate (100 passed, EXIT=0), the lint gate (green), the base probe (week 2.955 days, month absent) and the head probe (week 6.997 days, month 29.997 days), each with its log path.\nVERDICT diff: read the single commit 47687318c against e62e5ce7 commit by commit; it adds the durable_rollup table, moves a shed hour's summary before its samples go, extends the counter and endpoint readers to the union, drops durable rows on forget and rebuild, and adds four tests and one figure.\nCALL_SITES: imas_ambix/agent/telemetry_ingest.py:158, imas_ambix/agent/telemetry_ingest.py:172, imas_ambix/agent/telemetry_index.py:1172, imas_ambix/agent/watch.py:1729, imas_ambix/agent/gpu_watch/panels.py:342\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: imas_ambix/agent/telemetry_index.py:1276 copies the hourly rows into durable_rollup before the delete at :1291, so a week or month row keeps its tokens and coverage after the trim.\nSCORE evidence: 18\nJUSTIFICATION evidence: gate-tests.log records revision 47687318c, the imported module path, \"100 passed\" and EXIT=0, and base-week-probe.log records the base week row at 2.955 days with the month row absent.\nSCORE scope_discipline: 19\nJUSTIFICATION scope_discipline: the diff touches only imas_ambix/agent/telemetry_index.py, the two declared test files, and the two files in the declared figure directory.\nSCORE durability: 17\nJUSTIFICATION durability: tests/test_agent_telemetry_watch.py:957 compares each period's post-trim value against its independently read pre-trim value, so a trim that dropped the summary of a shed hour would redden it.\nSCORE fit: 19\nJUSTIFICATION fit: the durable_rollup table at imas_ambix/agent/telemetry_index.py:356 mirrors hourly_rollup's schema and is read through the existing counter readers, with no plan or version label in any name.\nSCORE reuse: 20\nJUSTIFICATION reuse: the change extends TelemetryIndex's own rollup and trim machinery in telemetry_index.py:1276; telemetry_retention.py owns raw-file retirement, not index summaries, so no owner of this capability was duplicated.\nFINDING imas_ambix/agent/telemetry_index.py:2552 non-blocking: timestamps() returns early once two raw samples remain, so the durable-endpoint fallback never reaches the readers that weight by stamps, and watch.py:948 mean_requests_running on a week row now describes the retained ~2 days while covered reports the full week.\nFINDING docs/figures/serving-record-warehouse/serving-record-warehouse-s25/ledger_coverage_after_bound.py:29 non-blocking: the plotted values are literal constants copied from shares.jsonl rather than read from it, so the figure silently drifts from the ledger it claims to show.\nFINDING tests/test_agent_telemetry_watch.py:948 non-blocking: the base-revision negative control reds on the retained-span bound before reaching the coverage-equality assertion at :957, so the recorded red does not demonstrate that the runner's regression assertion itself fails.",
+  "review_run_id": "r-20261204T235825052899-review-of-serving-record-warehouse-s25-47687318c4ea",
+  "reviewed_base_sha": "e62e5ce7bc8ea2571a116cebe423ea30e42044e0",
+  "reviewed_commit": "47687318c4eae041d439b4b19a4c422fbfa1fce0",
+  "reviewed_head_sha": "47687318c4eae041d439b4b19a4c422fbfa1fce0",
+  "reviewed_run_id": "r-20261204T154739444961-serving-record-warehouse-s25",
+  "scores": {
+    "durability": 17,
+    "evidence": 18,
+    "fit": 19,
+    "goal_fidelity": 19,
+    "reuse": 20,
+    "scope_discipline": 19
+  },
+  "status": "parsed",
+  "subject": "run",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T00:18:17.316713+00:00",
+  "total": 112
+}
