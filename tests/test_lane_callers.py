@@ -441,7 +441,13 @@ def test_every_base_key_survives_on_a_fixture_copied_from_today(
     """The added levels are additions: no base key changes and none disappears."""
     block = callers_block(_live_fixture(tmp_path), now=LIVE_NOW)
     assert block["state"] == "measured"
-    assert set(block) - set(BASE_BLOCK) - {"callers"} == {"accounts", "projects"}
+    assert set(block) - set(BASE_BLOCK) - {"callers"} == {
+        "accounts",
+        "projects",
+        "project_load",
+        "other_load",
+        "load_by_engine",
+    }
     for key, value in BASE_BLOCK.items():
         assert block[key] == value, key
     got = {
@@ -449,7 +455,12 @@ def test_every_base_key_survives_on_a_fixture_copied_from_today(
     }
     for expected in BASE_CALLERS:
         caller = got[expected["session"] or expected["hosts"][0]]
-        assert set(caller) - set(expected) == {"account", "project", "in_service"}
+        assert set(caller) - set(expected) == {
+            "account",
+            "project",
+            "in_service",
+            "is_project",
+        }
         for key, value in expected.items():
             assert caller[key] == value, key
 
@@ -475,6 +486,7 @@ def test_rows_copied_from_today_are_all_unattributed_with_their_hosts(
             "in_service": 0.22,
             "held_per_run": 0.04,
             "mean_gate_wait_s": 0.0,
+            "is_project": True,
         }
     ]
     assert {caller["account"] for caller in block["callers"]} == {"unattributed"}
@@ -1326,3 +1338,85 @@ def test_record_blocks_passes_the_map_to_the_request_record_level(
     assert blocks["callers"]["callers"][0]["user"] == "someone"
     assert "owners" in blocks["callers"]
     assert "owners" not in blocks["history"]
+
+
+def _lane_of_two_kinds(tmp_path: Path) -> Path:
+    """Four of this project's requests and eight of another's in service.
+
+    Each request is admitted as the window opens and runs the whole three
+    hundred seconds, so each contributes 1.0 to the figure it is counted in:
+    four in the project's, eight in the other load's. The five waiting are
+    another caller's: admitted as the window opens and not admitted until it
+    closes, each carrying a 300 s gate wait.
+    """
+    rows = [
+        _row(0, duration=300, session="sess-mine", run_id="run-1", host="10.0.0.1",
+             port=41000, account="me")
+        for _ in range(2)
+    ]
+    rows += [
+        _row(0, duration=300, session="sess-mine", run_id="run-2", host="10.0.0.1",
+             port=41001, account="me")
+        for _ in range(2)
+    ]
+    rows += [
+        _row(0, duration=300, account="someone", host="10.9.9.9", port=42000,
+             agent="other-client/1.0")
+        for _ in range(8)
+    ]
+    rows += [
+        _row(300, duration=0, wait=300, account="someone", host="10.9.9.9",
+             port=42001, agent="other-client/1.0")
+        for _ in range(5)
+    ]
+    _write(tmp_path, rows)
+    return tmp_path
+
+
+def test_the_lane_splits_this_projects_load_from_everyone_elses(
+    tmp_path: Path,
+) -> None:
+    block = callers_block(_lane_of_two_kinds(tmp_path), now=NOW, account="me")
+
+    assert block["project_load"]["in_service"] == pytest.approx(4.0)
+    assert block["other_load"]["in_service"] == pytest.approx(8.0)
+    assert block["other_load"]["waiting"] == pytest.approx(5.0)
+    assert block["other_load"]["longest_wait_s"] == pytest.approx(300.0)
+
+
+def test_a_caller_is_this_projects_only_when_its_identity_says_so(
+    tmp_path: Path,
+) -> None:
+    """The project's rows carry its session, its run or the viewer's login."""
+    block = callers_block(_lane_of_two_kinds(tmp_path), now=NOW, account="me")
+
+    project = [row for row in block["callers"] if row["is_project"]]
+    other = [row for row in block["callers"] if not row["is_project"]]
+    assert {row["session"] for row in project} == {"sess-mine"}
+    assert len(other) == 1
+    assert other[0].get("session") is None
+    assert other[0]["account"] == "someone"
+    assert [row["account"] for row in block["accounts"] if row["is_project"]] == [
+        "me"
+    ]
+    assert [row["account"] for row in block["accounts"] if not row["is_project"]] == [
+        "someone"
+    ]
+
+
+def test_each_engine_carries_its_own_share_of_both_loads(tmp_path: Path) -> None:
+    block = callers_block(_lane_of_two_kinds(tmp_path), now=NOW, account="me")
+
+    (engine,) = block["load_by_engine"]
+    assert engine["project"]["in_service"] == pytest.approx(4.0)
+    assert engine["other"]["in_service"] == pytest.approx(8.0)
+    assert engine["other"]["longest_wait_s"] == pytest.approx(300.0)
+
+
+def test_the_history_strip_keeps_the_two_colour_split(tmp_path: Path) -> None:
+    blocks = record_blocks(_lane_of_two_kinds(tmp_path), now=NOW, account="me")
+
+    bins = blocks["history"]["bins"]
+    assert all("other_in_service" in bin_ for bin_ in bins)
+    assert bins[-1]["project_in_service"] == pytest.approx(4.0)
+    assert bins[-1]["other_in_service"] == pytest.approx(8.0)
