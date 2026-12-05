@@ -877,9 +877,9 @@ def status(reveal: bool) -> None:
     missing_registry = [
         job["jobid"] for job in serve_jobs if job["jobid"] not in registered_job_ids
     ]
-    represented_job_ids = live_job_ids | registered_job_ids | {
-        job["jobid"] for job in router_jobs
-    }
+    represented_job_ids = (
+        live_job_ids | registered_job_ids | {job["jobid"] for job in router_jobs}
+    )
     pending = [job for job in jobs if job["jobid"] not in represented_job_ids]
 
     # -- Header line -------------------------------------------------------
@@ -1373,9 +1373,7 @@ def _stop_serve_jobs(
         still_present = states(running)
         remaining = [job for job in running if job in still_present]
         if not remaining:
-            console.print(
-                f"All {len(running)} job(s) left the queue.", markup=False
-            )
+            console.print(f"All {len(running)} job(s) left the queue.", markup=False)
             return []
         left = deadline - clock()
         if left <= 0:
@@ -3740,8 +3738,7 @@ def watch(
     type=click.Path(),
     default=None,
     help=(
-        "Caller-owner map to read or write "
-        "(default: under this account's state home)."
+        "Caller-owner map to read or write (default: under this account's state home)."
     ),
 )
 @click.option(
@@ -4171,6 +4168,72 @@ def ingest(
     finally:
         snapshots.join()
         index.close()
+
+
+@agent.command(name="recover-hours")
+@click.option(
+    "--snapshot",
+    "snapshot_path",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False),
+    help="An index snapshot to read hourly summaries from (plain or .zst).",
+)
+@click.option(
+    "--index",
+    "index_path",
+    type=click.Path(),
+    default=None,
+    help=(
+        "Local index to write (default: AMBIX_WATCH_INDEX, then "
+        "FLEET_RUNTIME_DIR/ambix/watch-index.sqlite3)."
+    ),
+)
+@click.option(
+    "--identity",
+    default=None,
+    help="A short label recorded on the imported source, such as its digest.",
+)
+def recover_hours(
+    snapshot_path: str, index_path: str | None, identity: str | None
+) -> None:
+    """Copy hourly summaries from an earlier index snapshot into this index.
+
+    The snapshot is opened read-only and is never modified. A compressed
+    snapshot is unpacked into this process's temporary directory, which is
+    removed when the command exits, so a multi-gigabyte plain copy never lands
+    beside the read-only artifact. The hours are recorded with the source they
+    came from, and a rebuild of the receipts leaves them in place.
+    """
+    import json
+    import shutil
+    import tempfile
+
+    from compression import zstd
+
+    from imas_ambix.agent import index_placement
+    from imas_ambix.agent.telemetry_index import TelemetryIndex
+
+    resolved = index_placement.resolve_index_path(index_path)
+    if resolved is None:
+        raise click.ClickException(
+            "no local watch index: set AMBIX_WATCH_INDEX or FLEET_RUNTIME_DIR"
+        )
+    resolved = resolved.resolve()
+    resolved.parent.mkdir(parents=True, exist_ok=True)
+    source = Path(snapshot_path)
+    with tempfile.TemporaryDirectory(prefix="ambix-recover-") as scratch:
+        plain = source
+        if source.suffix == ".zst":
+            plain = Path(scratch) / "snapshot.sqlite3"
+            with zstd.open(source, "rb") as compressed, plain.open("wb") as out:
+                shutil.copyfileobj(compressed, out, length=1024 * 1024)
+        with TelemetryIndex(resolved) as index:
+            result = index.import_recovered_hours(
+                plain,
+                identity=identity or source.name,
+                source=str(source),
+            )
+    sys.stdout.write(json.dumps(result, sort_keys=True) + "\n")
 
 
 @agent.command(name="retire-raw")

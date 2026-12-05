@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import json
 import os
+import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -2288,14 +2289,15 @@ def test_forget_drops_the_durable_summary_of_a_shed_source(tmp_path):
     with TelemetryIndex(tmp_path / "index.db") as index:
         index.ingest([source])
         index.trim_to_bound(index.index_bytes() // 2)
-        assert index._conn.execute(
-            "SELECT COUNT(*) FROM durable_rollup"
-        ).fetchone()[0] > 0
+        assert (
+            index._conn.execute("SELECT COUNT(*) FROM durable_rollup").fetchone()[0] > 0
+        )
 
         assert index.forget([source]) == 1
-        assert index._conn.execute(
-            "SELECT COUNT(*) FROM durable_rollup"
-        ).fetchone()[0] == 0
+        assert (
+            index._conn.execute("SELECT COUNT(*) FROM durable_rollup").fetchone()[0]
+            == 0
+        )
         assert index.sample_count() == 0
 
 
@@ -2309,21 +2311,25 @@ def test_rebuild_drops_the_durable_summaries_and_reproduces_the_record(
     with TelemetryIndex(tmp_path / "index.db") as index:
         index.ingest([source])
         index.trim_to_bound(index.index_bytes() // 2)
-        assert index._conn.execute(
-            "SELECT COUNT(*) FROM durable_rollup"
-        ).fetchone()[0] > 0
+        assert (
+            index._conn.execute("SELECT COUNT(*) FROM durable_rollup").fetchone()[0] > 0
+        )
         expected = index.partitioned_total(
             "engine.prompt_tokens", _at(0), _at(3 * 86400)
         ).total
 
         index.rebuild([source])
         assert index.sample_count() == len(rows)
-        assert index._conn.execute(
-            "SELECT COUNT(*) FROM durable_rollup"
-        ).fetchone()[0] == 0
-        assert index.partitioned_total(
-            "engine.prompt_tokens", _at(0), _at(3 * 86400)
-        ).total == expected
+        assert (
+            index._conn.execute("SELECT COUNT(*) FROM durable_rollup").fetchone()[0]
+            == 0
+        )
+        assert (
+            index.partitioned_total(
+                "engine.prompt_tokens", _at(0), _at(3 * 86400)
+            ).total
+            == expected
+        )
 
 
 def _daily_rows(day_start: float, hours: float, every: float = 300.0) -> list[dict]:
@@ -2401,3 +2407,120 @@ def test_one_window_held_in_two_files_is_counted_once(tmp_path):
     day_rows = [row for row in with_repeat[5] if row[0] == "1 day"]
     assert day_rows, with_repeat[5]
     assert day_rows[0][5] <= day
+
+
+def _recovered_snapshot(
+    path: Path, *, first_hour: int, hours: int, step: float
+) -> Path:
+    """An index snapshot in the shape a recovery reads: hourly summaries only."""
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "CREATE TABLE measurement_name (id INTEGER PRIMARY KEY, name TEXT UNIQUE, "
+        "kind TEXT)"
+    )
+    connection.execute(
+        "CREATE TABLE hourly_rollup (host TEXT, boot_id TEXT, inode INTEGER, "
+        "name_id INTEGER, hour INTEGER, counter_diff REAL, gauge_integral REAL, "
+        "coverage_seconds REAL, segments TEXT)"
+    )
+    connection.execute(
+        "INSERT INTO measurement_name VALUES (1, 'engine.prompt_tokens', 'counter')"
+    )
+    cursor = 0.0
+    for offset in range(hours):
+        hour = first_hour + offset
+        opening = {
+            "ts": hour * 3600.0,
+            "host": "h",
+            "boot_id": "b",
+            "job_id": "j",
+            "value": cursor,
+            "open_value": None,
+        }
+        cursor += step
+        closing = dict(opening, ts=(hour + 1) * 3600.0, value=cursor)
+        connection.execute(
+            "INSERT INTO hourly_rollup VALUES ('h','b',7,1,?,?,0,3600,?)",
+            (hour, step, json.dumps([[opening, closing]])),
+        )
+    connection.commit()
+    connection.close()
+    return path
+
+
+def test_recovered_hours_survive_a_rebuild_from_later_receipts(tmp_path):
+    """A rebuild from receipts that start later keeps the recovered hours."""
+    first_hour = int(_at(0) // 3600) - 72
+    snapshot = _recovered_snapshot(
+        tmp_path / "snapshot.sqlite3",
+        first_hour=first_hour,
+        hours=3,
+        step=100.0,
+    )
+    with TelemetryIndex(tmp_path / "index.db") as index:
+        imported = index.import_recovered_hours(snapshot, identity="unit")
+        assert imported["hours"] == 3
+        start = first_hour * 3600.0
+        end = (first_hour + 3) * 3600.0 + 1.0
+        before = index.partitioned_total("engine.prompt_tokens", start, end)
+        assert before.total == 300.0
+        assert len(index.recovered_hours("engine.prompt_tokens", start, end)) == 3
+
+        receipts = tmp_path / "serve.jsonl"
+        _write(receipts, [_row(0), _row(5)])
+        index.rebuild([receipts])
+
+        after = index.partitioned_total("engine.prompt_tokens", start, end)
+        assert after.total == before.total
+        assert after.coverage == before.coverage
+        assert len(index.recovered_hours("engine.prompt_tokens", start, end)) == 3
+
+
+def test_an_hour_a_receipt_also_covers_is_counted_once(tmp_path):
+    """The receipt answers the hour it covers; the recovered copy is not added."""
+    hour = int(_at(0) // 3600)
+    snapshot = _recovered_snapshot(
+        tmp_path / "snapshot.sqlite3", first_hour=hour, hours=1, step=999.0
+    )
+    receipts = tmp_path / "serve.jsonl"
+    # Two readings inside the same hour, 50 prompt tokens apart.
+    _write(receipts, [_row(1), _row(50)])
+    with TelemetryIndex(tmp_path / "index.db") as index:
+        index.import_recovered_hours(snapshot)
+        index.ingest([receipts])
+        total = index.partitioned_total(
+            "engine.prompt_tokens", hour * 3600.0, (hour + 1) * 3600.0
+        )
+        # Reading the receipt's span along the recovered hour counts the
+        # recovered copy only where the receipt does not reach.
+        assert total.total == 147.0
+        assert index.hour_keys(
+            "engine.prompt_tokens", hour * 3600.0, (hour + 1) * 3600.0
+        ) == {hour}
+        assert (
+            index.recovered_hours(
+                "engine.prompt_tokens", hour * 3600.0, (hour + 1) * 3600.0
+            )
+            == set()
+        )
+
+
+def test_recovered_hours_are_marked_with_their_source(tmp_path):
+    """Every recovered row names the snapshot it came from."""
+    hour = int(_at(0) // 3600)
+    snapshot = _recovered_snapshot(
+        tmp_path / "snapshot.sqlite3", first_hour=hour, hours=2, step=100.0
+    )
+    with TelemetryIndex(tmp_path / "index.db") as index:
+        result = index.import_recovered_hours(snapshot, identity="recovered-2026-12")
+        source = index._conn.execute(
+            "SELECT path, sha256, identity, hours FROM recovered_source"
+        ).fetchone()
+        assert source["identity"] == "recovered-2026-12"
+        assert source["hours"] == 2
+        assert source["sha256"] == result["sha256"]
+        marked = index._conn.execute(
+            "SELECT COUNT(*) FROM recovered_rollup WHERE source_id = ?",
+            (index._conn.execute("SELECT id FROM recovered_source").fetchone()[0],),
+        ).fetchone()[0]
+        assert marked == 2

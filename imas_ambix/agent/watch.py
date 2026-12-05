@@ -104,6 +104,7 @@ def default_request_log() -> RequestLog:
     endpoint = SiteConfig.from_env().endpoint_document
     return RequestLog(endpoint.with_name(LANE_FILENAME).parent)
 
+
 #: The canonical engine section of a receipt row, as settled by
 #: :mod:`imas_ambix.agent.engine_metrics`. These are the names the ledger
 #: integrates; the flat legacy spelling is not consulted, because a reader that
@@ -344,9 +345,7 @@ def _request_epoch(value: object) -> float | None:
     if not isinstance(value, str):
         return None
     try:
-        return _dt.datetime.fromisoformat(
-            value.replace("Z", "+00:00")
-        ).timestamp()
+        return _dt.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
     except ValueError:
         return None
 
@@ -759,9 +758,7 @@ def window_models(index: TelemetryIndex, start: float, end: float) -> list[str]:
     )
 
 
-def _names_by_job(
-    index: TelemetryIndex, job_ids: Iterable[object]
-) -> dict[str, str]:
+def _names_by_job(index: TelemetryIndex, job_ids: Iterable[object]) -> dict[str, str]:
     """The model each of these jobs served, at the name it recorded most.
 
     A job is one serving process and a process serves one model, so the name
@@ -831,9 +828,7 @@ def _series_total(
 
 def _series_stamps(series: Mapping[str, list[Mapping[str, Any]]]) -> list[float]:
     """Every epoch this model's readings carry, ascending and distinct."""
-    return sorted(
-        {float(row["ts"]) for rows in series.values() for row in rows}
-    )
+    return sorted({float(row["ts"]) for rows in series.values() for row in rows})
 
 
 def _series_cached(
@@ -1450,9 +1445,7 @@ def _span_rate(
     if series is None:
         part = index.partitioned_total(name, start, end)
     else:
-        part = TelemetryIndex._partitioned_rows(
-            name, start, end, series.get(name, ())
-        )
+        part = TelemetryIndex._partitioned_rows(name, start, end, series.get(name, ()))
     if part.total is None or part.coverage <= 0:
         return None
     return part.total / part.coverage
@@ -1742,6 +1735,131 @@ def _installed_estimate() -> CacheRateEstimate | None:
     return load_estimate()
 
 
+@dataclasses.dataclass(frozen=True)
+class MonthRecord:
+    """One calendar month of the record, one row per month.
+
+    The row is derived the same way a ledger period is: each counter is
+    differenced run by run between the month's own bounds, and the covered
+    span is the union of the runs' spans. ``hours`` counts the distinct hours
+    the record holds in the month, ``recovered_hours`` how many of those came
+    from a recovered snapshot rather than the receipts. A month the record does
+    not reach is not emitted at all.
+    """
+
+    month: str
+    start: float
+    end: float
+    covered: float
+    covered_days: float
+    hours: int
+    recovered_hours: int
+    tokens_in: float | None
+    cached: float | None
+    tokens_out: float | None
+    cost: float | None
+    cost_label: str | None = None
+    model: str | None = None
+
+
+def record_start(index: TelemetryIndex) -> float | None:
+    """The earliest instant the record reaches, live or recovered."""
+    start = index.record_start()
+    if start is not None:
+        return start
+    row = index._conn.execute("SELECT MIN(ts_epoch) FROM sample").fetchone()
+    return None if row is None or row[0] is None else float(row[0])
+
+
+def _month_bounds(start: float, end: float) -> list[tuple[str, float, float]]:
+    """Calendar months from *start*'s month to the month holding *end*."""
+    first = _dt.datetime.fromtimestamp(start, _dt.UTC).replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0
+    )
+    months: list[tuple[str, float, float]] = []
+    cursor = first
+    while cursor.timestamp() <= end:
+        following = (cursor.replace(day=28) + _dt.timedelta(days=4)).replace(day=1)
+        months.append(
+            (
+                cursor.strftime("%Y-%m"),
+                cursor.timestamp(),
+                following.timestamp(),
+            )
+        )
+        cursor = following
+    return months
+
+
+def month_rows(
+    index: TelemetryIndex,
+    *,
+    now: float,
+    prices: Sequence[dict] | None = None,
+    model: str | None = None,
+    estimate: CacheRateEstimate | None = None,
+    history: Sequence[dict] | None = None,
+) -> list[MonthRecord]:
+    """One row per calendar month the record reaches, September onward."""
+    start = record_start(index)
+    if start is None:
+        return []
+    end = now
+    months = _month_bounds(start, end)
+    rows: list[MonthRecord] = []
+    for label, month_start, month_end in months:
+        if month_start > end:
+            break
+        bound = min(month_end, end)
+        if bound <= month_start:
+            continue
+        total = index.partitioned_total(PROMPT_TOKENS, month_start, bound)
+        hours = index.hour_keys(PROMPT_TOKENS, month_start, bound)
+        recovered = index.recovered_hours(PROMPT_TOKENS, month_start, bound)
+        if not hours and total.total is None:
+            continue
+        tokens_in = total.total
+        cached = _cached_span(index, month_start, bound)
+        tokens_out = _span(index, GENERATION_TOKENS, month_start, bound)
+        cost = None
+        cost_label = None
+        if prices and estimate is not None:
+            price = match_price(model or "", prices)
+            if price is not None:
+                walk = _price_walk(
+                    index,
+                    month_start,
+                    bound,
+                    history=history,
+                    slug=str(price.get("slug") or ""),
+                    price=price,
+                    estimate=estimate,
+                    now=now,
+                    tokens_in=tokens_in,
+                    tokens_out=tokens_out,
+                )
+                cost = walk.cost
+                cost_label = _priced_for(model, _cost_label(estimate, walk))
+        rows.append(
+            MonthRecord(
+                month=label,
+                start=month_start,
+                end=bound,
+                covered=total.coverage,
+                covered_days=total.coverage / 86400.0,
+                hours=len(hours),
+                recovered_hours=len(recovered),
+                tokens_in=tokens_in,
+                cached=cached,
+                tokens_out=tokens_out,
+                cost=cost,
+                cost_label=cost_label,
+                model=model,
+            )
+        )
+    return rows
+
+
 def document(
     index: TelemetryIndex,
     *,
@@ -1777,9 +1895,25 @@ def document(
         history=history,
         requests=requests,
     )
+    start = record_start(index)
+    months = month_rows(
+        index,
+        now=when,
+        prices=prices,
+        model=reading.get("model_id"),
+        estimate=estimate,
+        history=history,
+    )
     return {
         "record": reading,
+        "record_start": start,
+        "record_start_iso": (
+            None
+            if start is None
+            else _dt.datetime.fromtimestamp(start, _dt.UTC).isoformat()
+        ),
         "ledger": [dataclasses.asdict(row) for row in rows],
+        "months": [dataclasses.asdict(row) for row in months],
         "periods": [row.label for row in rows],
         "price_age": price_age,
     }
