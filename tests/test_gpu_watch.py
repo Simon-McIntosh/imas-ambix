@@ -258,24 +258,64 @@ def test_a_lone_lane_is_titled_with_its_model_and_nothing_the_cards_say():
 
 
 def test_a_lane_is_one_row_of_use_queues_and_rates():
-    lines = _page([_h200()])
+    lines = _page([_h200()], width=WIDE)
     at = next(i for i, line in enumerate(lines) if line.startswith("live"))
-    assert lines[at].split()[1:] == [
+    assert lines[at].split() == [
+        "live",
         "in",
         "use",
-        "gate",
-        "wait",
-        "held",
+        "mean",
+        "waiting",
+        "median",
+        "s",
         "tok/s",
         "/stream",
+        "deliv",
+        "%",
+        "held",
         "prefill/s",
         "ttft",
         "s",
     ]
-    assert lines[at + 1].split() == ["7/16", "0", "0", "300", "50.0", "900", "0.6"]
+    assert lines[at + 1].split() == [
+        "7/16",
+        panels.DASH,
+        "0",
+        panels.DASH,
+        "300",
+        "50.0",
+        panels.DASH,
+        "0",
+        "900",
+        "0.6",
+    ]
     assert not any(
         line.startswith(("SERVING", "LOAD", "LIVE", "MEMORY")) for line in lines
     )
+
+
+def test_a_narrow_page_keeps_the_lanes_occupancy_waits_and_rates():
+    lines = _page([_h200()])
+    at = next(i for i, line in enumerate(lines) if line.startswith("live"))
+    assert lines[at].split() == [
+        "live",
+        "in",
+        "use",
+        "mean",
+        "waiting",
+        "median",
+        "s",
+        "tok/s",
+        "/stream",
+    ]
+    assert lines[at + 1].split() == [
+        "7/16",
+        panels.DASH,
+        "0",
+        panels.DASH,
+        "300",
+        "50.0",
+    ]
 
 
 def test_a_terminal_wider_than_the_page_does_not_stretch_it():
@@ -305,9 +345,12 @@ def test_the_queue_takes_the_lines_left_and_counts_what_does_not_fit(width):
 def test_a_short_screen_drops_the_ledger_to_keep_the_queue():
     roomy = _page([_h200(jobs=30)], height=33)
     assert "ledger" in roomy
-    short = _page([_h200(jobs=30)], height=27)
+    shown_roomy = sum(1 for line in roomy if line[:3].isdigit())
+    short = _page([_h200(jobs=30)], height=28)
     assert "ledger" not in short
-    assert sum(1 for line in short if line[:3].isdigit()) >= panels.MIN_QUEUE_ROWS - 1
+    shown = sum(1 for line in short if line[:3].isdigit())
+    assert shown >= panels.MIN_QUEUE_ROWS - 1
+    assert shown >= shown_roomy
 
 
 def test_the_ledger_states_coverage_only_for_a_short_record():
