@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
 <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s11&quot;:&quot;implementable&quot;,&quot;s12&quot;:&quot;done&quot;,&quot;s13&quot;:&quot;done&quot;,&quot;s14&quot;:&quot;done&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;done&quot;,&quot;s18&quot;:&quot;done&quot;,&quot;s19&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;done&quot;,&quot;s22&quot;:&quot;done&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;implementable&quot;,&quot;s26&quot;:&quot;implementable&quot;,&quot;s27&quot;:&quot;implementable&quot;,&quot;s28&quot;:&quot;done&quot;,&quot;s29&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s30&quot;:&quot;deferred&quot;,&quot;s4&quot;:&quot;implementable&quot;,&quot;s5&quot;:&quot;implementable&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;}">
-<meta name="plan-version" content="294">
+<meta name="plan-version" content="295">
 <meta name="plan-modified" content="2026-12-05">
 <meta name="plan-section-depends-on" content="{&quot;s26&quot;:[&quot;serving-record-warehouse#s25&quot;],&quot;s29&quot;:[&quot;serving-record-warehouse#s28&quot;],&quot;s30&quot;:[&quot;serving-record-warehouse#s27&quot;,&quot;serving-record-warehouse#s28&quot;]}">
 </head>
@@ -1543,6 +1543,9 @@
 </div>
 <div class="r-comment" data-section="s25" data-id="c-run-r-20261204T235825052899-review-of-serving-record-warehouse-s25-47687318c4ea" data-who="reckon-build" data-when="2026-12-05T00:22:47.225Z">
     <div class="r-comment-body"><p>Independent review of s25 at 47687318c: all six dimensions scored (goal_fidelity 19, evidence 18, scope_discipline 19, durability 17, fit 19, reuse 20), no blocking findings, three non-blocking findings recorded (stamps-based means on a trimmed week row, hard-coded figure data, negative control red landing on the retained-span assertion).</p></div>
+</div>
+<div class="r-comment" data-section="s25" data-id="c-run-r-20261204T154739444961-serving-record-warehouse-s25" data-who="reckon-build" data-when="2026-12-04T23:56:04.741Z">
+    <div class="r-comment-body"><p>Shedding samples no longer sheds the record: a thirty-day ledger reads the same hour/day/week/month tokens, cache, cost and covered seconds after the bound leaves only the newest 1.958 days of samples (index 1,978,368 of 2,000,000 bytes; week 6.997 days, month 29.997 days), where the base revision at the same bound drops the week row to 42.2 percent of its period (2.955 days) and reports no month row; a period no summary reaches stays absent rather than a zero-cost row.</p></div>
 </div>
 <div class="r-comment" data-section="s28" data-id="c-run-r-20261204T154746676107-serving-record-warehouse-s28" data-who="reckon-build" data-when="2026-12-04T23:21:51.684Z">
     <div class="r-comment-body"><p>docs/evidence/fragments/serving-record-warehouse/srw-caller-named-by-connection-owner.html — maps each open connection to the router to the account that owns its socket, lists an unread host with its reason, expires a page past its lifetime, and keeps a reported account over the connection owner.</p></div>
