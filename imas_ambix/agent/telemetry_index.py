@@ -2167,11 +2167,29 @@ class TelemetryIndex:
         The returned boolean says whether the series exists anywhere in the
         record; the mean is absent when this period has no covered seconds.
         """
+        return {
+            name: (present, mean)
+            for name, (present, mean, _covered) in (
+                self.time_weighted_means_with_coverage(names, start, end).items()
+            )
+        }
+
+    def time_weighted_means_with_coverage(
+        self, names: Iterable[str], start: float, end: float
+    ) -> dict[str, tuple[bool, float | None, float]]:
+        """The time-weighted means and the seconds each was weighted over.
+
+        The third element is the denominator the mean was divided by: the
+        seconds of the window the series actually spoke for, summed over the
+        raw sample intervals and the hourly and durable summaries that outlive
+        them. A caller reporting the mean against a period needs it to say how
+        much of that period the figure describes, which the mean alone cannot.
+        """
         requested = tuple(dict.fromkeys(names))
         if not requested:
             return {}
         if end <= start:
-            return {name: (False, None) for name in requested}
+            return {name: (False, None, 0.0) for name in requested}
         whole_begin = int(math.ceil(start / 3600)) * 3600
         whole_end = int(math.floor(end / 3600)) * 3600
         edges = (
@@ -2292,6 +2310,7 @@ class TelemetryIndex:
             row["name"]: (
                 bool(row["present"]),
                 None if not row["den"] else float(row["num"]) / float(row["den"]),
+                float(row["den"] or 0.0),
             )
             for row in rows
         }

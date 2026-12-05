@@ -81,6 +81,14 @@ class _RawIndex(TelemetryIndex):
         return None if not row["den"] else float(row["num"]) / float(row["den"])
 
     def time_weighted_means(self, names, start, end):
+        return {
+            name: (present, mean)
+            for name, (present, mean, _covered) in (
+                self.time_weighted_means_with_coverage(names, start, end).items()
+            )
+        }
+
+    def time_weighted_means_with_coverage(self, names, start, end):
         names = tuple(names)
         placeholders = ",".join("?" for _ in names)
         rows = self._conn.execute(
@@ -100,9 +108,18 @@ class _RawIndex(TelemetryIndex):
             " AND w.weight > 0 GROUP BY n.name",
             (end, start, *names),
         ).fetchall()
-        means = {row["name"]: float(row["num"]) / float(row["den"]) for row in rows}
+        means = {
+            row["name"]: (
+                float(row["num"]) / float(row["den"]),
+                float(row["den"]),
+            )
+            for row in rows
+        }
         return {
-            name: (bool(self.measurement_count(name)), means.get(name))
+            name: (
+                bool(self.measurement_count(name)),
+                *means.get(name, (None, 0.0)),
+            )
             for name in names
         }
 
@@ -341,6 +358,146 @@ def test_a_period_carries_the_requests_running_and_not_only_the_cards(
     assert period.mean_running == pytest.approx(5.0, abs=0.2)
     # Too little of the hour observed: declined with the card figure.
     assert watch.mean_requests_running(index, now - 30 * HOUR, now) is None
+    index.close()
+
+
+_USE_SPACING = 300.0
+
+
+def _a_fortnight_of_use(now: float, *, use_from_day: int = 0) -> list[dict]:
+    """Fifteen days of a serve, one sample every five minutes.
+
+    Each day's ``requests_running`` is that day's index plus one, so the mean
+    over any whole number of days is known by construction: the fifteen days
+    average 8 and the last seven average 12. *use_from_day* leaves the running
+    count out of every earlier day, which is what a record holding use data
+    for only part of a period looks like.
+    """
+    days = 15
+    steps = int(days * 86400 / _USE_SPACING)
+    rows = []
+    for step in range(steps):
+        epoch = now - (steps - step) * _USE_SPACING
+        day = int((epoch - (now - days * 86400)) // 86400)
+        row = _row(
+            epoch, prompt_tokens=step * 1000, generation_tokens=step * 100
+        )
+        if day < use_from_day:
+            row["engine"].pop("requests_running")  # type: ignore[union-attr]
+        else:
+            row["engine"]["requests_running"] = day + 1  # type: ignore[index]
+        rows.append(row)
+    return rows
+
+
+def _summary_mean(index: TelemetryIndex, start: float, end: float) -> float:
+    """The mean requests running over a window, straight from the summaries.
+
+    Assembles the store's own hourly and durable summary rows rather than
+    calling the reader, so the figure the ledger reports can be compared with
+    an independent pass over the same summaries.
+    """
+    name_id = index._conn.execute(
+        "SELECT id FROM measurement_name WHERE name = ? AND kind = 'interval'",
+        (watch.REQUESTS_RUNNING,),
+    ).fetchone()[0]
+    first, last = int(start // HOUR), int(end // HOUR)
+    rows = index._conn.execute(
+        "SELECT gauge_integral, coverage_seconds FROM hourly_rollup "
+        "WHERE name_id = ? AND hour >= ? AND hour < ? "
+        "AND gauge_integral IS NOT NULL "
+        "UNION ALL "
+        "SELECT d.gauge_integral, d.coverage_seconds FROM durable_rollup d "
+        "WHERE d.name_id = ? AND d.hour >= ? AND d.hour < ? "
+        "AND d.gauge_integral IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM hourly_rollup h "
+        " WHERE h.host = d.host AND h.boot_id = d.boot_id "
+        " AND h.inode = d.inode AND h.name_id = d.name_id "
+        " AND h.hour = d.hour)",
+        (name_id, first, last, name_id, first, last),
+    ).fetchall()
+    integral = sum(row[0] for row in rows)
+    coverage = sum(row[1] for row in rows)
+    assert coverage > 0
+    return integral / coverage
+
+
+def test_a_long_rows_use_figure_is_taken_over_the_summaries_it_holds(
+    tmp_path: Path,
+) -> None:
+    """A month row's use figure covers the window it is labelled with.
+
+    The record holds fifteen days of hourly summaries and only the samples
+    the bound still keeps, which is what the deployed index looks like: a few
+    days at sample resolution under a fortnight of summaries. The month row's
+    figure must be the mean over the summaries still held -- 8, because the
+    engine ran one to fifteen requests over the fifteen days -- and the week
+    row's the mean over its own seven days, 12. Each is checked against an
+    independent pass over the same summary rows and against the fixture's own
+    construction, so a figure read from the retained samples alone (the newest
+    two days, averaging about 15) fails here.
+    """
+    now = _dt.datetime(2026, 12, 3, 12, 0, tzinfo=_dt.UTC).timestamp()
+    index = _index(tmp_path, _a_fortnight_of_use(now))
+
+    report = index.trim_to_bound(index.index_bytes() // 4)
+    assert report.samples_removed > 0
+    oldest, newest = index._conn.execute(
+        "SELECT MIN(ts_epoch), MAX(ts_epoch) FROM sample"
+    ).fetchone()
+    assert newest - oldest < 4 * 86400, "samples were not shed"
+    assert newest - oldest > 86400, "the whole record was shed"
+
+    rows = {row.label: row for row in watch.ledger(index, now=now)}
+    for label, period, expected in (
+        ("1 week", 7 * 86400, 12.0),
+        ("1 month", 15 * 86400, 8.0),
+    ):
+        row = rows[label]
+        independent = _summary_mean(index, now - period, now)
+        assert row.mean_running == pytest.approx(independent, rel=0.02)
+        assert row.mean_running == pytest.approx(expected, rel=0.02)
+
+    document = watch.document(index, now=now, prices=[])
+    published = {row["label"]: row for row in document["ledger"]}
+    assert published["1 month"]["mean_running"] == pytest.approx(8.0, rel=0.02)
+    assert published["1 month"]["mean_running_covers"] == pytest.approx(
+        15 * 86400, rel=0.02
+    )
+    index.close()
+
+
+def test_a_use_figure_says_which_span_it_covers(tmp_path: Path) -> None:
+    """A figure drawn from part of a row says so, and does not pass for the row.
+
+    The record spans fifteen days and the engine's running count is carried
+    only over the last two, so the week row's figure describes two of its
+    seven days and must report that span. The row's tokens are unaffected,
+    which is what makes a bare figure under a seven-day label misleading.
+    """
+    now = _dt.datetime(2026, 12, 3, 12, 0, tzinfo=_dt.UTC).timestamp()
+    index = _index(tmp_path, _a_fortnight_of_use(now, use_from_day=13))
+    week = {row.label: row for row in watch.ledger(index, now=now)}["1 week"]
+
+    # Days 14 and 15 ran 14 and 15 requests: the mean over them is 14.5.
+    assert week.mean_running == pytest.approx(14.5, rel=0.02)
+    assert week.mean_running_covers == pytest.approx(2 * 86400, rel=0.02)
+    # The tokens cover the whole week; only the use figure is short, which is
+    # what the span beside it has to say.
+    assert week.covered > 6.5 * 86400
+    index.close()
+
+
+def test_a_row_with_no_use_data_carries_no_figure_and_no_span(tmp_path: Path) -> None:
+    """No use data is no figure, never a zero and never a span."""
+    now = _dt.datetime(2026, 12, 3, 12, 0, tzinfo=_dt.UTC).timestamp()
+    index = _index(tmp_path, _a_fortnight_of_use(now, use_from_day=15))
+    rows = watch.ledger(index, now=now)
+    assert rows
+    for row in rows:
+        assert row.tokens_in is not None and row.tokens_in > 0
+        assert row.mean_running is None
+        assert row.mean_running_covers is None
     index.close()
 
 
