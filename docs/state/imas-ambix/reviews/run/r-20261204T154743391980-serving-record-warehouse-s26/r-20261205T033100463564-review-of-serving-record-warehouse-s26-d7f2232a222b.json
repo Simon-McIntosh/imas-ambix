@@ -1,0 +1,62 @@
+{
+  "absent": [],
+  "absent_items": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failures_note": "the reviewed run's own baseline_suite and after_suite are null: \u00a726 changed documentation and one figure script, so the node's gate was a receipt-file measurement rather than a suite, and no test could reach the landed change; the source and test files in d206f8ea..d7f2232a belong to sibling runs s27 and s29 and arrived through the merge, and verifying the merged result belongs to a separately dispatched test node.",
+  "call_site_count": 0,
+  "call_sites": [],
+  "completed_at": "2026-12-05T03:47:40.328Z",
+  "declared_checks": [],
+  "dispatched_at": "2026-12-05T03:34:01Z",
+  "findings": [
+    {
+      "file": "docs/evidence/archive/serving-record-warehouse-landed.html",
+      "line": "195",
+      "severity": "non-blocking",
+      "text": "non-blocking: the three merged records are held together by a one-time manual resolution and nothing in the suite reddens if a later merge rewrites the cumulative archive wholesale, so the landed evidence depends on inspection rather than on a guard."
+    },
+    {
+      "file": "docs/evidence/archive/serving-record-warehouse-landed.html",
+      "line": "237",
+      "severity": "non-blocking",
+      "text": "non-blocking: the done_when requires month coverage to begin on 19 November 2026 and the row still begins at 2026-11-20T00:00:05.826767Z, the record's first receipt; the node states this deviation and I re-verified it, and it is unchanged from the prior review's finding rather than introduced by the merge, so the finding is inherited and the plan's date should be corrected there rather than the coverage padded."
+    }
+  ],
+  "item_aggregate": 6,
+  "item_verdicts": {
+    "call_sites": "no production call sites found; the change is documentation and one figure script, and nothing in the repository's runtime code reaches it.",
+    "diff": "read commit by commit against base d206f8ea; the only node-authored commit in the range is the merge d7f2232a, and it is faithful: zero deletion lines against either parent in docs/evidence/archive/serving-record-warehouse-landed.html, no conflict markers in the whole diff, no duplicate section ids, and sections ordered s25, s26, s27, s29, so neither main's s27/s29 records nor the branch's s26 record was dropped.",
+    "done_when": "the done_when asks for a month row opening near 19 November, token totals within 2 percent of an independent receipt-file difference, a seven-day week row, both number sets and costs in the evidence, a captured pre-rebuild copy, and a control failing on coverage; the merged head's gate (attachments-s26-build/gate-job.log, EXIT=0) re-reads 17 receipt files at the published_at and reproduces week 17,363,998,246 / 16,576,571,648 / 159,844,451 and month 38,551,544,838 / 36,732,355,840 / 270,744,251, within 0.005 percent of the published rows, with the month opening at 2026-11-20T00:00:05.826767Z (the record's first receipt, not the plan's 19 November) and the week spanning exactly 604,799.6 s.",
+    "goal": "the reviewed node's goal is the \u00a726 deliverable, that the live watch ledger's week and month rows span every day the receipt files record; the commits gained since its prior review are the single merge d7f2232a, which brings primary main (7de925d) into the delivery branch and leaves that deliverable intact at docs/evidence/archive/serving-record-warehouse-landed.html:195, with the s26 fragment and figure byte-identical to the prior reviewed head.",
+    "manifest": "read; it names commits ab0db7b5a, edb96f4a9, d206f8ea5 and the merge d7f2232a2, states the archive resolution is pure additions (65 lines against main, 10 against the delivery head) with no conflict markers, and its checkpoint matches the git history I read; its tests field remains a narrative of the measurement rather than the literal command, as the prior review recorded.",
+    "write_paths": "the node was fenced to docs/evidence/archive/serving-record-warehouse-landed.html, docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s26.html and docs/figures/serving-record-warehouse/serving-record-warehouse-s26; against main the authored delta is exactly those four paths (+65 / +86 / svg / py, zero deletions), and the other 21 paths in d206f8ea..d7f2232a are main's sibling-run content carried by the merge."
+  },
+  "justifications": {
+    "durability": "no assertion in the diff fails if a later merge rewrites docs/evidence/archive/serving-record-warehouse-landed.html wholesale, so preserving the s26, s27 and s29 records rests on one manual resolution.",
+    "evidence": "attachments-s26-build/gate-job.log re-derives the receipt-file totals at the merged head with EXIT=0 and agreement within 0.005 percent, though the merge has no independent check beyond that re-measurement.",
+    "fit": "the merged archive keeps the data-evidence-origin=\"append\" convention and the section order at docs/evidence/archive/serving-record-warehouse-landed.html:195-262, and the diff adds no forbidden name.",
+    "goal_fidelity": "the merge at d7f2232a leaves the \u00a726 evidence in place at docs/evidence/archive/serving-record-warehouse-landed.html:195-262 and appends only main's sibling records after it.",
+    "reuse": "the node-authored delta is documentation only, so it introduces no definition that could duplicate a repository mechanism.",
+    "scope_discipline": "git diff --stat 7de925d..d7f2232a lists only the four declared s26 paths, so every node-authored line is inside the fence and the outside paths arrive only through the merge."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the reviewed node's goal is the \u00a726 deliverable, that the live watch ledger's week and month rows span every day the receipt files record; the commits gained since its prior review are the single merge d7f2232a, which brings primary main (7de925d) into the delivery branch and leaves that deliverable intact at docs/evidence/archive/serving-record-warehouse-landed.html:195, with the s26 fragment and figure byte-identical to the prior reviewed head.\nVERDICT done_when: the done_when asks for a month row opening near 19 November, prompt/cached/completion totals within 2 percent of an independent receipt-file difference, a seven-day week row, both number sets and costs in the evidence, a captured pre-rebuild copy, and a control that fails on coverage; the merged head's gate (attachments-s26-build/gate-job.log, EXIT=0) re-reads 17 receipt files at the published_at and reproduces week 17,363,998,246 / 16,576,571,648 / 159,844,451 and month 38,551,544,838 / 36,732,355,840 / 270,744,251, within 0.005 percent of the published rows, with the month opening at 2026-11-20T00:00:05.826767Z (the record's first receipt, not the plan's 19 November) and the week spanning exactly 604,799.6 s.\nVERDICT write_paths: the node was fenced to docs/evidence/archive/serving-record-warehouse-landed.html, docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s26.html and docs/figures/serving-record-warehouse/serving-record-warehouse-s26; against main the authored delta is exactly those four paths (+65 / +86 / svg / py, zero deletions), and the other 21 paths in d206f8ea..d7f2232a are main's sibling-run content carried by the brief's \"a merge reconciles these\", not authored here.\nVERDICT manifest: read; it names commits ab0db7b5a, edb96f4a9, d206f8ea5 and the merge d7f2232a2, states the archive resolution is pure additions (65 lines against main, 10 against the delivery head) with no conflict markers, and its checkpoint matches the git history I read; its tests field remains a narrative of the measurement rather than the literal command, as the prior review recorded.\nVERDICT diff: read commit by commit against base d206f8ea; the only node-authored commit in the range is the merge d7f2232a, and it is faithful: zero deletion lines against either parent in docs/evidence/archive/serving-record-warehouse-landed.html, no conflict markers in the whole diff, no duplicate section ids, and sections ordered s25, s26, s27, s29, so neither main's s27/s29 records nor the branch's s26 record was dropped.\nCALL_SITES: none\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: the merge at d7f2232a leaves the \u00a726 evidence in place at docs/evidence/archive/serving-record-warehouse-landed.html:195-262 and appends only main's sibling records after it.\nSCORE evidence: 18\nJUSTIFICATION evidence: attachments-s26-build/gate-job.log re-derives the receipt-file totals at the merged head with EXIT=0 and agreement within 0.005 percent, though the merge has no independent check beyond that re-measurement.\nSCORE scope_discipline: 19\nJUSTIFICATION scope_discipline: git diff --stat 7de925d..d7f2232a lists only the four declared s26 paths, so every node-authored line is inside the fence and the outside paths arrive only through the merge.\nSCORE durability: 11\nJUSTIFICATION durability: no assertion in the diff fails if a later merge rewrites docs/evidence/archive/serving-record-warehouse-landed.html wholesale, so preserving the s26, s27 and s29 records rests on one manual resolution.\nSCORE fit: 18\nJUSTIFICATION fit: the merged archive keeps the data-evidence-origin=\"append\" convention and the section order at docs/evidence/archive/serving-record-warehouse-landed.html:195-262, and the diff adds no forbidden name.\nSCORE reuse: 20\nJUSTIFICATION reuse: the node-authored delta is documentation only, so it introduces no definition that could duplicate a repository mechanism.\nFINDING docs/evidence/archive/serving-record-warehouse-landed.html:195 non-blocking: the three merged records are held together by a one-time manual resolution and nothing in the suite reddens if a later merge rewrites the cumulative archive wholesale, so the landed evidence depends on inspection rather than on a guard.\nFINDING docs/evidence/archive/serving-record-warehouse-landed.html:237 non-blocking: the done_when requires month coverage to begin on 19 November 2026 and the row still begins at 2026-11-20T00:00:05.826767Z, the record's first receipt; the node states this deviation and I re-verified it, and it is unchanged from the prior review's finding rather than introduced by the merge, so the plan's date reads as a misreading of the segment name and should be corrected there rather than the coverage padded.\n",
+  "review_run_id": "r-20261205T033100463564-review-of-serving-record-warehouse-s26-d7f2232a222b",
+  "reviewed_base_sha": "d206f8ea5748cecf037c0aaf5b988d95d32e879c",
+  "reviewed_head_sha": "d7f2232a222b6b5cef0069642e62dd165a80f3f2",
+  "reviewed_run_id": "r-20261204T154743391980-serving-record-warehouse-s26",
+  "reviewer_run_id": "r-20261205T033100463564-review-of-serving-record-warehouse-s26-d7f2232a222b",
+  "scores": {
+    "durability": 11,
+    "evidence": 18,
+    "fit": 18,
+    "goal_fidelity": 19,
+    "reuse": 20,
+    "scope_discipline": 19
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T03:48:12.301865+00:00",
+  "total": 105
+}
