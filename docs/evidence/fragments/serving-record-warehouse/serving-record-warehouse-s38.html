@@ -16,8 +16,18 @@
     add 201 hours to September, 744 to October and 450 to November before
     the first receipt file's cut at <code>2026-11-20T00:00:00Z</code>, and
     none to December. The month rows read 17.88, 93.46, 87.08 and 16.35
-    billion prompt tokens for September to December, each within 0.16
-    percent of the sum of its own hourly rows.</p>
+    billion prompt tokens for September to December. September and December
+    agree exactly; October is 0.031 percent above the sum of its own hourly
+    windows and November is 0.162 percent above it, 141,103,348 tokens above
+    the 86,943,415,359 those windows carry. November is therefore past the
+    0.1 percent bound, and both figures are stated rather than one being
+    reported as the sum. The difference is the gap between the last reading
+    inside an hour and the first reading after it: each hour window is
+    differenced between its own endpoints, so the interval that straddles a
+    boundary belongs to neither hour and only the whole month's continuous
+    run carries it. A month of many gaps therefore sums short of its own
+    continuous total, and the two months that differ are the two holding the
+    most hours, October and November.</p>
 
     <p>The focused gate at revision 76403f63e reads 132 passed in 14.74s, and
     the same tests run against the base revision's code fail the four
