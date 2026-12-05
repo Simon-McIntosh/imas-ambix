@@ -1,0 +1,38 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "2026-12-05T03:10:07.632Z",
+  "dispatched_at": "2026-12-05T02:52:41Z",
+  "findings": [
+    {
+      "file": "docs/figures/serving-record-warehouse/serving-record-warehouse-s26/ledger_windows_over_the_record.py",
+      "line": 81,
+      "severity": "non-blocking",
+      "summary": "The left panel's dotted vertical marker sits at the first receipt (20 November) and the zoom panel's identical dotted marker (line 95) sits at the segment boundary (19 November); both use the same MARKER colour, width and ':' dash, and only the zoom one is annotated, so a reader can take the two lines for the same instant. The right panel and the caption do disambiguate them, so the figure remains readable; labelling the left marker, or giving the two different styles, would remove the doubt."
+    },
+    {
+      "file": "docs/figures/serving-record-warehouse/serving-record-warehouse-s26/ledger_windows_over_the_record.py",
+      "line": null,
+      "severity": "non-blocking",
+      "summary": "The receipt record's extent line (GREY, #929292) and the pre-rebuild week row's bar use the same grey, though one is the raw record and the other is a compared configuration. They sit on separate rows and differ in shape (line versus bar), so the reader is not misled, but the shared colour gives two meanings one value where the record line could take a neutral tone distinct from the compared row."
+    }
+  ],
+  "project": "imas-ambix",
+  "review_run_id": "r-20261205T025208887676-review-of-serving-record-warehouse-s26-d206f8ea5748-figure",
+  "reviewed_base_sha": "77b1c1f0311bae07c4a6ab0e4304e493e85d1d0c",
+  "reviewed_head_sha": "d206f8ea5748cecf037c0aaf5b988d95d32e879c",
+  "reviewed_run_id": "r-20261204T154743391980-serving-record-warehouse-s26",
+  "rubric": "figure",
+  "rubric_items": {
+    "contrast": "pass: white labels on the blue bars (#2b6cb0) and near-black on the grey bar (#1a1a1a on #929292) both clear 4.5:1 (measured 5.4:1 and 5.6:1), and all axis and annotation text is dark on white.",
+    "data_ink": "pass: the ink is data - four solid bars, one extent line, two dotted boundary markers and their direct labels; there is no gradient, texture or decorative fill.",
+    "decoration": "pass: no gridlines, no background fill, no frame; the top and right spines are removed on both panels and the zoom panel's left spine too, so only the axes carrying a scale remain.",
+    "label_collision": "pass: no ink reaches the canvas edge (margins at least 19 px), so no label is clipped; the zoom panel's tick labels and its x-axis label are separated by 10 px; and no direct label overlaps another label or a bar it does not belong to.",
+    "legibility": "pass: at a glance a reader sees four rows - the receipt record's extent, the pre-rebuild week row at 2.43 d, the rebuilt week row at 7.00 d, and the rebuilt month row at 15.09 d - each labelled in place, with a zoom panel isolating the 19/20 November boundary.",
+    "table_form": "pass: the subject is the temporal extent of each row against the record, so a bar chart on a date axis is the right form; the numeric durations are direct labels on their own bars, and no table would show the overlap with the record that the figure exists to show."
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T03:10:21.906546+00:00",
+  "total": null
+}
