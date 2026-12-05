@@ -1,0 +1,59 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failure_note": "The reviewed run recorded no baseline_suite and after_suite gate log pair: its manifest carries neither key, its live pointer reads suite_gate \"unarmed\", and its logs directory holds only s27-gate.log and s27-negative-control-base.log. The zero here is the absence of a measured before/after pair, not a measured no-regression; the head gate itself reports 62 passed with no failures, so no failure id is added by this review.",
+  "call_sites": [
+    "imas_ambix/agent/router.py:4048 _record_receipt (calls caller_identity and writes account_source into the row)",
+    "imas_ambix/agent/router.py:3179 _request_identity (still calls identity_from_headers, now bearer-backed, at admission)",
+    "imas_ambix/agent/lane_callers.py:493 callers_block (the production consumer that totals rows by their account)"
+  ],
+  "completed_at": "2026-12-05T00:30:29.335Z",
+  "dispatched_at": "2026-12-05T00:09:57Z",
+  "findings": [
+    {
+      "file": "tests/test_request_receipts.py",
+      "line": 1630,
+      "severity": "non-blocking",
+      "text": "test_every_placeholder_the_launcher_sets_names_no_account asserts `value.decode() in script` for the value \"clive\", but that string is a substring of \"clive-no-auth\" and of the launcher's own name and error text, so the assertion cannot fail if the local-proxy ANTHROPIC_AUTH_TOKEN=\"clive\" line were changed or removed; the done-when clause asking one case per launcher launch path is therefore not evidenced for that path, and only the router half of the test (that _bearer_token maps \"clive\" to None) is a real guard."
+    },
+    {
+      "file": "docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s27.html",
+      "line": 1,
+      "severity": "non-blocking",
+      "text": "the node declared an evidence fragment path and a figure directory but delivered neither, so the composed served-record evidence page has no section-27 fragment and the change is recorded only by the manifest's landing line."
+    }
+  ],
+  "justifications": {
+    "durability": "tests/test_request_receipts.py:1531 fails at the base revision as the recorded red log shows and :1668-1669 fails if a per-process salt is introduced, but the launcher assertion at :1630 cannot fail for the value \"clive\".",
+    "evidence": "logs/s27-gate.log records 62 passed with EXIT=0 at b35726b2b and logs/s27-negative-control-base.log records the first case red at cf82aec, though the per-launch-path clause rests on the substring assertion at tests/test_request_receipts.py:1630.",
+    "fit": "the constants and private helpers at imas_ambix/agent/request_receipts.py:92-118 and :201-266 follow the module's existing commented-constant and private-helper idiom and carry no plan, ticket or version label.",
+    "goal_fidelity": "imas_ambix/agent/request_receipts.py:226-236 falls back to the digest label only when no account header is present, and imas_ambix/agent/AGENTS.md:1501-1519 states both sources, their order and what a consumer should set.",
+    "reuse": "no Authorization or bearer-token reader existed anywhere in imas_ambix/agent (lane_callers.py:550 and cli.py:1748 only send the header) and the digest helpers at tool_input_markup.py:206 and telemetry_retention.py:233 hash different subjects, so _key_account_label at request_receipts.py:261 is the first owner of an account label.",
+    "scope_discipline": "every path in commit b35726b2b lies inside the manifest's declared set, and it carries nothing the goal does not imply: no plan edit and no router restart."
+  },
+  "project": "imas-ambix",
+  "review_run_id": "r-20261205T000047912616-review-of-serving-record-warehouse-s27-b35726b2b604",
+  "reviewed_base_sha": "cf82aecb15c757f7817524089b62c80fcf36870d",
+  "reviewed_head_sha": "b35726b2b6047b369065b87346679ecada2001f3",
+  "reviewed_run_id": "r-20261204T154745320701-serving-record-warehouse-s27",
+  "rubric_summary": "Independent review of the landed bearer-token account node; six dimensions scored 2..20, two non-blocking findings.",
+  "scores": {
+    "durability": 17,
+    "evidence": 17,
+    "fit": 17,
+    "goal_fidelity": 19,
+    "reuse": 18,
+    "scope_discipline": 18
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T00:31:12.388638+00:00",
+  "total": 106,
+  "verdicts": {
+    "diff": "Read the single commit b35726b2b against cf82aecb: AGENTS.md +26, request_receipts.py +104/-4, router.py +10/-3 and test_request_receipts.py +226, all inside the declared write paths; no other file is touched.",
+    "done_when": "Read the gate command named in the manifest and its log logs/s27-gate.log (62 passed, EXIT=0 at b35726b2b) beside logs/s27-negative-control-base.log (1 failed, assert None is not None, EXIT=1 at cf82aec); every done-when clause except a real per-launch-path bridge is asserted through the RouterApp relay.",
+    "goal": "Read section 27 of docs/plans/serving-record-warehouse.html against imas_ambix/agent/request_receipts.py:201-266: a request with no account header but an Authorization bearer token is recorded under a key: plus 12-hex digest label with account_source \"key\", the declared header stays the first source, the token text is never stored, and imas_ambix/agent/AGENTS.md:1501 tells a consumer what to set.",
+    "manifest": "Read /home/ITER/mcintos/.config/reckon/crew/runs/r-20261204T154745320701-serving-record-warehouse-s27/manifest.md: status complete, commit b35726b2b, gate 62 passed EXIT=0, base negative control EXIT=1, and the explicit statement that the router job was neither cancelled nor restarted.",
+    "write_paths": "Read the manifest's five declared paths against the delivered diff: imas_ambix/agent/request_receipts.py, imas_ambix/agent/router.py, imas_ambix/agent/AGENTS.md and tests/test_request_receipts.py are all inside the set, while the declared evidence fragment and figure directory were not produced."
+  }
+}
