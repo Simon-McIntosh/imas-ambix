@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="docs-project" content="imas-ambix">
+  <meta name="reckon-type" content="evidence">
+  <meta name="plan-slug" content="serving-record-warehouse">
+</head>
+<body>
+  <main class="plan-doc">
+    <p><strong>The record now reaches back to the first recovered hour,
+    2026-09-07T04:00Z, and one day of the recovered stretch is still
+    short.</strong> The recovered snapshot index holds hourly rollups from
+    7 September to 3 December 2026; imported into the durable record they
+    add 201 hours to September, 744 to October and 450 to November before
+    the first receipt file's cut at <code>2026-11-20T00:00:00Z</code>, and
+    none to December. The month rows read 17.88, 93.46, 87.08 and 16.35
+    billion prompt tokens for September to December, each within 0.16
+    percent of the sum of its own hourly rows.</p>
+
+    <p><strong>An hour is taken once, from whichever source has it.</strong>
+    A recovered rollup and a live hourly row are joined by measurement name
+    and clock hour. Where the record already holds a live hour, the recovered
+    hour for that name and hour is not added a second time; where it holds
+    none, the recovered hour supplies it. The recovered rows carry their
+    source path and the snapshot's digest, so a rebuild of the record from
+    the receipt files drops the recovered tables first and imports them
+    again with the same result, and an import of the same file twice adds
+    nothing.</p>
+
+    <p><strong>19 November is where the rule costs most.</strong> The live
+    receipts cover 16.9 of the day's 24 hours, in sparse readings, so the
+    record takes those hours from the receipts and the eight hours it does
+    not see from the snapshot; the hours it sees only partly lose the part
+    the receipts do not observe. The day reads 4,234,039,141 prompt tokens
+    against the snapshot's 8,604,940,791, 50.8 percent short, and
+    21,654,703 completion tokens against 35,342,357, 38.7 percent short.
+    The other six days of 13-18 November agree with the snapshot exactly,
+    and every ledger stretch and every double-sample day agrees within 0.03
+    percent. Both figures are stated rather than averaged, and this node
+    reports the day as outside its 2 percent bound.</p>
+
+    <figure>
+      <img src="/imas-ambix/figures/serving-record-warehouse/serving-record-warehouse-s38/recovered_hours_reach_back_and_a_sparse_day_falls_short.svg" alt="Left: prompt tokens per day of 13-19 November 2026, the durable record beside the snapshot's counter difference; six days agree and 19 November reads 4.23 of 8.60 billion. Right: the prompt-token difference of every comparison against its independent count, between minus 0.01 and plus 0.01 percent except 19 November at minus 50.8 percent.">
+      <figcaption>Left: prompt tokens the durable record holds for each day of
+      13-19 November 2026, beside the snapshot's own first-to-last counter
+      difference for that day. Right: every comparison this node made, as the
+      difference in percent from its independent count, against the 2 percent
+      bound each is judged by. The comparisons inside the bound sit on zero at
+      this scale; 19 November is the one mark past it.</figcaption>
+    </figure>
+  </main>
+</body>
+</html>
