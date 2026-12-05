@@ -1,0 +1,112 @@
+{
+  "absent_items": [],
+  "completed_at": "2026-12-05T05:53:38.794Z",
+  "dispatched_at": "2026-12-05T05:40:09Z",
+  "findings": [
+    {
+      "anchor": "/home/ITER/mcintos/Code/imas-ambix/docs/plans/serving-record-warehouse.html:149",
+      "id": "reasoning-1",
+      "reason": "the section is still declared implementable, so a node dispatched on it would rebuild a receipt stream that already exists and wait for a restart already taken.",
+      "text": "\u00a74 states \"No request receipt has ever been written\" and grounds the per-caller line on a relay restart, while \u00a79's rewired passage (relay restarted onto the recording build 2026-09-26; requests.jsonl carries run_id on 97% of the 3,000 newest rows) and \u00a720 (513,524 rows since 2026-09-23) record that the stream exists",
+      "type": "reasoning",
+      "would_change": true
+    },
+    {
+      "anchor": "/home/ITER/mcintos/Code/imas-ambix/docs/plans/serving-record-warehouse.html:75",
+      "id": "done_when-1",
+      "reason": "without a done-when and a control these nodes cannot be closed on one verdict, and a worker sent at them has no stated endpoint to reach.",
+      "text": "\u00a72 is declared implementable at 3.0 h but states four requirements with no measurable done-when and no negative control, and \u00a74, \u00a76 and \u00a78 carry the same gap (each declares an effort budget and no acceptance measure)",
+      "type": "done_when",
+      "would_change": true
+    },
+    {
+      "anchor": "/home/ITER/mcintos/Code/imas-ambix/docs/plans/serving-record-warehouse.html:272",
+      "id": "done_when-2",
+      "reason": "a section that delivers nothing but a reading order should not be a dispatchable node; declaring it implementable spends a worker on prose and leaves an uncloseable record.",
+      "text": "\u00a77 \"Sequencing\" is declared implementable with 0.5 h of effort, but its whole content is a narrative and a node-ordering table: it delivers no record and no figure, so it has no done-when and nothing that could fail",
+      "type": "done_when",
+      "would_change": true
+    },
+    {
+      "anchor": "/home/ITER/mcintos/Code/imas-ambix/docs/plans/serving-record-warehouse.html:917",
+      "id": "single_goal-1",
+      "reason": "the two halves fail independently and touch disjoint write paths (watch/telemetry_index versus lane_callers/caller_owners), so one node's gate can pass one and fail the other with no single verdict available.",
+      "text": "\u00a731 delivers two unrelated changes on one node: the ledger's use figure over each row's covered span, and a caller-owner map that stays fresh and covers every configured host",
+      "type": "single_goal",
+      "would_change": true
+    },
+    {
+      "anchor": "/home/ITER/mcintos/Code/imas-ambix/docs/plans/serving-record-warehouse.html:921",
+      "id": "single_goal-2",
+      "reason": "these are independent repairs of separate defects (one a rendering fallback, one a stale suite, one a vacuous test, one a colour/label change) and a single gate cannot show all four, so a partial delivery would read as a pass.",
+      "text": "\u00a732 delivers four distinct things on one node: project-row agreement across detailed rows, bar and history strip; a gpu_watch test file with no failing or omitted case; a placeholder test that can fail; and admission lines rendered dim and project-named",
+      "type": "single_goal",
+      "would_change": true
+    },
+    {
+      "anchor": "/home/ITER/mcintos/Code/imas-ambix/docs/plans/serving-record-warehouse.html:914",
+      "id": "reasoning-2",
+      "reason": "the section is deferred on exactly that decision, so stating it is locked removes the one condition that keeps it out of dispatch and leaves its done-when unverifiable.",
+      "text": "\u00a730's done-when says \"The division rule locked in the contended-share decision is what a simulated contended gate delivers\", but the contended-share decision is recorded with an empty data-choice, no decider and no date \u2014 the rule is not locked",
+      "type": "reasoning",
+      "would_change": true
+    }
+  ],
+  "plan_commit": "dd2b895690737332299c3ee7a0a2d216699a235c",
+  "plan_fingerprint": "cde1247ce0c81b5ce6b286ef48d7ea033be54f68fb938609240b2a068d400638",
+  "plan_slug": "serving-record-warehouse",
+  "plan_version": 310,
+  "project": "imas-ambix",
+  "responses": {},
+  "review_run_id": "r-20261205T053815710471-plan-review-of-serving-record-warehouse",
+  "reviewed_blob_sha": "788ddc45a7830f768c5b3b01500c426e9a30581d",
+  "rubric": "content",
+  "rubric_items": {
+    "anchors_resolve": "pass \u2014 every href resolves (extensionless anchors resolve to section ids), the figure at /imas-ambix/figures/serving-record-warehouse/partitioned-total-coverage.png exists, the dependency plan docs/plans/serve-telemetry-spine.html exists, and the cited commits 48dea5e0 and ea5e7e02 both resolve.",
+    "done_when": "a finding \u2014 several sections declared implementable (\u00a72, \u00a74, \u00a76, \u00a77, \u00a78) state requirements or prose and carry no done-when and no declared negative control, so none of them can be closed on a measurable gate.",
+    "evidence_paths": "pass \u2014 every write path named is a repository path or the cumulative evidence archive, which exists; no section sends a gate log to a session scratchpad or a node-local temporary directory.",
+    "naming": "pass \u2014 the code-facing names the new sections introduce (counter_run_continues, rate_in_force, provider_median_in_force, third-party-cache-rate.json) state a mechanism, and the srw-* identifiers this review saw stay in plan text, not in a prescribed symbol.",
+    "reasoning": "a finding \u2014 \u00a74's stated root cause (\"no request receipt has ever been written\") is refuted by the plan's own later evidence, and \u00a730's done-when cites a decision the plan records as unlocked.",
+    "single_goal": "a finding \u2014 \u00a731 and \u00a732 each bundle unrelated deliverables into one node, so one verdict cannot close either.",
+    "wiring": "pass \u2014 every depends-on and runs-after edge resolves to a section that exists, and the parents of the implementable sections (s25, s26, s27, s28, s29, s30) are all landed or deferred, so no queue constraint is missing."
+  },
+  "section_digests": {
+    "_document": "4ed14fcb8c92312b57070588123e1ad1150c23b6fc95d4d8f2acf2337a1946f9",
+    "s1": "f0e6a1c8acb9f607124dc4f3def1f738e2a0bc52c579a2c0849a33c6fa1156fb",
+    "s10": "1509fe50d6cbdb1159da0bac7826bf9df43f73f13dc81d4b4a3c3c0d3926d315",
+    "s11": "f02a2d9d5ac0a9537cbc0c7c1127234686c6b35ebe9d5f28f2eb1dc890ba8349",
+    "s12": "c993e8c7a97750818ddad0ac8e3797052442f5dd3357a9b1336cd024ff90f8d3",
+    "s13": "0a80350dd120a399e1c304a1eed64f149a7e5f5f1ef41302cad6223dc985910e",
+    "s14": "65bc34f5b6d081374d8287c3a7e14dfa77b21b6ef0390d5e95961d81ded7114d",
+    "s15": "1d02ca1576af9e3b58c011e3b4c84ffb63870a92698492bd45a0bbfe48660ea0",
+    "s16": "59a48fb3793215455ca353b8188b5d155dec253814be9a4eea8d2f4eeb412fe1",
+    "s17": "a9272f7380fa7e5e98ccdb05c439a87545af549c2b868454c7fcbf8b5f205d73",
+    "s18": "429fc06f68195b5f8d203f2a7cecc6012761471232df3108082927ed9cf8f432",
+    "s19": "dc83604a90c46f7c6ef8e70e35cccf1230c480b513b218fc4744ddeeae9e6864",
+    "s2": "dd85bfd277fcf3eff4974460f080158cafc4ff9e584ca8799bbdf19223a0067f",
+    "s20": "8122e379cac4618fb3130fbbe0ee431d918ea6f19ac63f7dee6b4d54ff284566",
+    "s21": "072fad4f2605157b2b243b2b8688d099e0d0b27039e2c7a28f72c4ba47c72cf5",
+    "s22": "dcb9c5621fe840cebc332a1bdf759c38ee2063459be0e49715521a6eb64c8825",
+    "s23": "610b50ac6a385e642652eae78f628fddf9d43a5744bdad1097853a67bc474779",
+    "s24": "5737f1e3f5c4a3fd8708945d7d4a2c82f6fe72f812edd3e6a250137acaccc9a6",
+    "s25": "260a7efd799953b2d062a41b12935ea11ff828f29e093136aa0c7413feaecbd8",
+    "s26": "267a0eb61bbf66f6554b198bad3f0b7bba264140ee431fc38cd5ce1de42b7b2a",
+    "s27": "20cbf947c59e705f2f12bcd3338f7e4d20b1723ed6f3d0402c767b602b22f7d0",
+    "s28": "39d2854d2de9c1687469b7c260326f00160a5586516ddc673ba8dec77569d2d3",
+    "s29": "60abe9b95d8784132ca113efb955a4b8a48d3f6a58e133e1ba51e7a1228a4175",
+    "s3": "dd2996924d4d122532e4de97c38a9cae83173c64b6409cc2135177861f392578",
+    "s30": "e6331445247b8a4df907707b642b01f58439c440024e60ab3f003069883437c0",
+    "s31": "dc9ab12b2abf906692fc419c38b379f6d0ea9dcd81866d6bf016bca15e21a08f",
+    "s32": "5944d666a604388b23ffc7a49a79f479c4bae10096b2af9b9783758623fe6174",
+    "s4": "59f727a99fef92f80127586b2833279df3aa59154895e05a2590e648232abfeb",
+    "s5": "07d984217f6f4d05e582e4d403dff88fd7c0627b3a2cceb36a0123131813e899",
+    "s6": "19d3648895b8aeee8beac762cb2ddb63ba248dec6485eb393625e0c9fd840c32",
+    "s7": "8de1f36a2db5f192d8a078c96c91f29a1d456c95b742332e6fb3854ee451cb78",
+    "s8": "6fa176e0365af868497abc3e4cb9e224032b3de82c337015be11061591c407c2",
+    "s9": "a29439d3d5c1417e8d6fdc357f0ab636deb86ddef8cdd6865c541773247886ef"
+  },
+  "status": "ready",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T05:56:34.434195+00:00",
+  "total": null
+}
