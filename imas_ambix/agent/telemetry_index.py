@@ -248,6 +248,12 @@ DEFAULT_INDEX_BOUND_BYTES = 1_000_000_000
 #: unmet rather than deleting the figures the monitor is about to read.
 RETAINED_INDEX_SECONDS = 24 * 60 * 60.0
 
+#: The span of hourly summaries kept after their samples are shed. It is the
+#: longest period the watcher's ledger reports (a month) plus a day, so the
+#: month row is answerable at its full width and a bound tight enough to shed
+#: durable summaries does so only beyond what any ledger reads.
+LEDGER_SPAN_HOURS = 31 * 24
+
 #: How many estimate-then-reclaim rounds one trim may take. Each round's size
 #: estimate is derived from the pages the store holds, so a round can fall
 #: short; the cap bounds the work a single call can cost.
@@ -346,6 +352,25 @@ CREATE TABLE IF NOT EXISTS hourly_rollup (
 
 CREATE INDEX IF NOT EXISTS hourly_rollup_window
     ON hourly_rollup (name_id, hour);
+
+-- The hourly summaries the size bound has shed its samples from. A row here
+-- carries exactly what the hourly row carried, moved rather than recomputed, so
+-- a period that outlives its samples is still answered from the same endpoints
+-- the live rollup answered with before the trim.
+CREATE TABLE IF NOT EXISTS durable_rollup (
+    host             TEXT NOT NULL,
+    boot_id          TEXT NOT NULL,
+    inode            INTEGER NOT NULL,
+    name_id          INTEGER NOT NULL REFERENCES measurement_name(id),
+    hour             INTEGER NOT NULL,
+    gauge_integral   REAL,
+    coverage_seconds REAL NOT NULL,
+    segments         TEXT,
+    PRIMARY KEY (host, boot_id, inode, name_id, hour)
+);
+
+CREATE INDEX IF NOT EXISTS durable_rollup_window
+    ON durable_rollup (name_id, hour);
 
 CREATE INDEX IF NOT EXISTS sample_time
     ON sample (ts_epoch);
@@ -1150,6 +1175,10 @@ class TelemetryIndex:
             identity,
         )
         self._conn.execute(
+            "DELETE FROM durable_rollup WHERE host = ? AND boot_id = ? AND inode = ?",
+            identity,
+        )
+        self._conn.execute(
             "DELETE FROM source WHERE host = ? AND boot_id = ? AND inode = ?",
             identity,
         )
@@ -1208,6 +1237,16 @@ class TelemetryIndex:
         it reached, because those samples are exactly the figures the monitor is
         about to read.
 
+        The hourly summaries of the hours being shed are moved to
+        :class:`durable_rollup` rather than deleted with their samples, because
+        a period whose samples are gone -- the week and month rows once the
+        bound has trimmed to a day -- is still answered from those summaries.
+        The move is a copy-then-delete, not a recomputation, so a period reads
+        the same endpoints before and after the trim. Only when every sample is
+        already shed and the index is still over its bound does the oldest
+        durable summary, beyond the longest period a ledger reports, give way
+        too.
+
         Each round estimates the pages it must free, deletes, then reclaims --
         ``VACUUM`` rewrites the file and a WAL checkpoint truncates the log
         beside it -- and measures the disk again. The estimate is derived from
@@ -1233,6 +1272,17 @@ class TelemetryIndex:
                         (cutoff,),
                     ).rowcount,
                 )
+                # Copy the summaries out of the way before the delete takes
+                # them: an hour's samples and its summary are shed together, so
+                # the summary is what keeps that hour answerable afterwards.
+                self._conn.execute(
+                    "INSERT OR REPLACE INTO durable_rollup "
+                    "(host, boot_id, inode, name_id, hour, gauge_integral, "
+                    "coverage_seconds, segments) "
+                    "SELECT host, boot_id, inode, name_id, hour, gauge_integral, "
+                    "coverage_seconds, segments FROM hourly_rollup WHERE hour < ?",
+                    (int(cutoff // 3600),),
+                )
                 rollups_removed += max(
                     0,
                     self._conn.execute(
@@ -1243,6 +1293,7 @@ class TelemetryIndex:
             if cutoff > 0:
                 retained_from = cutoff
             self._reclaim()
+        self._trim_durable(limit)
         return TrimReport(
             before_bytes=before,
             after_bytes=self.index_bytes(),
@@ -1286,7 +1337,19 @@ class TelemetryIndex:
         content = max(0, pages - free) * page_size
         total_rows = unplaced + sum(int(row["n"]) for row in hours)
         excess = max(1, self.index_bytes() - limit)
-        per_row = content / total_rows if total_rows else 0.0
+        # A summary outlives the samples it describes, so its bytes are not
+        # freed by a sample delete; counting them in the per-sample figure
+        # overstates what a delete reclaims and leaves the pass short.
+        summaries = int(
+            self._conn.execute(
+                "SELECT COALESCE(SUM(LENGTH(segments)), 0) FROM hourly_rollup"
+            ).fetchone()[0]
+        ) + int(
+            self._conn.execute(
+                "SELECT COALESCE(SUM(LENGTH(segments)), 0) FROM durable_rollup"
+            ).fetchone()[0]
+        )
+        per_row = max(0, content - summaries) / total_rows if total_rows else 0.0
         needed = math.ceil(excess / per_row * 1.05) if per_row else excess
         accumulated = unplaced
         cutoff = 0.0
@@ -1296,6 +1359,32 @@ class TelemetryIndex:
             if accumulated >= needed:
                 break
         return cutoff
+
+    def _trim_durable(self, limit: int) -> None:
+        """Shed durable summaries older than the longest period a ledger reads.
+
+        The durable rollups are tiny beside the samples they replace, so a
+        bound that only has to hold a day of samples never reaches this pass.
+        It exists for the bound that holds nothing else: the newest month is
+        kept answerable and everything older gives way, so the store returns
+        within its bound instead of refusing to.
+        """
+        for _ in range(TRIM_ROUNDS):
+            if self.index_bytes() <= limit:
+                return
+            newest = self._conn.execute(
+                "SELECT MAX(hour) FROM durable_rollup"
+            ).fetchone()[0]
+            if newest is None:
+                return
+            oldest_kept = int(newest) - int(LEDGER_SPAN_HOURS)
+            with self._conn:
+                removed = self._conn.execute(
+                    "DELETE FROM durable_rollup WHERE hour < ?", (oldest_kept,)
+                ).rowcount
+            if not removed:
+                return
+            self._reclaim()
 
     def _reclaim(self) -> None:
         """Rewrite the file and truncate its log so freed pages leave the disk."""
@@ -2011,6 +2100,7 @@ class TelemetryIndex:
         """
         with self._conn:
             self._conn.executescript(
+                "DROP TABLE IF EXISTS durable_rollup;"
                 "DROP TABLE IF EXISTS hourly_rollup;"
                 "DROP TABLE IF EXISTS measurement;"
                 "DROP TABLE IF EXISTS measurement_name;"
@@ -2161,6 +2251,15 @@ class TelemetryIndex:
                 GROUP BY m.name_id
                 UNION ALL
                 SELECT name_id, SUM(gauge_integral), SUM(coverage_seconds)
+                FROM durable_rollup d
+                WHERE hour >= ? AND hour < ? AND gauge_integral IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM hourly_rollup h
+                    WHERE h.host = d.host AND h.boot_id = d.boot_id
+                    AND h.inode = d.inode AND h.name_id = d.name_id
+                    AND h.hour = d.hour)
+                GROUP BY name_id
+                UNION ALL
+                SELECT name_id, SUM(gauge_integral), SUM(coverage_seconds)
                 FROM hourly_rollup
                 WHERE hour >= ? AND hour < ? AND gauge_integral IS NOT NULL
                 GROUP BY name_id
@@ -2183,6 +2282,8 @@ class TelemetryIndex:
             edges[0][1],
             edges[1][0],
             edges[1][1],
+            whole_begin // 3600,
+            whole_end // 3600,
             whole_begin // 3600,
             whole_end // 3600,
         )
@@ -2291,7 +2392,15 @@ class TelemetryIndex:
     def _counter_window_rows(
         self, name: str, start: float, end: float
     ) -> list[Mapping[str, Any]]:
-        """Read the two raw edge hours and compressed whole-hour endpoints."""
+        """Read the raw edge readings and the hourly endpoints that cover them.
+
+        The rollup hours span the whole window, not only its interior: an hour
+        whose samples the bound has already shed keeps only its summary, and a
+        window that begins or ends inside such an hour would otherwise lose the
+        stretch between its own bound and the nearest whole hour. An hour held
+        in both places contributes its summary only when the live rollup no
+        longer holds it, so a shed hour is read once.
+        """
         name_row = self._conn.execute(
             "SELECT id FROM measurement_name WHERE name = ?", (name,)
         ).fetchone()
@@ -2336,11 +2445,44 @@ class TelemetryIndex:
                     (name_id, opening_id, lower, upper),
                 ).fetchall()
             )
-        if whole_begin < whole_end:
+        first_hour = int(math.floor(start / 3600))
+        last_hour = int(math.ceil(end / 3600))
+        # An hour whose samples are still held contributes its summary only
+        # inside the window's whole hours, as it always did; the raw edge reads
+        # answer the partial hours. An hour the bound has shed its samples from
+        # has no raw read to answer it, so its summary covers that hour even at
+        # the edge, and the period keeps the stretch up to its own bound.
+        if first_hour < last_hour:
             rollups = self._conn.execute(
+                "SELECT segments FROM durable_rollup d WHERE d.name_id = ? "
+                "AND d.hour >= ? AND d.hour < ? AND d.segments IS NOT NULL "
+                "AND NOT EXISTS (SELECT 1 FROM hourly_rollup h "
+                "  WHERE h.host = d.host AND h.boot_id = d.boot_id "
+                "  AND h.inode = d.inode AND h.name_id = d.name_id "
+                "  AND h.hour = d.hour) "
+                "AND ((d.hour >= ? AND d.hour < ?) OR NOT EXISTS ("
+                "  SELECT 1 FROM sample s INDEXED BY sample_time "
+                "  WHERE s.ts_epoch >= d.hour * 3600 "
+                "  AND s.ts_epoch < (d.hour + 1) * 3600)) "
+                "UNION ALL "
                 "SELECT segments FROM hourly_rollup WHERE name_id = ? "
-                "AND hour >= ? AND hour < ? AND segments IS NOT NULL",
-                (name_id, whole_begin // 3600, whole_end // 3600),
+                "AND hour >= ? AND hour < ? AND segments IS NOT NULL "
+                "AND ((hour >= ? AND hour < ?) OR NOT EXISTS ("
+                "  SELECT 1 FROM sample s INDEXED BY sample_time "
+                "  WHERE s.ts_epoch >= hour * 3600 "
+                "  AND s.ts_epoch < (hour + 1) * 3600))",
+                (
+                    name_id,
+                    first_hour,
+                    last_hour,
+                    whole_begin // 3600,
+                    whole_end // 3600,
+                    name_id,
+                    first_hour,
+                    last_hour,
+                    whole_begin // 3600,
+                    whole_end // 3600,
+                ),
             ).fetchall()
             for rollup in rollups:
                 for first, last in json.loads(rollup["segments"]):
@@ -2393,8 +2535,13 @@ class TelemetryIndex:
         record whose timestamp could not be parsed carries ``ts_epoch IS
         NULL`` and is left out, exactly as it was when the epoch was
         re-derived from the payload and that parse failed.
+
+        A window whose samples the bound has shed keeps the epochs of the
+        hourly summaries it still holds, so a period longer than the retained
+        samples is recognised as spanned rather than reported as one the record
+        never reached.
         """
-        return [
+        stamps = [
             float(row["ts_epoch"])
             for row in self._conn.execute(
                 "SELECT ts_epoch FROM sample "
@@ -2402,6 +2549,32 @@ class TelemetryIndex:
                 (start, end),
             )
         ]
+        if len(stamps) >= 2:
+            return stamps
+        found = set(stamps)
+        for row in self._conn.execute(
+            "SELECT segments FROM durable_rollup d WHERE d.hour >= ? AND d.hour < ? "
+            "AND d.segments IS NOT NULL "
+            "AND NOT EXISTS (SELECT 1 FROM hourly_rollup h "
+            "  WHERE h.host = d.host AND h.boot_id = d.boot_id "
+            "  AND h.inode = d.inode AND h.name_id = d.name_id "
+            "  AND h.hour = d.hour) "
+            "UNION ALL "
+            "SELECT segments FROM hourly_rollup WHERE hour >= ? AND hour < ? "
+            "AND segments IS NOT NULL",
+            (
+                int(math.floor(start / 3600)),
+                int(math.ceil(end / 3600)),
+                int(math.floor(start / 3600)),
+                int(math.ceil(end / 3600)),
+            ),
+        ):
+            for first, last in json.loads(row["segments"]):
+                for endpoint in (first, last):
+                    stamp = float(endpoint["ts"])
+                    if start <= stamp < end:
+                        found.add(stamp)
+        return sorted(found)
 
     def rows(self, start: float, end: float) -> list[dict[str, Any]]:
         """Records whose timestamp falls in ``[start, end)``, in time order.

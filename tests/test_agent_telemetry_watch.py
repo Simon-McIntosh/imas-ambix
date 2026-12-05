@@ -876,3 +876,107 @@ def test_a_locked_index_is_reported_with_a_short_timeout(tmp_path: Path) -> None
     finally:
         lock.rollback()
         lock.close()
+
+
+_TEST_PRICE = {
+    "id": "deepseek-v4-flash",
+    "pricing": {"prompt": 3e-7, "completion": 1.2e-6, "input_cache_read": 6e-9},
+}
+_TEST_ESTIMATE = watch.CacheRateEstimate(
+    rate=0.9,
+    source_kind="third_party",
+    citation={"source": "test"},
+    observed_at="2026-11-01T00:00:00Z",
+)
+_INDEX_BOUND = 2_000_000
+
+
+def _month_of_rows(now: float) -> list[dict]:
+    """Thirty days of a receipt record, one sample every five minutes."""
+    spacing = 300.0
+    steps = int(30 * 86400 / spacing)
+    return [
+        _row(
+            now - (steps - step) * spacing,
+            prompt_tokens=step * 1000,
+            generation_tokens=step * 100,
+            cached_device=step * 400,
+        )
+        for step in range(steps + 1)
+    ]
+
+
+def _ledger(index: TelemetryIndex, now: float) -> dict[str, watch.Period]:
+    return {
+        row.label: row
+        for row in watch.ledger(
+            index,
+            now=now,
+            prices=[_TEST_PRICE],
+            estimate=_TEST_ESTIMATE,
+        )
+    }
+
+
+def test_a_month_of_history_survives_the_bound_shedding_its_samples(
+    tmp_path: Path,
+) -> None:
+    """The ledger reads the same after shedding, from summaries of shed hours.
+
+    The index keeps a bounded history, and the pass that enforces the bound
+    used to delete an hour's rollup with the samples it described, so a week or
+    month row lost the coverage that had aged out. The bound is applied here
+    exactly as the service applies it, and every period the record reached is
+    read on both sides of it: the token totals, the cache total, the cost and
+    the covered seconds must agree, because they describe the same receipt
+    record and only the sampling beneath them was shed.
+    """
+    now = _dt.datetime(2026, 12, 3, 12, 0, tzinfo=_dt.UTC).timestamp()
+    index = _index(tmp_path, _month_of_rows(now))
+
+    before = _ledger(index, now)
+    assert set(before) == {"1 hour", "1 day", "1 week", "1 month"}
+    assert before["1 week"].covered >= 6 * 86400
+    assert before["1 month"].covered >= 29 * 86400
+
+    report = index.trim_to_bound(_INDEX_BOUND)
+    assert report.samples_removed > 0
+    assert index.index_bytes() <= _INDEX_BOUND
+    newest, oldest = index._conn.execute(
+        "SELECT MAX(ts_epoch), MIN(ts_epoch) FROM sample"
+    ).fetchone()
+    assert newest - oldest <= 2 * 86400 + HOUR
+
+    after = _ledger(index, now)
+    assert set(after) == set(before)
+    for label, row in before.items():
+        assert after[label].tokens_in == pytest.approx(row.tokens_in, rel=1e-3)
+        assert after[label].cached == pytest.approx(row.cached, rel=1e-3)
+        assert after[label].tokens_out == pytest.approx(row.tokens_out, rel=1e-3)
+        assert after[label].cost == pytest.approx(row.cost, rel=1e-3)
+        assert after[label].covered == pytest.approx(row.covered, rel=1e-3)
+    index.close()
+
+
+def test_a_period_no_record_reaches_is_absent_not_a_zero_cost_row(
+    tmp_path: Path,
+) -> None:
+    """A window the record never reached is not covered, so it is no row.
+
+    The durable summaries keep the month answerable from an index whose
+    samples are long shed, so a period the summaries do reach keeps its row.
+    A window beyond the newest summary reaches nothing, and a row of zeroes
+    would claim a period was observed at no cost when no receipt covers it.
+    """
+    now = _dt.datetime(2026, 12, 3, 12, 0, tzinfo=_dt.UTC).timestamp()
+    index = _index(tmp_path, _month_of_rows(now))
+    index.trim_to_bound(_INDEX_BOUND)
+
+    unreached = watch.ledger(
+        index,
+        now=now + 60 * 86400,
+        prices=[_TEST_PRICE],
+        estimate=_TEST_ESTIMATE,
+    )
+    assert unreached == []
+    index.close()
