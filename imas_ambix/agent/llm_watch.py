@@ -1021,6 +1021,39 @@ def _wait(value: object) -> str:
     return f"[{ramp(float(value), 5.0, 30.0, inverted=True)}]{float(value):.0f}[/]"
 
 
+def _splits_load(callers: dict[str, Any]) -> bool:
+    """Whether the block publishes the this-project/other-load split."""
+    return (
+        "project_load" in callers
+        or "other_load" in callers
+        or any(
+            isinstance(row, dict) and "is_project" in row
+            for level in ("accounts", "projects", "callers")
+            for row in (callers.get(level) or [])
+        )
+    )
+
+
+def _is_project_row(row: dict[str, Any], viewer: str | None) -> bool:
+    """Whether a caller row belongs to this project.
+
+    The published block carries the flag; a document written before it did, or
+    built by hand, is classified here by the same rule instead of being
+    rendered in full because the flag is absent.
+    """
+    flag = row.get("is_project")
+    if flag is not None:
+        return bool(flag)
+    session = row.get("coordinator_session")
+    if session and str(session).strip():
+        return True
+    if row.get("run_id") and str(row["run_id"]).strip():
+        return True
+    if not viewer:
+        return False
+    return row.get("account") == viewer or row.get("owner") == viewer
+
+
 def accounts_table(
     callers: dict[str, Any], *, account: str | None = None,
     width: int = DEFAULT_WIDTH,
@@ -1042,7 +1075,8 @@ def accounts_table(
         )
     rows = [
         row for row in (callers.get("accounts") or [])
-        if isinstance(row, dict) and row.get("is_project") is not False
+        if isinstance(row, dict)
+        and (not _splits_load(callers) or _is_project_row(row, account))
     ]
     table = flex_table((ACCOUNT_NAME_WIDTH,), 6)
     head(table, ["account", "sessions", "runs", "in use", "per run", "wait s",
@@ -1084,6 +1118,7 @@ def _detail_rows(
     and not by the session, which is an opaque identifier. Both are sorted
     heaviest first, so the fold below drops the smallest.
     """
+    split = _splits_load(callers)
     if sessions:
         rows = [
             {
@@ -1098,7 +1133,7 @@ def _detail_rows(
             }
             for caller in (callers.get("callers") or [])
             if caller.get("account") == account
-            and caller.get("is_project") is not False
+            and (not split or _is_project_row(caller, account))
         ]
     else:
         rows = [
@@ -1113,7 +1148,7 @@ def _detail_rows(
             }
             for row in (callers.get("projects") or [])
             if row.get("account") and row.get("account") == account
-            and row.get("is_project") is not False
+            and (not split or _is_project_row(row, account))
         ]
     rows.sort(key=lambda row: (-(row.get("held") or 0.0), row["label"]))
     return rows
