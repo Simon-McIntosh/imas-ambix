@@ -1677,3 +1677,30 @@ def test_record_receipts_rolls_its_record_into_utc_day_segments(
     window_starts = [row["window_start"] for row in _read_rows(minute_path)]
     assert "2026-09-05T23:59:00+00:00" in window_starts
     assert observed[0]["inode"] != receipts_path.stat().st_ino
+
+
+def test_a_second_recorder_writes_no_second_series(tmp_path: Path) -> None:
+    """One serve's record is one series: a second recorder is refused.
+
+    Two recorders on one record is the shape that wrote a second copy of an
+    already-recorded window. The first caller holds the record for as long as
+    its handle is open, so the second cannot sample into it at all.
+    """
+    receipts_path = tmp_path / "deepseek-v4-flash-1262921.jsonl"
+    receipts_path.write_text("", encoding="utf-8")
+    held = receipts_path.open("a", encoding="utf-8")
+    try:
+        sr.claim_record(held, receipts_path)
+        with patch(
+            "urllib.request.urlopen", _stub_urlopen([SAMPLE_T0, SAMPLE_T1])
+        ):
+            with pytest.raises(sr.RecordAlreadyOpen):
+                sr.record_receipts(
+                    "http://98dci4-gpu-0003:18800",
+                    receipts_path,
+                    interval_s=5.0,
+                    duration_s=5.0,
+                )
+    finally:
+        held.close()
+    assert receipts_path.read_text(encoding="utf-8") == ""

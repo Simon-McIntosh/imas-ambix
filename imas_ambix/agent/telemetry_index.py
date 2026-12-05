@@ -667,7 +667,10 @@ def _span_contains(
     return outside[0] <= inside[0] and inside[1] <= outside[1]
 
 
-def repeated_spans(paths: Iterable[str | Path]) -> dict[Path, Path]:
+def repeated_spans(
+    paths: Iterable[str | Path],
+    windows: Mapping[Path, tuple[float, float]] | None = None,
+) -> dict[Path, Path]:
     """``{repeated path: the path that already holds its window}``.
 
     A serve writes one record, and two files holding the same stretch of one
@@ -690,7 +693,7 @@ def repeated_spans(paths: Iterable[str | Path]) -> dict[Path, Path]:
         if info is None:
             continue
         job = info[0]
-        window = _first_and_last_stamp(path)
+        window = (windows or {}).get(path) or _first_and_last_stamp(path)
         if window is None:
             continue
         try:
@@ -1566,7 +1569,7 @@ class TelemetryIndex:
         # same receipts counted twice. It is left unread and any samples this
         # index already stored from it are dropped, so a record rolled twice
         # counts as the one series it is.
-        repeats = repeated_spans(selected)
+        repeats = repeated_spans(selected, self._recorded_windows(selected))
         if repeats:
             selected = [path for path in selected if path not in repeats]
             self._drop_repeated_sources(repeats)
@@ -1828,6 +1831,35 @@ class TelemetryIndex:
                 if selected is None or tier == selected:
                     continue
                 self._delete_source_rows(row)
+
+    def _recorded_windows(
+        self, paths: Iterable[Path]
+    ) -> dict[Path, tuple[float, float]]:
+        """Each already-read source's window, from the samples it contributed.
+
+        A source this index has read keeps its first and last instant in its
+        own samples, so the window a repeat is judged against costs a grouped
+        read rather than reopening a settled file. A file the index has not
+        read reports no window and the caller probes it instead; that is a file
+        this pass will open anyway.
+        """
+        windows: dict[Path, tuple[float, float]] = {}
+        for path in paths:
+            row = self._conn.execute(
+                "SELECT host, boot_id, inode FROM source WHERE path = ?",
+                (str(path),),
+            ).fetchone()
+            if row is None:
+                continue
+            span = self._conn.execute(
+                "SELECT MIN(ts_epoch), MAX(ts_epoch) FROM sample "
+                "WHERE host = ? AND boot_id = ? AND inode = ?",
+                (row["host"], row["boot_id"], row["inode"]),
+            ).fetchone()
+            if span is None or span[0] is None:
+                continue
+            windows[path] = (float(span[0]), float(span[1]))
+        return windows
 
     def _drop_repeated_sources(self, repeats: Mapping[Path, Path]) -> None:
         """Drop the samples a job's repeated window left in this index.
