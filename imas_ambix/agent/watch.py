@@ -196,6 +196,12 @@ class Period:
     #: capacity that was used, which card utilisation cannot say: a card reads
     #: busy with one request generating exactly as it does with a full gate.
     mean_running: float | None = None
+    #: The seconds of the period :attr:`mean_running` is averaged over. The
+    #: mean is weighted by the record's coverage, not by the window, so a row
+    #: reaching back beyond the retained samples is averaged over what the
+    #: summaries cover; this is that span, and it is shorter than the row's
+    #: own whenever the use figure describes less than the tokens do.
+    mean_running_covers: float | None = None
     #: The label printed beside the cost figure: the estimated third-party hit
     #: rate as a percentage, its source kind and its citation, or why no
     #: estimate is installed. Carried on the row so the JSON document and the
@@ -931,23 +937,55 @@ def card_utilisation(
     return float(sum(readings) / len(readings))
 
 
+def requests_running_covered(
+    index: TelemetryIndex,
+    start: float,
+    end: float,
+) -> tuple[float | None, float]:
+    """The window's mean requests running, and the seconds it was taken over.
+
+    The engine's own running count, weighted by the interval each reading
+    stood for, so it is the lane's gross load and owes nothing to which caller
+    or account a request belonged to. The weight is the store's own coverage:
+    the raw sample intervals, plus the hourly and durable summaries that
+    outlive the samples they describe, so a window reaching back further than
+    the retained samples is averaged over the whole record rather than over
+    the part of it the index still holds at sample resolution.
+
+    The second figure is the denominator that mean was divided by, and it is
+    what a row must state when it is shorter than the span the row's tokens
+    cover: a mean drawn from two days presented under a seven-day label reads
+    as the week's load, and this says how much of the window the figure
+    actually describes.
+
+    Declined on the same ground as :func:`card_utilisation` when too little of
+    the window was observed, and the coverage returned with it is then zero so
+    a caller cannot print a span beside a figure it does not carry.
+    """
+    if end <= start:
+        return None, 0.0
+    _present, mean, covered = index.time_weighted_means_with_coverage(
+        [REQUESTS_RUNNING], start, end
+    )[REQUESTS_RUNNING]
+    if mean is None or covered <= 0:
+        return None, 0.0
+    if covered / (end - start) < OBSERVED_ENOUGH:
+        return None, 0.0
+    return mean, covered
+
+
 def mean_requests_running(
     index: TelemetryIndex,
     start: float,
     end: float,
-    *,
-    stamps: Sequence[float] | None = None,
 ) -> float | None:
     """Mean requests the engine ran across the window, whoever sent them.
 
-    The engine's own running count, weighted by the interval each reading
-    stood for, so it is the lane's gross load and owes nothing to which caller
-    or account a request belonged to. Declined on the same ground as
-    :func:`card_utilisation` when too little of the window was observed.
+    The figure alone, for a caller with no row to attach its span to;
+    :func:`requests_running_covered` is the same read when the span matters.
     """
-    if observed_fraction(index, start, end, stamps=stamps) < OBSERVED_ENOUGH:
-        return None
-    return index.time_weighted_mean(REQUESTS_RUNNING, start, end)
+    mean, _covered = requests_running_covered(index, start, end)
+    return mean
 
 
 # ── the price history, walked segment by segment ─────────────────────
@@ -1276,6 +1314,7 @@ def period_row(
     )
     gaps = tuple(holes)
     credited = sum(gap.seconds for gap in gaps)
+    mean_running, mean_running_covers = requests_running_covered(index, start, end)
     return Period(
         label=label,
         period=period,
@@ -1284,7 +1323,8 @@ def period_row(
         cached=cached,
         tokens_out=tokens_out,
         utilisation=card_utilisation(index, start, end, stamps=stamps),
-        mean_running=mean_requests_running(index, start, end, stamps=stamps),
+        mean_running=mean_running,
+        mean_running_covers=mean_running_covers if mean_running is not None else None,
         cost=cost,
         cost_label=_priced_for(model, _cost_label(estimate, walk)),
         price_segments=None if walk is None else walk.segments,
@@ -1546,6 +1586,7 @@ def _total_row(
     costs = [row.cost for row in period_rows]
     complete = all(value is not None for value in costs)
     cost = sum(value for value in costs if value is not None) if complete else None
+    mean_running, mean_running_covers = requests_running_covered(index, start, end)
     return Period(
         label=f"{label} · all models",
         period=period,
@@ -1554,7 +1595,8 @@ def _total_row(
         cached=_summed(period_rows, "cached"),
         tokens_out=_summed(period_rows, "tokens_out"),
         utilisation=card_utilisation(index, start, end),
-        mean_running=mean_requests_running(index, start, end),
+        mean_running=mean_running,
+        mean_running_covers=mean_running_covers if mean_running is not None else None,
         cost=cost,
         cost_label=(
             f"sum of {len(period_rows)} models, each at its own rate"
