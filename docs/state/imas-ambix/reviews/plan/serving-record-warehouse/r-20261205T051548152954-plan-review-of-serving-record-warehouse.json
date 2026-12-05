@@ -49,7 +49,24 @@
   "plan_slug": "serving-record-warehouse",
   "plan_version": 310,
   "project": "imas-ambix",
-  "responses": {},
+  "response_events": [
+    {
+      "action": "declined",
+      "by": "",
+      "finding": "wiring-1",
+      "reason": "every section these two read (26 to 29) has landed on the primary branch, so there is no unlanded work to wait on; the sections do not consume each other's output",
+      "when": "2026-12-05T05:38:58.851402+00:00"
+    }
+  ],
+  "responses": {
+    "wiring-1": {
+      "action": "declined",
+      "by": "",
+      "reason": "every section these two read (26 to 29) has landed on the primary branch, so there is no unlanded work to wait on; the sections do not consume each other's output",
+      "when": "2026-12-05T05:38:58.851402+00:00"
+    }
+  },
+  "review_path": "/home/ITER/mcintos/Code/imas-ambix/docs/state/imas-ambix/reviews/plan/serving-record-warehouse/r-20261205T051548152954-plan-review-of-serving-record-warehouse.json",
   "review_run_id": "r-20261205T051548152954-plan-review-of-serving-record-warehouse",
   "reviewed_blob_sha": "788ddc45a7830f768c5b3b01500c426e9a30581d",
   "rubric": "content",
