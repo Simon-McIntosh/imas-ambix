@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from imas_ambix.agent import caller_owners
+from imas_ambix.agent import caller_owners, lane_callers
 
 NOW = datetime(2026, 12, 4, 18, 40, 0, tzinfo=UTC)
 ROUTER_ADDRESS = "10.154.84.246"
@@ -348,3 +348,88 @@ def _reader(*rows: str):
         return subprocess.CompletedProcess(argv, 0, stdout=_table(*rows), stderr="")
 
     return run
+
+
+def _record(directory: Path, *, host: str, port: int, stamp: datetime) -> Path:
+    """One finished request naming the connection it came from."""
+    row = {
+        "timestamp": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "duration_s": 60.0,
+        "gate_wait_s": 0.0,
+        "caller_hint": f"{host}:{port}|curl/7.76.1",
+        "status": "completed",
+        "sample_fraction": 1.0,
+    }
+    path = directory / "requests.jsonl"
+    path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    return path
+
+
+def _published(directory: Path, *, now: datetime, run, hosts) -> dict:
+    """Publish one callers document, the way the command does."""
+    return lane_callers.publish_callers_document(
+        directory,
+        router_origin=f"{ROUTER_ADDRESS}:{ROUTER_PORT}",
+        document_path=directory / "callers.json",
+        map_path=directory / "map.json",
+        hosts=hosts,
+        now=now,
+        run=run,
+        resolve_user=_names,
+    )
+
+
+def test_a_later_publication_still_names_the_owner_of_the_same_connection(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Two publications more than one lifetime apart both name the owner.
+
+    The publication refreshes the map itself, so the second one reads the
+    connection again instead of serving a page that expired in between. That is
+    the whole point: freshness follows publishing rather than a separate
+    command somebody has to remember.
+    """
+    monkeypatch.setattr(caller_owners, "is_local_host", lambda host: False)
+    _record(tmp_path, host=REMOTE_HOST, port=41234, stamp=NOW - timedelta(seconds=60))
+    reader = _reader(_connection_row(REMOTE_HOST, 41234))
+
+    _published(tmp_path, now=NOW, run=reader, hosts=[REMOTE_HOST])
+    first = json.loads((tmp_path / "callers.json").read_text(encoding="utf-8"))
+
+    # Past the map's lifetime, and inside the callers window, so the second
+    # publication's fresh page is the only thing that can name the owner.
+    assert lane_callers.WINDOW_SECONDS > caller_owners.DEFAULT_LIFE_SECONDS
+    later = NOW + timedelta(seconds=caller_owners.DEFAULT_LIFE_SECONDS + 20)
+    _published(tmp_path, now=later, run=reader, hosts=[REMOTE_HOST])
+    second = json.loads((tmp_path / "callers.json").read_text(encoding="utf-8"))
+
+    (first_caller,) = first["callers"]["callers"]
+    (second_caller,) = second["callers"]["callers"]
+    assert first_caller["user"] == "mcintos"
+    assert second_caller["user"] == "mcintos"
+    assert caller_owners.owner_for(
+        caller_owners.read_map(tmp_path / "map.json", now=later), REMOTE_HOST, 41234
+    ) == "mcintos"
+
+
+def test_a_published_document_lists_an_unread_host_with_its_reason(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A host that cannot be read is stated, and its callers read unknown."""
+    monkeypatch.setattr(caller_owners, "is_local_host", lambda host: False)
+    _record(tmp_path, host=REMOTE_HOST, port=41234, stamp=NOW - timedelta(seconds=60))
+
+    def failing_run(argv, **kwargs):
+        return subprocess.CompletedProcess(
+            argv, 255, stdout="", stderr="ssh: connect to host x port 22: refused\n"
+        )
+
+    _published(tmp_path, now=NOW, run=failing_run, hosts=[REMOTE_HOST])
+    document = json.loads((tmp_path / "callers.json").read_text(encoding="utf-8"))
+
+    (host,) = document["callers"]["owners"]["hosts"]
+    assert host["host"] == REMOTE_HOST
+    assert host["state"] == "unread"
+    assert "refused" in host["reason"]
+    (caller,) = document["callers"]["callers"]
+    assert caller["user"] == "unknown"

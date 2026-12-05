@@ -14,7 +14,7 @@ import tempfile
 import time
 from collections import deque
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -3804,7 +3804,6 @@ def caller_owners(
     from imas_ambix.agent import caller_owners as owners_mod
     from imas_ambix.agent import lane_callers
     from imas_ambix.agent.profile import SiteConfig
-    from imas_ambix.agent.request_receipts import recent_receipt_rows
 
     site = SiteConfig.from_env()
     lane_path = site.endpoint_document.with_name("lane.json")
@@ -3827,36 +3826,24 @@ def caller_owners(
         return
 
     origin = router_origin or site.router_origin
-    router_host, router_port = owners_mod.parse_origin(origin)
-    chosen = list(hosts) or list(owners_mod.configured_hosts())
-    if not chosen:
-        rows, _ = recent_receipt_rows(
-            record_dir, since=now - timedelta(seconds=lane_callers.WINDOW_SECONDS)
-        )
-        chosen = list(owners_mod.client_hosts(rows))
-
-    page = owners_mod.refresh(
-        chosen,
-        router_host=router_host,
-        router_port=router_port,
-        path=map_path,
+    published = lane_callers.publish_callers_document(
+        record_dir,
+        router_origin=origin,
+        document_path=document_path,
+        map_path=map_path,
+        hosts=tuple(hosts) or None,
         now=now,
         life_seconds=life_seconds or owners_mod.DEFAULT_LIFE_SECONDS,
         timeout=read_timeout or owners_mod.DEFAULT_READ_TIMEOUT_SECONDS,
     )
-    blocks = lane_callers.record_blocks(record_dir, now=now, owners=page)
-    document = {
-        "generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "callers": blocks["callers"],
-        "history": blocks["history"],
-        "outcomes": blocks["outcomes"],
-    }
-    written = owners_mod.write_document(document_path, document)
+    page = published["map"]
+    document = published["document"]
+    written = published["path"]
     if as_json:
         click.echo(_json.dumps(document, indent=2))
         return
     click.echo(
-        f"{page['state']}: {len(chosen)} host(s), "
+        f"{page['state']}: {len(page.get('hosts') or [])} host(s), "
         f"{len(page.get('connections') or [])} connection(s); wrote {written}"
     )
     for host in page.get("hosts") or []:
