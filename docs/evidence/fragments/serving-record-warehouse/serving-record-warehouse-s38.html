@@ -19,6 +19,10 @@
     billion prompt tokens for September to December, each within 0.16
     percent of the sum of its own hourly rows.</p>
 
+    <p>The focused gate at revision 76403f63e reads 132 passed in 14.74s, and
+    the same tests run against the base revision's code fail the four
+    recovered-hour tests, 4 failed and 104 passed.</p>
+
     <p><strong>An hour is taken once, from whichever source has it.</strong>
     A recovered rollup and a live hourly row are joined by measurement name
     and clock hour. Where the record already holds a live hour, the recovered
