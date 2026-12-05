@@ -1,0 +1,39 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "2026-12-05T07:25:45.408Z",
+  "dispatched_at": "2026-12-05T07:14:44Z",
+  "findings": [
+    {
+      "file": "tests/test_ready_means_admissible.py",
+      "line": 277,
+      "severity": "non-blocking",
+      "text": "The assertion `sum(queue[\"held_projects\"].values()) == queue[\"held_by_admission\"]` compares two values the code under test produces from the same three held pointers, so it holds by construction and cannot fail for any tally defect; the independent literals at lines 274 and 277 are what actually guard the change."
+    },
+    {
+      "file": "imas_ambix/agent/llm_watch.py",
+      "line": 675,
+      "severity": "non-blocking",
+      "text": "The unread admission line appends every project with no width limit, unlike the held line which reserves room for the reason, so a page with many unread projects could exceed the render width; the two-project fixture the done-when names is unaffected."
+    }
+  ],
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node goal is admission lines that read as information about named projects' queues; imas_ambix/agent/llm_watch.py:642 queue_admission_notes now draws both notes dim and names each project from the queue record's tally.\nVERDICT done_when: the done_when names dim rendering, per-project counts for two projects, one project, absence when nothing is held, and widths 100/160; tests/test_ready_means_admissible.py:265,281,313,335,352 assert each, and the manifest records the gate run.\nVERDICT write_paths: read the manifest's four declared paths and the diff; every changed file is inside the declared set and no other file changed.\nVERDICT manifest: read; it states 66 passed with a gate log and a base-revision negative control of 5 failed/7 passed.\nVERDICT diff: read commit 7c86cef14 against base e71ab7f0; four files, 227 insertions and 15 deletions, all inside the declared scope.\nVERDICT call_sites: the production chain is gpu_watch/panels.py:287 -> llm_watch.lane_section -> llm_watch.py:783 bands -> llm_watch.py:759 queue_admission_notes, with work_queue.read called at imas_ambix/agent/llm_watch.py:1614; the width argument is threaded through.\nCALL_SITES: imas_ambix/agent/gpu_watch/panels.py:287, imas_ambix/agent/llm_watch.py:1614, imas_ambix/agent/llm_watch.py:759, imas_ambix/agent/llm_watch.py:783\nSCORE goal_fidelity: 20\nJUSTIFICATION goal_fidelity: imas_ambix/agent/llm_watch.py:646-681 draws both admission notes dim and names each project's held and unread counts from the queue record.\nSCORE evidence: 19\nJUSTIFICATION evidence: tests/test_ready_means_admissible.py:265-380 asserts each done-when clause and the gate log records 66 passed, with the renders at widths 100 and 160 in the log.\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: the four changed paths (imas_ambix/agent/llm_watch.py, imas_ambix/agent/work_queue.py, tests/test_llm_watch.py, tests/test_ready_means_admissible.py) are all inside the declared write paths.\nSCORE durability: 18\nJUSTIFICATION durability: tests/test_ready_means_admissible.py:265-380 fails at the base revision (negative-control log, 5 failed) while the sum assertion at line 277 is tautological and not load-bearing.\nSCORE fit: 18\nJUSTIFICATION fit: imas_ambix/agent/llm_watch.py:622 _named_projects follows the module's existing helper style beside _abbrev at line 614, and no name violates the repository naming rules.\nSCORE reuse: 18\nJUSTIFICATION reuse: a search over imas_ambix/agent found no existing owner for formatting a project tally (lane_callers.py:625 counts projects for caller accounting, a different structure and consumer), so _named_projects extends nothing that existed; the UNATTRIBUTED literal repeats the module-local convention at llm_watch.py:100 rather than importing it.\nFINDING tests/test_ready_means_admissible.py:277 non-blocking: the sum assertion compares two code-produced values from the same pointers and is tautological, so durability rests on the independent literals at 274 and 277.\nFINDING imas_ambix/agent/llm_watch.py:675 non-blocking: the unread line's project list is not width-limited, so many projects could push it past the render width.",
+  "review_run_id": "r-20261205T071419356596-review-of-serving-record-warehouse-s34-7c86cef14fbd",
+  "reviewed_base_sha": "e71ab7f061e090a27752e52e142f0ddef7aa1aa5",
+  "reviewed_head_sha": "7c86cef14fbd4a8521560d983b34ab49058fafce",
+  "reviewed_revision": "7c86cef14fbd4a8521560d983b34ab49058fafce",
+  "reviewed_run_id": "r-20261205T064810988402-serving-record-warehouse-s34",
+  "scores": {
+    "durability": 18,
+    "evidence": 19,
+    "fit": 18,
+    "goal_fidelity": 20,
+    "reuse": 18,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T07:33:30.800726+00:00",
+  "total": 113
+}
