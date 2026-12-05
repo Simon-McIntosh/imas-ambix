@@ -1,0 +1,69 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failure_note": "The reviewed run armed no baseline_suite or after_suite (its manifest records both as not armed, no suite ceiling was declared), so no delta pair exists. The count is read from its own focused gate: s29-gate.log records 153 passed, 2 deselected, EXIT=0 at head 0c6253da0, and the only two deselected ids are named in the manifest with their base cause, so nothing was added at head.",
+  "call_sites": [
+    "imas_ambix/agent/cli.py:3847",
+    "imas_ambix/agent/live_panel.py:956",
+    "imas_ambix/agent/llm_watch.py:1641",
+    "imas_ambix/agent/llm_watch.py:1458",
+    "imas_ambix/agent/gpu_watch/app.py:86",
+    "imas_ambix/agent/gpu_watch/panels.py:287"
+  ],
+  "completed_at": "2026-12-05T02:00:55.313Z",
+  "dispatched_at": "2026-12-05T01:35:12Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/llm_watch.py",
+      "line": 1079,
+      "severity": "non-blocking",
+      "text": "_is_project_row is handed the raw account argument (None unless --account is passed), not _viewer(), so on a document that publishes the split without per-row flags the viewer's own account rows are hidden by default, disagreeing with the publisher's environment fallback at lane_callers.py:188. It errs toward hiding, not leaking."
+    },
+    {
+      "file": "imas_ambix/agent/llm_watch.py",
+      "line": 1037,
+      "severity": "non-blocking",
+      "text": "commit 0c6253da0's identity fallback has no test; tests/test_llm_watch.py::_split_callers sets is_project on every row, so the flag-absent branch the commit adds is unguarded and a regression there would not redden the suite."
+    },
+    {
+      "file": "imas_ambix/agent/lane_callers.py",
+      "line": 939,
+      "severity": "non-blocking",
+      "text": "the history strip classifies project membership without the owners mapping that _callers_from_rows uses at lane_callers.py:661-664, so an unattributed owner-mapped request counts project in the use bar and other in the history strip (published as project_in_service/other_in_service)."
+    }
+  ],
+  "item_verdicts": {
+    "call_sites": "verified 6 production call sites that reach the change.",
+    "diff": "read both commits against b644c6cfd: 123240e9d adds the split, engine narrowing and strip colouring, and 0c6253da0 adds the identity fallback in _is_project_row, all inside the declared scope.",
+    "done_when": "the done_when's render facts are asserted in tests/test_llm_watch.py:1400-1440 (100 percent with 4 and 8, 8 running/5 waiting/5m, no leaked name, 33 percent and zero) and tests/test_gpu_watch.py:640-660 (per-engine 81 and 12 percent), recorded green in s29-gate.log as 153 passed, 2 deselected, EXIT=0 on 0c6253da0.",
+    "goal": "the node goal is a per-engine use bar showing this project's load against other load without naming callers, delivered by llm_watch.py:540 use_bar and lane_callers.py:817-838 project_load/other_load/load_by_engine.",
+    "manifest": "read; it reports the four-file focused gate at 153 passed with two base-failing gpu-watch cases deselected, whole-tree ruff clean, renders in s29-render.txt, and a negative control that names the other caller at base and not at head.",
+    "write_paths": "the diff changes exactly the eight declared paths and nothing outside them."
+  },
+  "justifications": {
+    "durability": "the publisher split and the render path are asserted, but commit 0c6253da0's _is_project_row fallback at llm_watch.py:1037 has no test and the view assertions reproduce fixture values handed to the renderer.",
+    "evidence": "tests/test_llm_watch.py:1400-1440 assert 100 percent with 4 and 8, the 8-running/5-waiting/5m line, the 33-percent/zero case and the two-width fit, and s29-gate.log records 153 passed EXIT=0 at 0c6253da0; the renders sit in s29-render.txt rather than in the gate log the done_when names.",
+    "fit": "the additions follow the Text.from_markup/band idiom and docstring style of llm_watch.py:540 with no version- or plan-labelled names.",
+    "goal_fidelity": "llm_watch.py:540-575 draws the split use bar and the other-load line and lane_callers.py:590-838 publishes project_load, other_load and load_by_engine, which is the deliverable the goal states.",
+    "reuse": "the search found no owner of a project/other split; cache_* modules identify a caller but not project membership, and _classifier_account restates llm_watch._viewer's environment login lookup at llm_watch.py:159.",
+    "scope_discipline": "git diff --name-only b644c6cfd..0c6253da0 lists only the eight declared paths."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node goal is a per-engine use bar showing this project's load against other load without naming callers, delivered by imas_ambix/agent/llm_watch.py:540 use_bar and imas_ambix/agent/lane_callers.py:817-838.\nVERDICT done_when: the render facts are asserted in tests/test_llm_watch.py:1400-1440 and tests/test_gpu_watch.py:640-660, recorded green in s29-gate.log as 153 passed, 2 deselected, EXIT=0 on 0c6253da0.\nVERDICT write_paths: git diff --name-only b644c6cfd..0c6253da0 lists exactly the eight declared paths.\nVERDICT manifest: read; it reports the four-file focused gate, lint, renders and the base-revision negative control as claimed.\nVERDICT diff: read both commits against b644c6cfd; the feature and the identity fix stay inside the declared scope.\nCALL_SITES: imas_ambix/agent/cli.py:3847, imas_ambix/agent/live_panel.py:956, imas_ambix/agent/llm_watch.py:1641, imas_ambix/agent/llm_watch.py:1458, imas_ambix/agent/gpu_watch/app.py:86, imas_ambix/agent/gpu_watch/panels.py:287\nSCORE goal_fidelity: 18\nJUSTIFICATION goal_fidelity: llm_watch.py:540-575 and lane_callers.py:590-838 deliver the split bar, other-load line and published keys the goal states.\nSCORE evidence: 17\nJUSTIFICATION evidence: the focused gate and its 153-pass result are recorded at head, though the renders are in s29-render.txt rather than the gate log.\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: every path in the diff is inside the declared write paths.\nSCORE durability: 13\nJUSTIFICATION durability: the identity fallback added at llm_watch.py:1037 has no test, so a regression there would not redden the suite.\nSCORE fit: 17\nJUSTIFICATION fit: the additions follow the module's existing markup-and-band idiom at llm_watch.py:540.\nSCORE reuse: 16\nJUSTIFICATION reuse: no owner of a project/other split exists, though _classifier_account restates llm_watch._viewer at llm_watch.py:159.\nFINDING imas_ambix/agent/llm_watch.py:1079 non-blocking: _is_project_row is handed the raw account argument, not _viewer(), so a split-publishing document without per-row flags hides the viewer's own account rows by default.\nFINDING imas_ambix/agent/llm_watch.py:1037 non-blocking: commit 0c6253da0's identity fallback has no test; _split_callers sets is_project on every row, so the flag-absent branch is unguarded.\nFINDING imas_ambix/agent/lane_callers.py:939 non-blocking: the history strip omits the owners mapping that _callers_from_rows uses, so an unattributed owner-mapped request is project in the use bar and other in the history strip.",
+  "review_run_id": "r-20261205T012401036159-review-of-serving-record-warehouse-s29-0c6253da0546",
+  "reviewed_base_sha": "b644c6cfd02578a0e9664fe31aed360344893eda",
+  "reviewed_head_sha": "0c6253da05469bc68a93c6eeb0c1eacce5001bcb",
+  "reviewed_run_id": "r-20261204T154748570044-serving-record-warehouse-s29",
+  "scores": {
+    "durability": 13,
+    "evidence": 17,
+    "fit": 17,
+    "goal_fidelity": 18,
+    "reuse": 16,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T02:02:37.815829+00:00",
+  "total": 101
+}
