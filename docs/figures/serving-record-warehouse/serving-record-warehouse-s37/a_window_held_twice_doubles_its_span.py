@@ -45,7 +45,8 @@ def live_week(base_path: str, this_path: str) -> dict[str, float]:
     rows: dict[str, float] = {}
     for name, path in ((BASE, base_path), (THIS, this_path)):
         document = json.loads(Path(path).read_text(encoding="utf-8"))
-        week = document["index"]["week"][0]
+        week = document.get("index", document)["week"][0]
+        rows[name] = float(week["mean_running_covers"])
         rows[name] = float(week["mean_running_covers"])
     return rows
 
