@@ -1,0 +1,47 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "",
+  "dispatched_at": "2026-12-05T18:32:46Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/telemetry_index.py",
+      "id": "ff028de7357",
+      "line": 719,
+      "severity": "non-blocking",
+      "text": "repeated_spans removes only a file whose window is fully contained in another file of the same serve; a second file that overlaps partially (starts inside another file and ends beyond it) is kept whole, so the overlapping instants are still counted twice. The measured fault is full containment and is fixed, but the deliverable's 'each instant of the record is counted once whatever files hold it' is not general."
+    },
+    {
+      "file": "imas_ambix/agent/serving_receipts.py",
+      "id": "fd800023089",
+      "line": 468,
+      "severity": "non-blocking",
+      "text": "claim_record warns on stderr and proceeds when fcntl.flock raises OSError, so on a filesystem without advisory locks a second recorder is still admitted and can write the repeated series; this is a deliberate durability-over-completeness choice and is documented, but it means the source-side guard is not universal."
+    }
+  ],
+  "item_verdicts": {
+    "diff": "pass \u2014 read all 8 commits from 7c9807879 to 2cf4daf6; the source change is repeated_spans and _drop_repeated_sources in telemetry_index.py and claim_record, with two test additions, a figure and an evidence fragment.",
+    "done_when": "pass \u2014 tests/test_telemetry_index.py:2335 asserts with_repeat == without and the day row's mean_running_covers <= 86400 s; tests/test_agent_serving_receipts.py:1681 asserts the second recorder is refused, and the manifest records the live-record arms.",
+    "goal": "pass \u2014 the node's goal is \u00a737 'A receipt held in two daily files is counted once'; imas_ambix/agent/telemetry_index.py:670 repeated_spans drops a contained repeat and imas_ambix/agent/serving_receipts.py:449 refuses a second recorder, which is what the goal states.",
+    "manifest": "pass \u2014 read; it states 202 passed at 06712760e+worktree, and I re-ran the five named test files at the reviewed head 2cf4daf6 and got 202 passed, EXIT=0.",
+    "write_paths": "pass \u2014 all 7 paths in the diff are inside the 11 declared write paths; no out-of-scope file was touched."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: pass \u2014 the node's goal is \u00a737 \"A receipt held in two daily files is counted once\"; imas_ambix/agent/telemetry_index.py:670 repeated_spans drops a contained repeat and imas_ambix/agent/serving_receipts.py:449 refuses a second recorder, which is what the goal states.\nVERDICT done_when: pass \u2014 tests/test_telemetry_index.py:2335 asserts with_repeat == without and the day row's mean_running_covers <= 86400 s; tests/test_agent_serving_receipts.py:1681 asserts the second recorder is refused; the manifest records the live-record arms and their independent pass.\nVERDICT write_paths: pass \u2014 all 7 paths in the diff are inside the 11 declared write paths; no out-of-scope file was touched.\nVERDICT manifest: pass \u2014 read; it states 202 passed at 06712760e+worktree, and I re-ran the five named test files at the reviewed head 2cf4daf6 and got 202 passed, EXIT=0.\nVERDICT diff: pass \u2014 read all 8 commits from 7c9807879 to 2cf4daf6; the source change is repeated_spans and _drop_repeated_sources in telemetry_index.py and claim_record in serving_receipts.py, with two test additions, a figure and an evidence fragment.\nCALL_SITES: imas_ambix/agent/telemetry_ingest.py:369, imas_ambix/agent/cli.py:3623, imas_ambix/agent/cli.py:4127, imas_ambix/agent/serving_receipts.py:816\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: imas_ambix/agent/telemetry_index.py:719 removes a file whose window another file of the same serve already holds, and imas_ambix/agent/serving_receipts.py:449 refuses a second writer, so a receipt held in two daily files is counted once.\nSCORE evidence: 18\nJUSTIFICATION evidence: tests/test_telemetry_index.py:2335 asserts the dedupe on a fixture compared against the same fixture with the repeat removed, the negative-control log shows both new tests fail at the base revision, and the live-record arms are recorded in the manifest and fragment (the recorded head gate ran at 06712760e+worktree, which I re-ran at 2cf4daf6).\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: every path in the diff (imas_ambix/agent/telemetry_index.py, imas_ambix/agent/serving_receipts.py, two test files, docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s37.html and docs/figures/serving-record-warehouse/serving-record-warehouse-s37/) is inside the declared write paths.\nSCORE durability: 19\nJUSTIFICATION durability: tests/test_telemetry_index.py:2335 equality against a separate single-series fixture and tests/test_agent_serving_receipts.py:1681 asserting RecordAlreadyOpenError both redden at the base revision, as the negative-control log records (2 failed, 200 passed, EXIT=1).\nSCORE fit: 19\nJUSTIFICATION fit: telemetry_index.py:613 _first_and_last_stamp follows the module's bounded-probe helpers (_probe_windows at :2656), the new names carry no plan identifiers, and ruff check passes on the four touched source and test files.\nSCORE reuse: 18\nJUSTIFICATION reuse: searching telemetry_index.py, watch.py and registry.py for an existing window-dedupe found none, so repeated_spans is the first owner; claim_record repeats registry.py:386's raw fcntl.flock idiom for a different resource (the record file) rather than extending a shared lock abstraction, which is a minor duplication.\nFINDING imas_ambix/agent/telemetry_index.py:719 non-blocking: repeated_spans removes only a fully contained window, so a partially overlapping second file still double-counts the overlap; the measured fault (containment) is fixed but the deliverable's 'each instant counted once whatever files hold it' is not general.\nFINDING imas_ambix/agent/serving_receipts.py:468 non-blocking: claim_record proceeds with a warning when flock raises OSError, so on a filesystem without advisory locks a second recorder is still admitted and can write the repeated series; deliberate, but the source-side guard is not universal.",
+  "review_run_id": "r-20261205T183217173357-review-of-serving-record-warehouse-s37-2cf4daf6c37f",
+  "reviewed_base_sha": "7c980787902ff947eb9de5470e2dfa55fdb86b14",
+  "reviewed_head_sha": "2cf4daf6c37f1024211c3665315a2ddbc4bd60f4",
+  "reviewed_run_id": "r-20261205T144417948145-serving-record-warehouse-s37",
+  "scores": {
+    "durability": 19,
+    "evidence": 18,
+    "fit": 19,
+    "goal_fidelity": 19,
+    "reuse": 18,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T19:01:05.531202+00:00",
+  "total": 113
+}

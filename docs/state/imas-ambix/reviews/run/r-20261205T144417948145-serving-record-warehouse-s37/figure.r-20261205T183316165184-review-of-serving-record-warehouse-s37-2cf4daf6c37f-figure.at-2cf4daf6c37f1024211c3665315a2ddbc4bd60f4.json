@@ -1,0 +1,33 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "2026-12-05T18:51:39.438Z",
+  "dispatched_at": "2026-12-05T18:34:01Z",
+  "findings": [
+    {
+      "disposition": "exempted: cosmetic only; the digits are drawn over the rule and remain legible, and the rule-on-the-threshold placement is the panel's own annotation convention",
+      "file": "docs/figures/serving-record-warehouse/serving-record-warehouse-s37/a_window_held_twice_doubles_its_span.py",
+      "line": 66,
+      "severity": "non-blocking",
+      "summary": "On the live-week panel the dotted 604,800 s period rule passes through the leading digits of the blue '578,969 s' value label. The label is placed at the bar end plus 2% of the axis span; because the 'this revision' bar ends only about 0.30 day short of the 7-day rule, that offset lands on the rule. The label is drawn above the rule (zorder 4 over 2) and the digits stay fully legible, so this costs readability nothing and blocks nothing; it is recorded because a reader can see the rule cross the start of the number."
+    }
+  ],
+  "project": "imas-ambix",
+  "review_run_id": "r-20261205T183316165184-review-of-serving-record-warehouse-s37-2cf4daf6c37f-figure",
+  "reviewed_base_sha": "7c980787902ff947eb9de5470e2dfa55fdb86b14",
+  "reviewed_head_sha": "2cf4daf6c37f1024211c3665315a2ddbc4bd60f4",
+  "reviewed_run_id": "r-20261205T144417948145-serving-record-warehouse-s37",
+  "rubric": "figure",
+  "rubric_items": {
+    "contrast": "Passes: blue (#2b6cb0) and grey (#929292) bars on white sit near 5.4:1 and 3.1:1; the grey value labels ('619,714 s', '122,400 s') are 14 pt and clear the 3:1 large-text threshold, and the darker #5c5c5c period label and rule are stronger still.",
+    "data_ink": "Passes: the bars carry the visual weight. The panel holds four bars and two dotted period rules, each labelled, with no grid, gradient or density of ink competing with the data.",
+    "decoration": "Passes: no gradient, no background fill, no decorative styling. The only non-bar mark is the dotted 604,800 s / 86,400 s period rule, which is a datum the caption uses and is labelled in place; the top and right spines are removed. The figure legend is frameless and sits above the panels.",
+    "label_collision": "Passes on the blocking question: no label is clipped, none overlaps another label, and all text is readable, including '122,400 s' at the right edge and the '8 days' / '36 h' end ticks. One minor graze is recorded as a non-blocking finding: on the live-week panel the dotted 604,800 s rule crosses the leading digits of the blue '578,969 s' label, which is drawn above the rule and stays legible.",
+    "legibility": "Passes: two stacked-bar panels read at a glance; every bar is labelled with its exact seconds (578,969 / 619,714 / 86,400 / 122,400 s), each x axis states its unit (days, h), and the period each panel is measured against is both ruled and labelled.",
+    "table_form": "Passes: this is not tabular information in chart clothing. The comparison the figure exists to make is bar length against the ruled period: the grey base bars visibly overrun the 7-day and 24-hour rules (619,714 s in 604,800 s; 122,400 s in 86,400 s), while the blue this-revision bars sit inside or exactly on the rule. Four numbers in a table would not carry that crossing."
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T19:01:13.840509+00:00",
+  "total": null
+}
