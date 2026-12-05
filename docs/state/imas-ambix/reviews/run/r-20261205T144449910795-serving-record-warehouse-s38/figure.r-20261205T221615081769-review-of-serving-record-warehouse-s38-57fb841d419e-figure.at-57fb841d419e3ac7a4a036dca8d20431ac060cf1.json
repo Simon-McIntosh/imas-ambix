@@ -1,0 +1,32 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "2026-12-05T22:40:17.960Z",
+  "dispatched_at": "2026-12-05T22:19:19Z",
+  "findings": [
+    {
+      "file": "docs/figures/serving-record-warehouse/serving-record-warehouse-s38/recovered_hours_reach_back_and_a_sparse_day_falls_short.py",
+      "line": 88,
+      "severity": "non-blocking",
+      "summary": "The 19 November annotation is placed at the red bar's centre ('index + width / 2', 'measured + 0.25') without clearing the taller grey snapshot bar to its left. In the rendered PNG the second line, 'of 8.60', starts at the grey bar's right edge, so its leading 'o' is drawn in dark red on the mid-grey bar at roughly 1.75:1 contrast, below the 3:1 the surrounding text clears by a wide margin. The number stays readable in context, but the glyph is visibly low-contrast against the bar. Moving the label to the right of both bars (or above the red bar at its right edge) would clear it."
+    }
+  ],
+  "project": "imas-ambix",
+  "review_run_id": "r-20261205T221615081769-review-of-serving-record-warehouse-s38-57fb841d419e-figure",
+  "reviewed_base_sha": "8de21d6a3b801bbccd49736aa8d4259ce389f4de",
+  "reviewed_head_sha": "57fb841d419e3ac7a4a036dca8d20431ac060cf1",
+  "reviewed_run_id": "r-20261205T144449910795-serving-record-warehouse-s38",
+  "rubric": "figure",
+  "rubric_items": {
+    "contrast": "pass with one exception: all text is dark on white (above 6:1), but the leading glyph of the 'of 8.60' line is drawn red on the mid-grey snapshot bar at about 1.75:1 - see the label_collision finding.",
+    "data_ink": "pass: the data carry the weight - solid bars in the left panel and dots plus one bar in the right; no gradients, fills or shading are used for anything but the measured series.",
+    "decoration": "pass: no gradient, background fill or decorative styling; top and right spines are removed and the only non-data lines are the two dotted +/-2% reference bounds, which are labelled.",
+    "label_collision": "one minor overlap: the second line of the 19 November annotation ('of 8.60') is centred on the red bar but extends left onto the taller grey snapshot bar, so its leading glyph sits on the bar; no label is clipped and no ink touches any canvas edge.",
+    "legibility": "pass: both panels read at a glance; axes and units are labelled (prompt tokens [10^9], day of November 2026, difference from the independent count [%]); the 19 November shortfall and the -50.8% outlier are named in red beside their marks.",
+    "table_form": "pass: the image is a two-panel chart, not a table of values."
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T22:44:31.833542+00:00",
+  "total": null
+}
