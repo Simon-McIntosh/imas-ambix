@@ -431,6 +431,7 @@ def record_blocks(
     now: datetime | None = None,
     owners: dict[str, Any] | None = None,
     account: str | None = None,
+    owners_from_rows: Callable[[list[dict[str, Any]]], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The ``callers``, ``history`` and ``outcomes`` blocks from one read.
 
@@ -440,6 +441,12 @@ def record_blocks(
     they are built together from a single bounded read of the record's tail. A
     document builder calls this rather than the blocks separately, so one poll
     costs one pass over a file the router is appending to.
+
+    *owners_from_rows* builds the caller-owner page from the rows of that same
+    read, for a publisher that has to choose which hosts to read from the
+    record itself. Passing it rather than *owners* is what keeps such a
+    publisher to one read of the record: the page is built here, after the
+    rows are in hand, and handed straight to the ``callers`` block.
     """
     moment = (now or datetime.now(UTC)).astimezone(UTC)
     span_seconds = _read_span(WINDOW_SECONDS)
@@ -454,6 +461,8 @@ def record_blocks(
                 moment, OUTCOMES_WINDOW_SECONDS, detail=detail
             ),
         }
+    if owners is None and owners_from_rows is not None:
+        owners = owners_from_rows(rows)
     return {
         "callers": _callers_from_rows(
             rows,
@@ -570,65 +579,42 @@ def publish_callers_document(
     map's standing without reading it back.
     """
     moment = (now or datetime.now(UTC)).astimezone(UTC)
-    rows: list[dict[str, Any]] = []
-    detail: str | None = None
-    reached = False
-    try:
-        rows, reached = _record_tail(directory, moment, _read_span(WINDOW_SECONDS))
-    except (OSError, ValueError) as error:
-        detail = str(error)
-
-    chosen = tuple(hosts) if hosts is not None else caller_owners.configured_hosts()
-    if not chosen:
-        chosen = caller_owners.client_hosts(rows)
     router_host, router_port = caller_owners.parse_origin(router_origin)
-    page = caller_owners.refresh(
-        chosen,
-        router_host=router_host,
-        router_port=router_port,
-        path=map_path,
-        now=moment,
-        life_seconds=life_seconds,
-        timeout=timeout,
-        run=run,
-        resolve_user=resolve_user,
-    )
 
-    if detail is None:
-        blocks = {
-            "callers": _callers_from_rows(
-                rows,
-                covered=_window_covered(
-                    rows, moment, WINDOW_SECONDS, reached=reached
-                ),
-                moment=moment,
-                window_seconds=WINDOW_SECONDS,
-                owners=page,
-                account=account,
-            ),
-            "history": _history_from_rows(
-                rows,
-                moment,
-                covered=_window_covered(
-                    rows, moment, HISTORY_WINDOW_SECONDS, reached=reached
-                ),
-            ),
-            "outcomes": _outcomes_from_rows(
-                rows,
-                moment,
-                covered=_window_covered(
-                    rows, moment, OUTCOMES_WINDOW_SECONDS, reached=reached
-                ),
-            ),
-        }
-    else:
-        blocks = {
-            "callers": _unavailable_block(moment, WINDOW_SECONDS, detail=detail),
-            "history": _history_unavailable(moment, detail),
-            "outcomes": _unavailable_block(
-                moment, OUTCOMES_WINDOW_SECONDS, detail=detail
-            ),
-        }
+    def refresh_map(chosen: Sequence[str]) -> dict[str, Any]:
+        return caller_owners.refresh(
+            chosen,
+            router_host=router_host,
+            router_port=router_port,
+            path=map_path,
+            now=moment,
+            life_seconds=life_seconds,
+            timeout=timeout,
+            run=run,
+            resolve_user=resolve_user,
+        )
+
+    page: dict[str, Any] | None = None
+
+    def map_page(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        nonlocal page
+        chosen = (
+            tuple(hosts) if hosts is not None else caller_owners.configured_hosts()
+        )
+        if not chosen:
+            chosen = caller_owners.client_hosts(rows)
+        page = refresh_map(chosen)
+        return page
+
+    blocks = record_blocks(
+        directory, now=moment, account=account, owners_from_rows=map_page
+    )
+    if page is None:
+        # The record could not be read, so it cannot name the hosts; the map
+        # still stands for whatever hosts are configured or were named.
+        page = refresh_map(
+            tuple(hosts) if hosts is not None else caller_owners.configured_hosts()
+        )
     document: dict[str, Any] = {
         "generated_at": _isoformat(moment),
         "callers": blocks["callers"],
