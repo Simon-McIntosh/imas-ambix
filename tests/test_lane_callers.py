@@ -1420,3 +1420,127 @@ def test_the_history_strip_keeps_the_two_colour_split(tmp_path: Path) -> None:
     assert all("other_in_service" in bin_ for bin_ in bins)
     assert bins[-1]["project_in_service"] == pytest.approx(4.0)
     assert bins[-1]["other_in_service"] == pytest.approx(8.0)
+
+
+# ── one split, agreed by the bar and by every bin of the strip ───────
+
+OWNER_HOST = "10.154.6.12"
+OWNER_PORT = 41234
+OTHER_HOST = "198.51.100.7"
+OTHER_PORT = 42500
+OTHER_CLIENT = "zopaqueclient/1.0"
+
+
+def _spanned_row(
+    host: str,
+    port: int,
+    *,
+    session: str | None = None,
+    run_id: str | None = None,
+    account: str | None = None,
+    agent: str = "probe/1.0",
+) -> dict:
+    """A request in service across the history strip's whole half hour.
+
+    It is admitted as the strip opens and ends as the read is taken, so each
+    of its minutes is full and it contributes the same figure to every bin as
+    the bar computes over its five-minute window: 1.0 per request.
+    """
+    admitted = NOW - timedelta(seconds=1800)
+    return {
+        "account": account,
+        "project": None,
+        "timestamp": admitted.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "model": "deepseek-v4.1-flash",
+        "upstream": "http://98dci4-gpu-0003.iter.org:18810",
+        "dialect": "anthropic",
+        "duration_s": 1800,
+        "gate_wait_s": 0.0,
+        "caller_hint": f"{host}:{port}|{agent}",
+        "run_id": run_id,
+        "coordinator_session": session,
+        "status": "completed",
+        "sample_fraction": 1.0,
+    }
+
+
+def _spanning_lane(tmp_path: Path, *, identity: bool) -> Path:
+    """Four of this project's requests and eight of another caller's.
+
+    Without ``identity`` the project's rows carry no run, session or account
+    and are this project's only by the owner of their connection; with it they
+    carry a run and a session, which name them without any map at all.
+    """
+    if identity:
+        rows = [
+            _spanned_row(OWNER_HOST, 41000, session="sess-mine",
+                         run_id=f"run-{index}")
+            for index in range(4)
+        ]
+    else:
+        rows = [_spanned_row(OWNER_HOST, OWNER_PORT) for _ in range(4)]
+    rows += [
+        _spanned_row(OTHER_HOST, OTHER_PORT, agent=OTHER_CLIENT)
+        for _ in range(8)
+    ]
+    _write(tmp_path, rows)
+    return tmp_path
+
+
+def _owner_page() -> dict:
+    """The page naming the login's own connections, for a caller with no key."""
+    return _map((OWNER_HOST, OWNER_PORT, lane_callers._classifier_account(None)))
+
+
+@pytest.mark.parametrize("identity", [False, True])
+def test_the_bar_and_every_history_bin_agree_on_the_projects_share(
+    tmp_path: Path, identity: bool
+) -> None:
+    """Four requests the project owns, eight it does not, across the window.
+
+    Every request is in service for the strip's whole span, so each minute bin
+    must carry exactly what the five-minute bar reads: four and eight.
+    """
+    blocks = record_blocks(
+        _spanning_lane(tmp_path, identity=identity), now=NOW, owners=_owner_page()
+    )
+    bar = blocks["callers"]
+
+    assert bar["project_load"]["in_service"] == pytest.approx(4.0)
+    assert bar["other_load"]["in_service"] == pytest.approx(8.0)
+    for bin_ in blocks["history"]["bins"]:
+        assert bin_["project_in_service"] == pytest.approx(
+            bar["project_load"]["in_service"]
+        )
+        assert bin_["other_in_service"] == pytest.approx(
+            bar["other_load"]["in_service"]
+        )
+
+
+def test_a_request_named_only_by_its_connection_owner_is_this_projects(
+    tmp_path: Path,
+) -> None:
+    """No account, no run and no session: the socket's owner is the identity."""
+    block = callers_block(
+        _spanning_lane(tmp_path, identity=False), now=NOW, owners=_owner_page()
+    )
+
+    mine = [row for row in block["projects"] if row["is_project"]]
+    other = [row for row in block["projects"] if not row["is_project"]]
+    assert [row["in_service"] for row in mine] == [pytest.approx(4.0)]
+    assert [row["in_service"] for row in other] == [pytest.approx(8.0)]
+    assert mine[0]["owner"] == lane_callers._classifier_account(None)
+    assert [row["in_service"] for row in block["accounts"] if row["is_project"]] == [
+        pytest.approx(4.0)
+    ]
+    assert len([row for row in block["accounts"] if not row["is_project"]]) == 1
+
+
+def test_without_the_owner_map_the_same_rows_are_other_load(tmp_path: Path) -> None:
+    """The map is what names them; with none, the split cannot and says so."""
+    block = callers_block(
+        _spanning_lane(tmp_path, identity=False), now=NOW
+    )
+
+    assert block["project_load"]["in_service"] == pytest.approx(0.0)
+    assert block["other_load"]["in_service"] == pytest.approx(12.0)

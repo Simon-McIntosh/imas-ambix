@@ -1054,6 +1054,22 @@ def _is_project_row(row: dict[str, Any], viewer: str | None) -> bool:
     return row.get("account") == viewer or row.get("owner") == viewer
 
 
+def _detail_row_belongs(
+    row: dict[str, Any], account: str, split: bool
+) -> bool:
+    """Whether a detail row belongs in this view.
+
+    When the block splits project from other load, the row belongs if it is
+    this project's -- the same rule the bar and the history strip use, so a
+    caller identified by its session, run or connection owner is shown even
+    where it reported no account. A block that does not split is one account's
+    view, so there the row must name that account.
+    """
+    if split:
+        return _is_project_row(row, account)
+    return bool(row.get("account")) and _names_account(row, account)
+
+
 def accounts_table(
     callers: dict[str, Any], *, account: str | None = None,
     width: int = DEFAULT_WIDTH,
@@ -1108,6 +1124,22 @@ def _dominant_engine(row: dict[str, Any]) -> str | None:
     return max(by_engine, key=lambda name: by_engine[name])
 
 
+def _names_account(row: dict[str, Any], account: str) -> bool:
+    """Whether a row's caller is *account*.
+
+    A row names its caller by a declared account, by the owner of the
+    connection it came from, or -- on the per-session list -- by the owner
+    recorded as its user. The last two are the same fact published under the
+    name each level has always carried it by, and either makes the row this
+    account's work.
+    """
+    return (
+        row.get("account") == account
+        or row.get("owner") == account
+        or row.get("user") == account
+    )
+
+
 def _detail_rows(
     callers: dict[str, Any], account: str, sessions: bool
 ) -> list[dict[str, Any]]:
@@ -1132,8 +1164,7 @@ def _detail_rows(
                 "engine": _dominant_engine(caller),
             }
             for caller in (callers.get("callers") or [])
-            if caller.get("account") == account
-            and (not split or _is_project_row(caller, account))
+            if _detail_row_belongs(caller, account, split)
         ]
     else:
         rows = [
@@ -1147,8 +1178,7 @@ def _detail_rows(
                 "engine": _dominant_engine(row),
             }
             for row in (callers.get("projects") or [])
-            if row.get("account") and row.get("account") == account
-            and (not split or _is_project_row(row, account))
+            if _detail_row_belongs(row, account, split)
         ]
     rows.sort(key=lambda row: (-(row.get("held") or 0.0), row["label"]))
     return rows

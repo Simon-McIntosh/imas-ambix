@@ -196,6 +196,35 @@ def _classifier_account(account: str | None) -> str:
     return os.environ.get("USER") or os.environ.get("LOGNAME") or "unknown"
 
 
+def _request_identity(
+    row: dict[str, Any], viewer: str, owners: dict[str, Any] | None
+) -> tuple[bool, str | None]:
+    """Whether one request is this project's, and the owner that made it so.
+    A request belongs to the project when it carries the project's run or
+    session identity, its account is this login, or -- where it reported no
+    account -- its connection's owner is this login. The owner is returned
+    either way, because a caller with no account is named by it even when it
+    names somebody else; the owner only decides the split where the row has no
+    account of its own. Every level that splits the load calls this one
+    function, so the bar, the detailed rows and the history strip cannot
+    disagree about which requests are the project's.
+    """
+    session = row.get("coordinator_session")
+    run_id = row.get("run_id")
+    account = _label(row.get("account"))
+    owner = None
+    if owners is not None and account == UNATTRIBUTED:
+        connection_host, connection_port = _caller_connection(row)
+        owner = caller_owners.owner_for(owners, connection_host, connection_port)
+    is_project = bool(
+        (session and str(session).strip())
+        or (run_id and str(run_id).strip())
+        or account == viewer
+        or (owner is not None and owner == viewer)
+    )
+    return is_project, owner
+
+
 def _dominant(counts: Counter[str]) -> str:
     """The label a group's rows most often reported, or unattributed for none."""
     return counts.most_common(1)[0][0] if counts else UNATTRIBUTED
@@ -312,9 +341,17 @@ def _share(held: float, total_held: float) -> float | None:
 
 
 def _account_rows(
-    accounts: dict[str, dict[str, Any]], total_held: float
+    accounts: dict[tuple[str, str | None], dict[str, Any]],
+    total_held: float,
+    *,
+    multi: bool = False,
 ) -> list[dict[str, Any]]:
-    """One entry per account: its sessions, runs, held and share of the gate."""
+    """One entry per account: its sessions, runs, held and share of the gate.
+
+    An entry whose account reported nothing carries the owner that names it,
+    so the row can be recognised as this project's work by the connection that
+    carried it as well as by a declared account.
+    """
     rows: list[dict[str, Any]] = []
     for entry in accounts.values():
         runs = len(entry["runs"])
@@ -329,6 +366,10 @@ def _account_rows(
             "share": _share(entry["held"], total_held),
             "is_project": entry["other_weight"] == 0.0,
         }
+        if entry.get("owner") is not None:
+            row["owner"] = entry["owner"]
+        if multi:
+            row["held_by_engine"] = _by_engine(entry["held_by_engine"])
         if entry["account"] == UNATTRIBUTED:
             row["hosts"] = sorted(entry["hosts"])
         rows.append(row)
@@ -337,9 +378,14 @@ def _account_rows(
 
 
 def _project_rows(
-    projects: dict[tuple[str, str], dict[str, Any]],
+    projects: dict[tuple[str, str | None, str, bool], dict[str, Any]],
+    *,
+    multi: bool = False,
 ) -> list[dict[str, Any]]:
-    """One entry per ``(account, project)``: its sessions, runs, held and wait."""
+    """One entry per ``(account, owner, project, is_project)``.
+
+    Each carries its sessions, runs, held time and mean gate wait.
+    """
     rows: list[dict[str, Any]] = []
     for entry in projects.values():
         runs = len(entry["runs"])
@@ -356,6 +402,10 @@ def _project_rows(
                 "is_project": entry["other_weight"] == 0.0,
             }
         )
+        if entry.get("owner") is not None:
+            rows[-1]["owner"] = entry["owner"]
+        if multi:
+            rows[-1]["held_by_engine"] = _by_engine(entry["held_by_engine"])
     rows.sort(key=lambda row: (-row["held"], row["account"], row["project"]))
     return rows
 
@@ -467,6 +517,8 @@ def record_blocks(
             covered=_window_covered(
                 rows, moment, HISTORY_WINDOW_SECONDS, reached=reached
             ),
+            owners=owners,
+            account=account,
         ),
         "outcomes": _outcomes_from_rows(
             rows,
@@ -600,8 +652,17 @@ def _callers_from_rows(
     run_held: dict[tuple[str, str], dict[str, float]] = defaultdict(
         lambda: defaultdict(float)
     )
-    accounts: dict[str, dict[str, Any]] = {}
-    projects: dict[tuple[str, str], dict[str, Any]] = {}
+    # An account entry is keyed by the account reported and, where none was,
+    # by the connection's owner, so a bucket holding both a resolved caller
+    # and one the map could not name does not drop the one that is this
+    # project's.
+    accounts: dict[tuple[str, str | None], dict[str, Any]] = {}
+    # A project entry is keyed by whether its rows are this project's as well
+    # as by the reported account, owner and project. Two callers that report
+    # nothing else look identical here, so without that term a caller this
+    # project owns by its session or its connection would be merged into the
+    # unattributed bucket of everyone else's load.
+    projects: dict[tuple[str, str | None, str, bool], dict[str, Any]] = {}
     for row in rows:
         interval = receipt_interval(row)
         if interval is None:
@@ -614,6 +675,7 @@ def _callers_from_rows(
         account = _label(row.get("account"))
         project = _label(row.get("project"))
         host, product = _caller_parts(row)
+        is_project, owner = _request_identity(row, viewer, owners)
         key = ("session", session) if session else ("host", host)
         group = groups.setdefault(
             key,
@@ -643,22 +705,8 @@ def _callers_from_rows(
         group["clients"].add(product)
         group["account_counts"][account] += weight
         group["project_counts"][project] += weight
-        owner = None
         if owners is not None and account == UNATTRIBUTED:
-            # The owner names a caller only where the row has no account of its
-            # own, and only for the exact connection it came from.
-            connection_host, connection_port = _caller_connection(row)
-            owner = caller_owners.owner_for(owners, connection_host, connection_port)
             group["user_counts"][owner or caller_owners.UNKNOWN_USER] += weight
-        # Run and session identity are this fleet's own stamps, and the login
-        # is this account; anything else, including a request carrying no
-        # identity at all, is other load.
-        is_project = bool(
-            (session and str(session).strip())
-            or (run_id and str(run_id).strip())
-            or account == viewer
-            or (owner is not None and owner == viewer)
-        )
         held = weight * _overlap(arrived, ended, low, high) / window_seconds
         group["held"] += held
         # The part of the same interval spent admitted. Only this part occupies
@@ -683,10 +731,12 @@ def _callers_from_rows(
             group["runs"].add(run_id)
             run_held[key][run_id] += held
         spans[key].append((max(arrived, low), min(ended, high)))
+        owner_key = owner if account == UNATTRIBUTED else None
         account_entry = accounts.setdefault(
-            account,
+            (account, owner_key),
             {
                 "account": account,
+                "owner": owner_key,
                 "hosts": set(),
                 "sessions": set(),
                 "runs": set(),
@@ -700,9 +750,10 @@ def _callers_from_rows(
             },
         )
         project_entry = projects.setdefault(
-            (account, project),
+            (account, owner_key, project, is_project),
             {
                 "account": account,
+                "owner": owner_key,
                 "project": project,
                 "sessions": set(),
                 "runs": set(),
@@ -800,17 +851,8 @@ def _callers_from_rows(
                 iter(callers[-1]["held_by_engine"]), None
             )
     callers.sort(key=lambda caller: (-caller["held"], -caller["requests"]))
-    accounts_rows = _account_rows(accounts, total_held)
-    projects_rows = _project_rows(projects)
-    if multi:
-        for row in accounts_rows:
-            row["held_by_engine"] = _by_engine(
-                accounts[row["account"]]["held_by_engine"]
-            )
-        for row in projects_rows:
-            row["held_by_engine"] = _by_engine(
-                projects[(row["account"], row["project"])]["held_by_engine"]
-            )
+    accounts_rows = _account_rows(accounts, total_held, multi=multi)
+    projects_rows = _project_rows(projects, multi=multi)
     block.update(
         state="measured",
         held=round(total_held, 2),
@@ -888,6 +930,7 @@ def _bin_percentile(values: list[float], fraction: float) -> float | None:
 def _history_from_rows(
     rows: list[dict[str, Any]], moment: datetime, covered: bool,
     account: str | None = None,
+    owners: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The ``history`` strip: one-minute bins over the last half hour.
 
@@ -936,12 +979,7 @@ def _history_from_rows(
         arrived, admitted_at, ended = interval
         weight = _weight(row)
         engine = _engine_label(row) if multi else None
-        is_project = bool(
-            (row.get("coordinator_session")
-             and str(row["coordinator_session"]).strip())
-            or (row.get("run_id") and str(row["run_id"]).strip())
-            or _label(row.get("account")) == viewer
-        )
+        is_project, _owner = _request_identity(row, viewer, owners)
         for index in range(count):
             low, high = edges[index], edges[index + 1]
             share = weight * _overlap(arrived, ended, low, high) / HISTORY_BIN_SECONDS
