@@ -1311,8 +1311,8 @@ def test_the_work_queue_counts_local_requests_by_what_they_wait_for(tmp_path) ->
     counts = work_queue.read(tmp_path, now)
     assert counts == {
         "workers": 2, "ready": 2, "held_by_admission": 0, "unread": 0,
-        "waiting": 1, "paused": 2, "admission_reason": None,
-        "oldest_ready_seconds": 7200.0,
+        "waiting": 1, "paused": 2, "held_projects": {}, "unread_projects": {},
+        "admission_reason": None, "oldest_ready_seconds": 7200.0,
     }
     (tmp_path / "r-3.json").unlink()
     assert work_queue.read(tmp_path, now)["oldest_ready_seconds"] == 1800.0

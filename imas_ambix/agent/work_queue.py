@@ -18,10 +18,13 @@ recorded, and this module counts those pointers:
     ``admission_reason`` naming the commonest reason. A hold for a plan
     review, a retry back-off, a claim or a refusal is not a lane seat, so
     counting one of these as ready would report work the gate will not launch.
+    ``held_projects`` counts the same requests by the project each one belongs
+    to, so the panel can name whose work a hold describes.
 ``unread``
     Queued requests carrying no admission verdict at all: the pass has not
     judged them yet, or its record cannot be read. They are counted here
     rather than as ready, because nothing has said they would launch.
+    ``unread_projects`` counts them by project for the same reason.
 ``waiting``
     Requests whose plan section waits on another section that has not landed.
 ``paused``
@@ -51,6 +54,10 @@ from typing import Any
 __all__ = ["default_directory", "read"]
 
 RUNNING = {"working", "starting"}
+
+#: What a request with no project recorded is counted under, matching the
+#: label the request record uses for traffic it could not attribute.
+UNATTRIBUTED = "unattributed"
 
 #: The phases in which a queued request waits on something other than a seat.
 NOT_ADMISSIBLE_PHASES = frozenset({"awaiting-upstream", "blocked-upstream"})
@@ -89,6 +96,7 @@ def _pointer(path: Path) -> dict[str, Any] | None:
     return {
         "phase": payload.get("phase"),
         "local": bool(local),
+        "project": str(payload.get("project") or UNATTRIBUTED),
         "queued_at": payload.get("queued_at"),
         "set_aside": bool(payload.get("queue_hold")),
         "verdict": _verdict(payload),
@@ -159,6 +167,9 @@ def read(
         "paused": 0,
     }
     oldest: float | None = None
+    # project -> how many held requests belong to it, and how many unjudged
+    held_projects: dict[str, int] = {}
+    unread_projects: dict[str, int] = {}
     # reason -> [how many requests it holds, the age of the oldest of them]
     held_reasons: dict[str, list[Any]] = {}
     present = set()
@@ -193,8 +204,14 @@ def read(
                 continue
             if verdict is None:
                 counts["unread"] += 1
+                unread_projects[pointer["project"]] = (
+                    unread_projects.get(pointer["project"], 0) + 1
+                )
                 continue
             counts["held_by_admission"] += 1
+            held_projects[pointer["project"]] = (
+                held_projects.get(pointer["project"], 0) + 1
+            )
             reason = str(verdict["reason"] or verdict["verdict"])
             tally = held_reasons.setdefault(reason, [0, None])
             tally[0] += 1
@@ -215,6 +232,8 @@ def read(
         )
     return {
         **counts,
+        "held_projects": held_projects,
+        "unread_projects": unread_projects,
         "admission_reason": reason,
         "oldest_ready_seconds": oldest,
     }

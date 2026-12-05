@@ -619,30 +619,63 @@ def _abbrev(text: str, limit: int = 96) -> str:
     return f"{flat[:limit].rsplit(' ', 1)[0]}…"
 
 
-def queue_admission_notes(queue: dict[str, Any]) -> list[Text]:
+def _named_projects(queue: dict[str, Any], key: str) -> list[str]:
+    """``project count`` for each project the queue tallied, biggest first.
+
+    The tally is the queue record's own, so a project named here is one the
+    dispatcher's pointers carry rather than one this view inferred. Ordering
+    by count then name keeps a render stable between readings.
+    """
+    tally = queue.get(key)
+    if not isinstance(tally, dict):
+        return []
+    named = [
+        (str(name), int(count)
+         if isinstance(count, (int, float)) else 0)
+        for name, count in tally.items()
+    ]
+    named = [item for item in named if item[1] > 0]
+    named.sort(key=lambda item: (-item[1], item[0]))
+    return [f"{name} {count}" for name, count in named]
+
+
+def queue_admission_notes(
+    queue: dict[str, Any], width: int | None = None
+) -> list[Text]:
     """What admission holds back, and what it has not judged, under the row.
 
     The ready count is only the work a free slot would launch, so the requests
     a pass has held have to be named somewhere or the row reads as a lane with
-    less work than it has. The commonest reason is drawn with the count, and a
-    request no pass has judged is drawn as unread: nothing has said it would
-    launch, so it is not counted as ready and saying so is the honest report.
+    less work than it has. A hold or an unjudged request is work queued for a
+    particular project, so each line names the projects its requests belong to
+    with their counts, and is drawn dim: it reports whose queue is waiting
+    rather than a fault of the lane. The commonest hold reason follows the
+    counts, shortened to what remains of *width*.
     A document built before the counts carried these fields draws neither line.
     """
     lines: list[Text] = []
     held = _number(queue, "held_by_admission")
     if held:
-        line = f"[yellow]held by admission {held:.0f}[/]"
+        line = f"held by admission {held:.0f}"
+        named = _named_projects(queue, "held_projects")
+        if named:
+            line += " — " + " · ".join(named)
         reason = queue.get("admission_reason")
         if isinstance(reason, str) and reason:
-            line += f"[dim] — {escape(_abbrev(reason))}[/]"
-        lines.append(Text.from_markup(line))
+            # _abbrev may add an ellipsis past its limit, so leave room for it.
+            limit = 96 if width is None else max(16, width - len(line) - 4)
+            line += " — " + _abbrev(reason, limit)
+        lines.append(Text.from_markup(f"[dim]{escape(line)}[/]"))
     unread = _number(queue, "unread")
     if unread:
-        lines.append(Text.from_markup(
-            f"[yellow]admission verdicts unread[/][dim] — {unread:.0f} queued "
-            f"{'request is' if unread == 1 else 'requests are'} not counted[/]"
-        ))
+        line = (
+            f"admission verdicts unread — {unread:.0f} queued "
+            f"{'request is' if unread == 1 else 'requests are'} not counted"
+        )
+        named = _named_projects(queue, "unread_projects")
+        if named:
+            line += " — " + " · ".join(named)
+        lines.append(Text.from_markup(f"[dim]{escape(line)}[/]"))
     return lines
 
 
@@ -723,7 +756,7 @@ def bands(
     queue = document.get("queue")
     if isinstance(queue, dict):
         parts += [Text(""), queue_band(queue, lane)]
-        notes = queue_admission_notes(queue)
+        notes = queue_admission_notes(queue, width)
         if notes:
             parts += notes
     if capacity:
