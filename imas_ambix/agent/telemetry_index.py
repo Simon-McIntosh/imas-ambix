@@ -609,6 +609,119 @@ def one_tier_per_job(paths: Iterable[str | Path]) -> tuple[list[Path], dict[str,
     return selected, chosen
 
 
+def _first_and_last_stamp(path: Path) -> tuple[float, float] | None:
+    """The first and last record instants *path* holds, or ``None``.
+
+    Read from the bounded head and tail windows rather than the whole file, so
+    a 60 MB daily segment costs two small reads. A file whose head and tail
+    windows are one and the same read (a file shorter than the probe) is read
+    once. A file with no parseable record line reports ``None`` -- the same
+    nothing a blank file offers, which is what keeps such a source out of the
+    span comparison rather than giving it a window it does not hold.
+    """
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return None
+    if size <= 0:
+        return None
+    try:
+        head, tail = _probe_windows(path, size)
+    except OSError:
+        return None
+    first = last = None
+    for _offset, raw in _lines(head, 0):
+        text = raw.decode("utf-8", errors="replace").strip()
+        if not text:
+            continue
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, Mapping):
+            stamp = _parse_timestamp(parsed.get("timestamp"))
+            if stamp is not None:
+                first = stamp
+            break
+    for _offset, raw in _lines(tail, size - len(tail)):
+        text = raw.decode("utf-8", errors="replace").strip()
+        if not text:
+            continue
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, Mapping):
+            stamp = _parse_timestamp(parsed.get("timestamp"))
+            if stamp is not None:
+                last = stamp
+    if first is None or last is None:
+        return None
+    return first, last
+
+
+def _span_contains(
+    outside: tuple[float, float], inside: tuple[float, float]
+) -> bool:
+    """Whether *outside* covers every instant *inside* covers, ends included."""
+    return outside[0] <= inside[0] and inside[1] <= outside[1]
+
+
+def repeated_spans(
+    paths: Iterable[str | Path],
+    windows: Mapping[Path, tuple[float, float]] | None = None,
+) -> dict[Path, Path]:
+    """``{repeated path: the path that already holds its window}``.
+
+    A serve writes one record, and two files holding the same stretch of one
+    serve's readings are the same receipt counted twice. Coverage is summed per
+    source, so a second file over an already-recorded window doubles the span a
+    mean is divided by and adds one more difference of the serve's cumulative
+    counters -- exactly the fault of a record rolled a second time.
+
+    The series a file belongs to is its serve job: the same job id names one
+    engine's record and its siblings, whatever their bytes. Only within one
+    job are windows compared, so two different serves' overlapping hours are
+    never mistaken for one another. A file whose window lies entirely within
+    another's is the repeat; a file that reaches beyond it is not, because it
+    holds readings the other does not.
+    """
+    by_job: dict[str, list[tuple[Path, tuple[float, float], int]]] = {}
+    for source in paths:
+        path = Path(source)
+        info = receipts_tier(path)
+        if info is None:
+            continue
+        job = info[0]
+        window = (windows or {}).get(path) or _first_and_last_stamp(path)
+        if window is None:
+            continue
+        try:
+            size = path.stat().st_size
+        except OSError:
+            size = 0
+        by_job.setdefault(job, []).append((path, window, size))
+    repeats: dict[Path, Path] = {}
+    for entries in by_job.values():
+        if len(entries) < 2:
+            continue
+        ranked = sorted(
+            entries,
+            key=lambda entry: (
+                entry[1][1] - entry[1][0],
+                entry[2],
+                str(entry[0]),
+            ),
+            reverse=True,
+        )
+        for position, (path, window, _size) in enumerate(ranked):
+            for other, other_window, _other_size in ranked[:position]:
+                if _span_contains(other_window, window):
+                    repeats[path] = other
+                    break
+    return repeats
+
+
 def _holds_a_record_line(path: Path) -> bool:
     """Whether *path* carries at least one line that parses as a record.
 
@@ -1452,6 +1565,14 @@ class TelemetryIndex:
         # lets the selection fall through to the finest tier carrying rows.
         offering = [path for path in offered if not self._tier_has_no_row(path)]
         selected, chosen = one_tier_per_job(offering)
+        # A second file over a window one job's record already holds is the
+        # same receipts counted twice. It is left unread and any samples this
+        # index already stored from it are dropped, so a record rolled twice
+        # counts as the one series it is.
+        repeats = repeated_spans(selected, self._recorded_windows(selected))
+        if repeats:
+            selected = [path for path in selected if path not in repeats]
+            self._drop_repeated_sources(repeats)
         scanned = inserted = duplicate = malformed = read = 0
         for path in selected:
             try:
@@ -1710,6 +1831,60 @@ class TelemetryIndex:
                 if selected is None or tier == selected:
                     continue
                 self._delete_source_rows(row)
+
+    def _recorded_windows(
+        self, paths: Iterable[Path]
+    ) -> dict[Path, tuple[float, float]]:
+        """Each already-read source's window, from the samples it contributed.
+
+        A source this index has read keeps its first and last instant in its
+        own samples, so the window a repeat is judged against costs a grouped
+        read rather than reopening a settled file. A file the index has not
+        read reports no window and the caller probes it instead; that is a file
+        this pass will open anyway.
+        """
+        windows: dict[Path, tuple[float, float]] = {}
+        for path in paths:
+            row = self._conn.execute(
+                "SELECT host, boot_id, inode FROM source WHERE path = ?",
+                (str(path),),
+            ).fetchone()
+            if row is None:
+                continue
+            span = self._conn.execute(
+                "SELECT MIN(ts_epoch), MAX(ts_epoch) FROM sample "
+                "WHERE host = ? AND boot_id = ? AND inode = ?",
+                (row["host"], row["boot_id"], row["inode"]),
+            ).fetchone()
+            if span is None or span[0] is None:
+                continue
+            windows[path] = (float(span[0]), float(span[1]))
+        return windows
+
+    def _drop_repeated_sources(self, repeats: Mapping[Path, Path]) -> None:
+        """Drop the samples a job's repeated window left in this index.
+
+        A second file over a window another file of the same job holds carries
+        no reading the index does not already have, and keeping its samples is
+        what made the window count twice. The dropped file is named by the pass
+        that found the repeat, so a pass that read a file before its covering
+        sibling appeared still ends with one series. A path the index never
+        read holds no source row and nothing is removed for it.
+        """
+        with self._conn:
+            for path in repeats:
+                rows = self._conn.execute(
+                    "SELECT host, boot_id, path, inode FROM source WHERE path = ?",
+                    (str(path),),
+                ).fetchall()
+                if not rows:
+                    # A roll renamed the inode after this file was last read:
+                    # its source row is the renamed sibling's, matched by the
+                    # same inode, so nothing is removable here without also
+                    # removing the file that holds the window.
+                    continue
+                for row in rows:
+                    self._delete_source_rows(row)
 
     def _resumed_row(self, path: Path, inode: int) -> sqlite3.Row | None:
         """The source row this file resumes from, or ``None`` if it has none.

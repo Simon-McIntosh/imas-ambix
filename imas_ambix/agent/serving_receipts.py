@@ -65,6 +65,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import datetime as _dt
+import fcntl
 import json
 import os
 import sys
@@ -180,6 +181,17 @@ def _serving_snapshot(text: str) -> dict[str, Any]:
         "counters": counters,
         "engine": metrics.row_section(),
     }
+
+
+class RecordAlreadyOpenError(RuntimeError):
+    """A one-row-per-tick record already has a recorder.
+
+    Two recorders appending to one serve's record produced a window held
+    twice: each wrote its own ticks, and when one rolled the day the other
+    kept writing through the open handle into the closed segment. The record
+    then holds two series over the same hours. Refusing the second recorder is
+    what keeps one serve's record one series.
+    """
 
 
 @dataclasses.dataclass(frozen=True)
@@ -434,6 +446,33 @@ def compact_record(
     return True
 
 
+def claim_record(handle: Any, path: str | Path) -> None:
+    """Take the one recorder's claim on *handle*, or refuse the caller.
+
+    The claim is an advisory exclusive lock held for as long as the handle is
+    open, so it ends with the process however that process ends. On a
+    filesystem that does not offer the lock the recorder proceeds with a
+    warning rather than refusing to record: a durable record is the service,
+    and losing it to a missing filesystem feature is the failure this guard is
+    meant to prevent, not one to introduce. The warning names the path so the
+    record's owner can tell a lock from its absence.
+    """
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError as exc:
+        raise RecordAlreadyOpenError(
+            f"{path} already has a recorder; one serve's record holds one "
+            "series, and a second recorder writes a second copy of the same "
+            "window"
+        ) from exc
+    except OSError as exc:
+        print(
+            f"serving_receipts: {path} could not be claimed for one recorder "
+            f"({exc}); a second recorder would duplicate this window",
+            file=sys.stderr,
+        )
+
+
 def record_receipts(
     base_url: str,
     receipts_path: str | Path,
@@ -509,7 +548,9 @@ def record_receipts(
     resolved_serve_config: dict[str, Any] | None = None
     serve_config_settled = False
 
-    with path.open("a", encoding="utf-8") as fh:
+    fh = path.open("a", encoding="utf-8")
+    with fh:
+        claim_record(fh, path)
         while True:
             # One clock reading per tick: the probe stamps its own sampling
             # cadence from it, and the duration check below reads the same
@@ -565,6 +606,7 @@ def record_receipts(
                     os.rename(path, closed)
                     open_day = day
                     fh = path.open("a", encoding="utf-8")
+                    claim_record(fh, path)
                     if compaction_paths is not None:
                         minute_path, hour_path = compaction_paths
                         if compact_record(
