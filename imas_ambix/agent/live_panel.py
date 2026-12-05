@@ -28,7 +28,10 @@ tail of the router's per-request record beside the lane document, and is built
 in :mod:`imas_ambix.agent.lane_callers`, which also builds the ``history``
 strip and the ``outcomes`` line from the same rows. Those two reach back
 further than the callers window, so the record is read once over the longest
-of the three and every level is cut from that one pass.
+of the three and every level is cut from that one pass. A request that carries
+no account is named by the owner of the connection it came from, from the map
+the caller-refresh command publishes; without that page the live document
+could not tell this project's unkeyed callers from anyone else's.
 """
 
 from __future__ import annotations
@@ -924,11 +927,33 @@ def _engine_entry(gate: dict[str, Any], live: dict[str, Any] | None) -> dict[str
     }
 
 
+#: The owners argument's default: read the map this host has published. A
+#: caller that supplies its own page, or none, keeps the panel a view of the
+#: sources it was given.
+_PUBLISHED_OWNERS = object()
+
+
+def _published_owners(now: datetime | None) -> dict[str, Any] | None:
+    """The owner map this host has published, when it is a measured page.
+
+    The map is operator state, written by the caller-refresh command, so a
+    panel that was handed no page reads the published one: without it a
+    request that carried no account cannot be named at all. A page that is
+    absent, stale, unreadable or unread names nobody, and is passed on as no
+    map rather than as owners of connections that may already have closed.
+    """
+    from imas_ambix.agent import caller_owners
+
+    page = caller_owners.read_map(now=now)
+    return page if page.get("state") == "measured" else None
+
+
 def live_panel(
     *,
     receipts_dir: str | Path | None = None,
     lane_path: str | Path | None = None,
     now: datetime | None = None,
+    owners: Any = _PUBLISHED_OWNERS,
 ) -> dict[str, Any]:
     """Every live block, resolved from the site when no path is supplied.
 
@@ -936,7 +961,10 @@ def live_panel(
     has; a standalone caller lets the site configuration resolve them, which is
     the same resolution the recorder writes through. The request-record blocks
     -- ``callers``, ``history`` and ``outcomes`` -- come from one bounded read
-    of the record beside the lane document.
+    of the record beside the lane document, split against the account the
+    process runs as and the connection owners this host has published. A
+    caller that renders a document of its own passes ``owners`` explicitly, so
+    a view of a fixture never borrows another host's map.
     """
     if receipts_dir is None:
         from imas_ambix.agent.watch import default_record_dir
@@ -953,7 +981,8 @@ def live_panel(
     # file three times. All three hang off ``callers``, the block this document
     # already gives to the request record, so the document's own top-level keys
     # stay the three the live path has always published.
-    blocks = record_blocks(Path(lane_path).parent, now=now)
+    page = _published_owners(now) if owners is _PUBLISHED_OWNERS else owners
+    blocks = record_blocks(Path(lane_path).parent, now=now, owners=page)
     callers = dict(blocks["callers"])
     callers["history"] = blocks["history"]
     callers["outcomes"] = blocks["outcomes"]

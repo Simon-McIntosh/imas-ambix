@@ -1575,3 +1575,78 @@ def test_the_bar_and_the_strip_draw_the_projects_share_in_its_colour(
         12,
     )
     assert lw.PROJECT_MARK in mine_only and lw.OTHER_MARK not in mine_only
+
+
+def _publish_owner_map(state_home: Path, now: datetime) -> Path:
+    """Publish a measured caller map naming this login's own connection."""
+    directory = state_home / "ambix"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "caller-owners.json"
+    path.write_text(
+        json.dumps({
+            "state": "measured",
+            "refreshed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "life_seconds": 180.0,
+            "hosts": [{"host": OWNER_HOST, "state": "read", "reason": None,
+                       "connections": 1}],
+            "connections": [{"host": OWNER_HOST, "port": OWNER_PORT,
+                             "user": VIEWER}],
+        }),
+        encoding="utf-8",
+    )
+    return path
+
+
+@pytest.mark.parametrize("identity", [False, True])
+def test_the_watch_document_resolves_the_owner_only_caller(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, identity: bool
+) -> None:
+    """The document the watch builds carries the published owner map's split.
+
+    This is the live path the watch and the GPU panel actually render, not the
+    private callers document: the owner page is read from the state home the
+    caller-refresh command publishes to, so a caller that carries no account
+    is the project's in the bar, the rows and every history bin.
+    """
+    now = datetime.now(UTC).replace(microsecond=0)
+    state_home = tmp_path / "state"
+    monkeypatch.setenv("XDG_STATE_HOME", str(state_home))
+    _publish_owner_map(state_home, now)
+    if identity:
+        rows = [
+            _spanned_row(now, OWNER_HOST, 41000, session="sess-mine",
+                         run_id=f"run-{index}")
+            for index in range(4)
+        ]
+    else:
+        rows = [_spanned_row(now, OWNER_HOST, OWNER_PORT) for _ in range(4)]
+    rows += [
+        _spanned_row(now, OTHER_HOST, OTHER_PORT, agent=OTHER_CLIENT)
+        for _ in range(8)
+    ]
+    (tmp_path / "requests.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    lane = tmp_path / "lane.json"
+    lane.write_text(
+        json.dumps({"observed_at": now.strftime("%Y-%m-%dT%H:%M:%SZ")}),
+        encoding="utf-8",
+    )
+
+    document = lw.build_document(
+        record_dir=tmp_path,
+        lane_path=lane,
+        endpoints_path=tmp_path / "endpoints.json",
+        watch_path=tmp_path / "watch.json",
+        queue_dir=tmp_path / "queue",
+        now=now,
+    )
+
+    callers = document["callers"]
+    assert callers["project_load"]["in_service"] == pytest.approx(4.0)
+    assert callers["other_load"]["in_service"] == pytest.approx(8.0)
+    for bin_ in callers["history"]["bins"]:
+        assert bin_["project_in_service"] == pytest.approx(4.0)
+        assert bin_["other_in_service"] == pytest.approx(8.0)
+    detail = lw._detail_rows(callers, VIEWER, False)
+    assert [row["held"] for row in detail] == [pytest.approx(4.0)]
