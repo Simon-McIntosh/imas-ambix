@@ -27,6 +27,7 @@ class Lane:
     checkpoint: str | None
     lane: dict[str, Any] = field(default_factory=dict)
     live: dict[str, Any] = field(default_factory=dict)
+    callers: dict[str, Any] = field(default_factory=dict)
 
 
 def _lane(document: dict[str, Any], host: object) -> Lane:
@@ -50,6 +51,7 @@ def _lane(document: dict[str, Any], host: object) -> Lane:
         checkpoint=llm_watch.checkpoint_label(document),
         lane=lane,
         live=live,
+        callers=document.get("callers") or {},
     )
 
 

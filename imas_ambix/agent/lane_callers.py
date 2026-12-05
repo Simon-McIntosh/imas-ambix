@@ -95,6 +95,7 @@ self-answered with no gate wait, and one whose caller left while uploading is
 
 from __future__ import annotations
 
+import os
 from collections import Counter, defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -184,6 +185,17 @@ def _label(value: object) -> str:
     return value.strip() if isinstance(value, str) and value.strip() else UNATTRIBUTED
 
 
+def _classifier_account(account: str | None) -> str:
+    """The account whose work the split calls this project's.
+
+    The caller passes its own login; a standalone builder falls back to the
+    environment's, which is the account the watch runs under.
+    """
+    if account:
+        return account
+    return os.environ.get("USER") or os.environ.get("LOGNAME") or "unknown"
+
+
 def _dominant(counts: Counter[str]) -> str:
     """The label a group's rows most often reported, or unattributed for none."""
     return counts.most_common(1)[0][0] if counts else UNATTRIBUTED
@@ -249,6 +261,36 @@ def _by_engine(counts: dict[str, float]) -> dict[str, float]:
     }
 
 
+def _empty_loads() -> dict[str, dict[str, Any]]:
+    """One engine's two load figures, both at zero and awaiting rows.
+
+    A view draws the lane's use as one bar per engine, so each engine carries
+    the same pair the whole lane does: this project's in-service time and
+    everyone else's, with the wait the others saw.
+    """
+    return {
+        "project": {"in_service": 0.0, "waiting": 0.0, "requests": 0.0},
+        "other": {
+            "in_service": 0.0,
+            "waiting": 0.0,
+            "requests": 0.0,
+            "longest_wait_s": None,
+        },
+    }
+
+
+def _load_fields(load: dict[str, Any]) -> dict[str, Any]:
+    """One load figure as it is published: rounded, with the wait as seconds."""
+    out = {key: round(value, 2) for key, value in load.items()
+           if key != "longest_wait_s"}
+    if "longest_wait_s" in load:
+        longest = load["longest_wait_s"]
+        out["longest_wait_s"] = (
+            round(longest, 1) if longest is not None else None
+        )
+    return out
+
+
 def _tally(entry: dict[str, Any], session: str | None, run_id: str | None) -> None:
     """Count one row's session and run into a level's totals."""
     if session:
@@ -285,6 +327,7 @@ def _account_rows(
             "held_per_run": round(entry["held"] / runs, 2) if runs else None,
             "mean_gate_wait_s": _mean_gate_wait(entry),
             "share": _share(entry["held"], total_held),
+            "is_project": entry["other_weight"] == 0.0,
         }
         if entry["account"] == UNATTRIBUTED:
             row["hosts"] = sorted(entry["hosts"])
@@ -310,6 +353,7 @@ def _project_rows(
                 "in_service": round(entry["in_service"], 2),
                 "held_per_run": round(entry["held"] / runs, 2) if runs else None,
                 "mean_gate_wait_s": _mean_gate_wait(entry),
+                "is_project": entry["other_weight"] == 0.0,
             }
         )
     rows.sort(key=lambda row: (-row["held"], row["account"], row["project"]))
@@ -346,6 +390,7 @@ def callers_block(
     now: datetime | None = None,
     window_seconds: float = WINDOW_SECONDS,
     owners: dict[str, Any] | None = None,
+    account: str | None = None,
 ) -> dict[str, Any]:
     """The ``callers`` block: each caller's share of the gate over the window.
 
@@ -372,6 +417,7 @@ def callers_block(
         moment=moment,
         window_seconds=window_seconds,
         owners=owners,
+        account=account,
     )
 
 
@@ -380,6 +426,7 @@ def record_blocks(
     *,
     now: datetime | None = None,
     owners: dict[str, Any] | None = None,
+    account: str | None = None,
 ) -> dict[str, Any]:
     """The ``callers``, ``history`` and ``outcomes`` blocks from one read.
 
@@ -412,6 +459,7 @@ def record_blocks(
             moment=moment,
             window_seconds=WINDOW_SECONDS,
             owners=owners,
+            account=account,
         ),
         "history": _history_from_rows(
             rows,
@@ -508,8 +556,20 @@ def _callers_from_rows(
     moment: datetime,
     window_seconds: float,
     owners: dict[str, Any] | None = None,
+    account: str | None = None,
 ) -> dict[str, Any]:
-    """The callers level, from rows already read."""
+    """The callers level, from rows already read.
+
+    ``account`` is the login whose work counts as this project's. A request
+    belongs to the project when it carries the project's run or session
+    identity, or its account (or, through ``owners``, its connection's owner)
+    is that login; every other request, the unnamed included, is other load.
+    The two totals are published as ``project_load`` and ``other_load`` so a
+    view draws the lane's use as one bar split between the project and
+    everyone else, and the detailed levels carry an ``is_project`` flag so
+    nothing another user did is drawn as a row.
+    """
+    viewer = _classifier_account(account)
     opened = moment - timedelta(seconds=window_seconds)
     low, high = opened.timestamp(), moment.timestamp()
     block: dict[str, Any] = {
@@ -527,6 +587,14 @@ def _callers_from_rows(
     # nothing.
     multi = len(_served_engines(rows)) > 1
 
+    project_load: dict[str, float] = {
+        "in_service": 0.0, "waiting": 0.0, "requests": 0.0,
+    }
+    other_load: dict[str, Any] = {
+        "in_service": 0.0, "waiting": 0.0, "requests": 0.0,
+        "longest_wait_s": None,
+    }
+    engine_loads: dict[str, dict[str, dict[str, Any]]] = {}
     groups: dict[tuple[str, str], dict[str, Any]] = {}
     spans: dict[tuple[str, str], list[tuple[float, float]]] = defaultdict(list)
     run_held: dict[tuple[str, str], dict[str, float]] = defaultdict(
@@ -566,6 +634,8 @@ def _callers_from_rows(
                 "prompt_tokens": 0.0,
                 "completion_tokens": 0.0,
                 "held_by_engine": defaultdict(float),
+                "project_weight": 0.0,
+                "other_weight": 0.0,
             },
         )
         weight = _weight(row)
@@ -573,12 +643,22 @@ def _callers_from_rows(
         group["clients"].add(product)
         group["account_counts"][account] += weight
         group["project_counts"][project] += weight
+        owner = None
         if owners is not None and account == UNATTRIBUTED:
             # The owner names a caller only where the row has no account of its
             # own, and only for the exact connection it came from.
             connection_host, connection_port = _caller_connection(row)
             owner = caller_owners.owner_for(owners, connection_host, connection_port)
             group["user_counts"][owner or caller_owners.UNKNOWN_USER] += weight
+        # Run and session identity are this fleet's own stamps, and the login
+        # is this account; anything else, including a request carrying no
+        # identity at all, is other load.
+        is_project = bool(
+            (session and str(session).strip())
+            or (run_id and str(run_id).strip())
+            or account == viewer
+            or (owner is not None and owner == viewer)
+        )
         held = weight * _overlap(arrived, ended, low, high) / window_seconds
         group["held"] += held
         # The part of the same interval spent admitted. Only this part occupies
@@ -587,9 +667,18 @@ def _callers_from_rows(
         group["in_service"] += serving
         engine = _engine_label(row)
         group["held_by_engine"][engine] += held
-        group["waiting"] += (
-            weight * _overlap(arrived, admitted, low, high) / window_seconds
-        )
+        queued = weight * _overlap(arrived, admitted, low, high) / window_seconds
+        group["waiting"] += queued
+        side = "project_weight" if is_project else "other_weight"
+        group[side] += weight
+        load = project_load if is_project else other_load
+        load["in_service"] += serving
+        load["waiting"] += queued
+        engine_load = engine_loads.setdefault(engine, _empty_loads())[
+            "project" if is_project else "other"
+        ]
+        engine_load["in_service"] += serving
+        engine_load["waiting"] += queued
         if run_id:
             group["runs"].add(run_id)
             run_held[key][run_id] += held
@@ -606,6 +695,8 @@ def _callers_from_rows(
                 "gate_wait_sum": 0.0,
                 "gate_wait_count": 0.0,
                 "held_by_engine": defaultdict(float),
+                "project_weight": 0.0,
+                "other_weight": 0.0,
             },
         )
         project_entry = projects.setdefault(
@@ -620,12 +711,15 @@ def _callers_from_rows(
                 "gate_wait_sum": 0.0,
                 "gate_wait_count": 0.0,
                 "held_by_engine": defaultdict(float),
+                "project_weight": 0.0,
+                "other_weight": 0.0,
             },
         )
         for entry in (account_entry, project_entry):
             entry["held"] += held
             entry["in_service"] += serving
             entry["held_by_engine"][engine] += held
+            entry[side] += weight
             _tally(entry, session, run_id)
         if account == UNATTRIBUTED:
             account_entry["hosts"].add(host)
@@ -633,6 +727,16 @@ def _callers_from_rows(
             group["requests"] += weight
             group["gate_wait_sum"] += weight * (admitted - arrived)
             group["gate_wait_count"] += weight
+            load["requests"] += weight
+            engine_load["requests"] += weight
+            if not is_project:
+                wait = admitted - arrived
+                longest = other_load["longest_wait_s"]
+                if longest is None or wait > longest:
+                    other_load["longest_wait_s"] = wait
+                engine_longest = engine_load["longest_wait_s"]
+                if engine_longest is None or wait > engine_longest:
+                    engine_load["longest_wait_s"] = wait
             for entry in (account_entry, project_entry):
                 entry["gate_wait_sum"] += weight * (admitted - arrived)
                 entry["gate_wait_count"] += weight
@@ -673,6 +777,7 @@ def _callers_from_rows(
                 "share": round(group["held"] / total_held, 3)
                 if total_held > 0
                 else None,
+                "is_project": group["other_weight"] == 0.0,
             }
         )
         if owners is not None:
@@ -709,6 +814,29 @@ def _callers_from_rows(
     block.update(
         state="measured",
         held=round(total_held, 2),
+        project_load={
+            "in_service": round(project_load["in_service"], 2),
+            "waiting": round(project_load["waiting"], 2),
+            "requests": round(project_load["requests"], 2),
+        },
+        other_load={
+            "in_service": round(other_load["in_service"], 2),
+            "waiting": round(other_load["waiting"], 2),
+            "requests": round(other_load["requests"], 2),
+            "longest_wait_s": (
+                round(other_load["longest_wait_s"], 1)
+                if other_load["longest_wait_s"] is not None
+                else None
+            ),
+        },
+        load_by_engine=[
+            {
+                "engine": engine,
+                "project": _load_fields(loads["project"]),
+                "other": _load_fields(loads["other"]),
+            }
+            for engine, loads in sorted(engine_loads.items())
+        ],
         accounts=accounts_rows,
         projects=projects_rows,
         callers=callers,
@@ -758,7 +886,8 @@ def _bin_percentile(values: list[float], fraction: float) -> float | None:
 
 
 def _history_from_rows(
-    rows: list[dict[str, Any]], moment: datetime, covered: bool
+    rows: list[dict[str, Any]], moment: datetime, covered: bool,
+    account: str | None = None,
 ) -> dict[str, Any]:
     """The ``history`` strip: one-minute bins over the last half hour.
 
@@ -790,7 +919,10 @@ def _history_from_rows(
     held = [0.0] * count
     serving = [0.0] * count
     admitted = [0.0] * count
+    project_serving = [0.0] * count
+    other_serving = [0.0] * count
     waits: list[list[float]] = [[] for _ in range(count)]
+    viewer = _classifier_account(account)
     multi = len(_served_engines(rows)) > 1
     engine_held: dict[str, list[float]] = defaultdict(lambda: [0.0] * count)
     engine_serving: dict[str, list[float]] = defaultdict(lambda: [0.0] * count)
@@ -804,6 +936,12 @@ def _history_from_rows(
         arrived, admitted_at, ended = interval
         weight = _weight(row)
         engine = _engine_label(row) if multi else None
+        is_project = bool(
+            (row.get("coordinator_session")
+             and str(row["coordinator_session"]).strip())
+            or (row.get("run_id") and str(row["run_id"]).strip())
+            or _label(row.get("account")) == viewer
+        )
         for index in range(count):
             low, high = edges[index], edges[index + 1]
             share = weight * _overlap(arrived, ended, low, high) / HISTORY_BIN_SECONDS
@@ -812,6 +950,10 @@ def _history_from_rows(
                 weight * _overlap(admitted_at, ended, low, high) / HISTORY_BIN_SECONDS
             )
             serving[index] += served
+            if is_project:
+                project_serving[index] += served
+            else:
+                other_serving[index] += served
             if engine is not None:
                 engine_held[engine][index] += share
                 engine_serving[engine][index] += served
@@ -820,7 +962,10 @@ def _history_from_rows(
                 waits[index].append(admitted_at - arrived)
                 if engine is not None:
                     engine_waits[engine][index].append(admitted_at - arrived)
-    block["bins"] = _bin_rows(edges, held, serving, admitted, waits)
+    block["bins"] = _bin_rows(
+        edges, held, serving, admitted, waits,
+        project_serving=project_serving, other_serving=other_serving,
+    )
     block["state"] = "measured"
     if multi:
         block["engines"] = [
@@ -846,10 +991,20 @@ def _bin_rows(
     serving: list[float],
     admitted: list[float],
     waits: list[list[float]],
+    *,
+    project_serving: list[float] | None = None,
+    other_serving: list[float] | None = None,
 ) -> list[dict[str, Any]]:
-    """One entry per history bin, from its accumulated figures."""
-    return [
-        {
+    """One entry per history bin, from its accumulated figures.
+
+    ``project_serving`` and ``other_serving`` split each bin's in-service
+    figure between this project's work and everyone else's, so the strip that
+    draws them keeps the same two-colour split the use bar carries.
+    """
+    split = project_serving is not None and other_serving is not None
+    rows = []
+    for index in range(len(edges) - 1):
+        row: dict[str, Any] = {
             "start": _isoformat(datetime.fromtimestamp(edges[index], UTC)),
             "end": _isoformat(datetime.fromtimestamp(edges[index + 1], UTC)),
             "occupancy": round(0.0 if held[index] is None else held[index], 2),
@@ -858,8 +1013,11 @@ def _bin_rows(
             "gate_wait_p50_s": _bin_percentile(waits[index], 0.5),
             "gate_wait_p95_s": _bin_percentile(waits[index], 0.95),
         }
-        for index in range(len(edges) - 1)
-    ]
+        if split:
+            row["project_in_service"] = round(project_serving[index], 2)
+            row["other_in_service"] = round(other_serving[index], 2)
+        rows.append(row)
+    return rows
 
 
 def _outcomes_from_rows(

@@ -1317,3 +1317,125 @@ def test_the_work_queue_counts_local_requests_by_what_they_wait_for(tmp_path) ->
     (tmp_path / "r-3.json").unlink()
     assert work_queue.read(tmp_path, now)["oldest_ready_seconds"] == 1800.0
     assert work_queue.read(tmp_path / "absent") is None
+
+
+# ── the lane's use, split from other load ────────────────────────────
+
+
+def _split_callers(*, others: bool = True) -> dict[str, Any]:
+    """Four project requests in service, and another caller's load beside them.
+
+    The other caller is named everywhere a row could carry a name -- account,
+    project, session, host and client -- so a render that leaks any of them is
+    caught by searching for the strings rather than by reading the table.
+    """
+    accounts = [dict(_account_row(VIEWER, 2, 4, 4.0, 0.33), is_project=True)]
+    projects = [
+        dict(_project_row(VIEWER, "reckon", 2, 4, 4.0), is_project=True)
+    ]
+    sessions = [
+        dict(_session_row(VIEWER, "reckon", "abcd1234", 4, 4.0), is_project=True)
+    ]
+    other_in_service = 8.0
+    other_waiting = 5.0
+    bins = _bins([0.0] * 29 + [12.0 if others else 4.0])
+    for bin_ in bins["bins"]:
+        bin_["project_in_service"] = 4.0 if bin_["in_service"] else 0.0
+        bin_["other_in_service"] = 8.0 if bin_["in_service"] else 0.0
+    if others:
+        accounts.append(
+            dict(_account_row("zaccount", 1, 8, other_in_service, 0.67),
+                 is_project=False)
+        )
+        projects.append(
+            dict(_project_row("zaccount", "zproject", 1, 8, other_in_service),
+                 is_project=False)
+        )
+        sessions.append(
+            dict(_session_row("zaccount", "zproject", "zzzz9999", 8,
+                              other_in_service),
+                 hosts=["ZOPAQUEHOST"], clients=["zopaqueclient"],
+                 is_project=False)
+        )
+    else:
+        other_in_service = other_waiting = 0.0
+    return {
+        "state": "measured",
+        "window_seconds": 300.0,
+        "window_start": "2026-10-23T04:35:55Z",
+        "window_end": "2026-10-23T04:40:55Z",
+        "basis": "finished requests",
+        "covered": True,
+        "held": 4.0 + other_in_service,
+        "project_load": {"in_service": 4.0, "waiting": 0.0, "requests": 4.0},
+        "other_load": {
+            "in_service": other_in_service,
+            "waiting": other_waiting,
+            "requests": 13.0 if others else 0.0,
+            "longest_wait_s": 300.0 if others else None,
+        },
+        "accounts": accounts,
+        "projects": projects,
+        "callers": sessions,
+        "history": bins,
+        "outcomes": _outcomes(412.0, 3.0, 0.0, 0.0),
+    }
+
+
+def _split_document(*, others: bool = True) -> dict[str, Any]:
+    return {
+        "lane": _lane(),
+        "live": _live(),
+        "callers": _split_callers(others=others),
+        "ledger": LEDGER,
+    }
+
+
+def test_the_use_bar_reads_a_full_gate_with_both_counts_beside_it() -> None:
+    text = lw.render_text(_split_document(), account=VIEWER, width=100)
+
+    assert "100%" in text
+    assert "4 this project" in text
+    assert "8 other" in text
+    assert "░" not in text.split("use")[1].splitlines()[0]
+
+
+def test_the_other_load_line_counts_running_waiting_and_the_longest_wait() -> None:
+    text = lw.render_text(_split_document(), account=VIEWER, width=100)
+
+    line = next(line for line in text.splitlines() if "other load" in line)
+    assert "8 running" in line
+    assert "5 waiting" in line
+    assert "longest wait 5m" in line
+
+
+def test_no_other_callers_name_host_or_client_reaches_the_render() -> None:
+    text = lw.render_text(_split_document(), account=VIEWER, width=100)
+
+    for secret in ("zaccount", "zproject", "zzzz9999", "ZOPAQUEHOST",
+                   "zopaqueclient"):
+        assert secret not in text
+
+
+def test_with_no_other_load_the_bar_and_the_line_read_zero_not_nothing() -> None:
+    text = lw.render_text(_split_document(others=False), account=VIEWER,
+                          width=100)
+
+    assert "33%" in text
+    line = next(line for line in text.splitlines() if "other load" in line)
+    assert "0 running" in line
+    assert "0 waiting" in line
+
+
+def test_the_split_views_render_whole_at_both_page_widths() -> None:
+    for width in (100, 160):
+        output = lw.render(_split_document(), account=VIEWER, width=width)
+        import io
+
+        from rich.console import Console
+
+        buffer = io.StringIO()
+        Console(file=buffer, no_color=True, width=width, highlight=False).print(
+            output, soft_wrap=False
+        )
+        assert all(len(line) <= width for line in buffer.getvalue().splitlines())

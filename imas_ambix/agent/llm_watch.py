@@ -505,6 +505,79 @@ def serving_band(
     )
 
 
+#: The colours the use bar draws its two shares in: this project's work in the
+#: feature colour, every other caller in a mid neutral grey that reads as data
+#: and still recedes.
+PROJECT_MARK = "cyan"
+OTHER_MARK = "bright_black"
+
+
+def _use_bar(project: float, other: float, slots: float | None,
+             cells: int) -> tuple[str, str]:
+    """The gate's use as a two-colour bar, and the percentage it reads.
+
+    The bar's length is every request in service over the gate's width, so a
+    full gate reads 100 percent whoever fills it. The project's share fills
+    from the left in its own colour and the rest of the fill is every other
+    caller's, so the split is visible without a second bar.
+    """
+    total = project + other
+    if slots and slots > 0:
+        share = 100.0 * total / slots
+        fill = min(cells, int(round(cells * total / slots)))
+        mine = min(fill, int(round(cells * project / slots)))
+        figure = f"{min(100.0, share):.0f}%"
+    else:
+        fill, mine, figure = 0, 0, DASH
+    bar = (
+        f"[{PROJECT_MARK}]{'█' * mine}[/]"
+        f"[{OTHER_MARK}]{'█' * (fill - mine)}[/]"
+        f"[dim]{'░' * (cells - fill)}[/]"
+    )
+    return bar, figure
+
+
+def use_bar(
+    callers: dict[str, Any], lane: dict[str, Any], *,
+    width: int = DEFAULT_WIDTH,
+) -> list[object]:
+    """One engine's use of the gate, split between this project and other load.
+
+    The bar counts every request in service, so the detailed rows below can be
+    this project's work alone without the lane reading as quieter than it is.
+    Both counts sit beside the bar, and one line under it gives the other
+    load's own figures: its requests running, those waiting at the gate and the
+    longest wait one of them saw, with no caller named -- not a user, not a
+    host, not a client. The line is drawn at zero rather than disappearing, so
+    an empty lane reads as a measurement rather than as a missing figure.
+    """
+    own, other = callers.get("project_load"), callers.get("other_load")
+    if not isinstance(own, dict) or not isinstance(other, dict):
+        return []
+    mine = _number(own, "in_service") or 0.0
+    theirs = _number(other, "in_service") or 0.0
+    slots = _number(lane.get("router_generation_gate") or {}, "effective_width")
+    cells = bar_width(width) * 3
+    bar, figure = _use_bar(mine, theirs, slots, cells)
+    counts = (
+        f"[{PROJECT_MARK}]{mine:.0f}[/] this project · "
+        f"[{OTHER_MARK}]{theirs:.0f}[/] other"
+    )
+    running = _number(other, "in_service")
+    waiting = _number(other, "waiting")
+    longest = other.get("longest_wait_s")
+    other_line = (
+        f"[bold]other load[/]  "
+        f"[{OTHER_MARK}]{(running or 0.0):.0f}[/] running · "
+        f"[{OTHER_MARK}]{(waiting or 0.0):.0f}[/] waiting · "
+        f"longest wait {fmt_span(longest) if longest is not None else DASH}"
+    )
+    return [
+        Text.from_markup(f"[bold]use[/]  {bar} {figure:>4}  {counts}"),
+        Text.from_markup(other_line),
+    ]
+
+
 def queue_band(queue: dict[str, Any], lane: dict[str, Any]) -> Table:
     """The work lined up for the lane, set under the live row's columns.
 
@@ -631,6 +704,9 @@ def bands(
     live = document.get("live") or {}
     lane = document.get("lane") or {}
     parts: list[object] = [serving_band(lane, live, width=width)]
+    callers = document.get("callers")
+    if isinstance(callers, dict):
+        parts += use_bar(callers, lane, width=width)
     if live.get("state") != "measured":
         reason = live.get("reason") or "no reading"
         parts.append(Text.from_markup(
@@ -716,7 +792,41 @@ def engine_document(
             lane[key] = value
     if entry.get("model"):
         lane["model_id"] = entry["model"]
-    return {**document, "lane": lane, "live": entry.get("live") or {}}
+    scoped = {**document, "lane": lane, "live": entry.get("live") or {}}
+    callers = document.get("callers")
+    if isinstance(callers, dict):
+        scoped["callers"] = _engine_callers(
+            callers, entry.get("engine_id") or entry.get("engine")
+        )
+    return scoped
+
+
+def _engine_callers(
+    callers: dict[str, Any], engine: object
+) -> dict[str, Any]:
+    """The callers level narrowed to one engine's share of the lane's load.
+
+    The use bar is drawn per engine, so each engine's section must read its own
+    in-service time and other load beside the other engines' -- over the same
+    gate width, which the router holds for the lane and not for one engine.
+    A callers block that published no per-engine split is carried through
+    unchanged, which is what a single-engine document already is.
+    """
+    per_engine = callers.get("load_by_engine")
+    if not isinstance(per_engine, list):
+        return callers
+    wanted = _engine_display(engine)
+    # Two engines on one node are told apart by port, so the display form of
+    # each id is what the comparison uses; an unmatched engine keeps the
+    # lane's totals rather than drawing an empty bar.
+    for item in per_engine:
+        if isinstance(item, dict) and _engine_display(item.get("engine")) == wanted:
+            return {
+                **callers,
+                "project_load": item.get("project") or {},
+                "other_load": item.get("other") or {},
+            }
+    return callers
 
 
 def _pressure(entry: dict[str, Any]) -> float:
@@ -911,6 +1021,39 @@ def _wait(value: object) -> str:
     return f"[{ramp(float(value), 5.0, 30.0, inverted=True)}]{float(value):.0f}[/]"
 
 
+def _splits_load(callers: dict[str, Any]) -> bool:
+    """Whether the block publishes the this-project/other-load split."""
+    return (
+        "project_load" in callers
+        or "other_load" in callers
+        or any(
+            isinstance(row, dict) and "is_project" in row
+            for level in ("accounts", "projects", "callers")
+            for row in (callers.get(level) or [])
+        )
+    )
+
+
+def _is_project_row(row: dict[str, Any], viewer: str | None) -> bool:
+    """Whether a caller row belongs to this project.
+
+    The published block carries the flag; a document written before it did, or
+    built by hand, is classified here by the same rule instead of being
+    rendered in full because the flag is absent.
+    """
+    flag = row.get("is_project")
+    if flag is not None:
+        return bool(flag)
+    session = row.get("coordinator_session")
+    if session and str(session).strip():
+        return True
+    if row.get("run_id") and str(row["run_id"]).strip():
+        return True
+    if not viewer:
+        return False
+    return row.get("account") == viewer or row.get("owner") == viewer
+
+
 def accounts_table(
     callers: dict[str, Any], *, account: str | None = None,
     width: int = DEFAULT_WIDTH,
@@ -930,7 +1073,11 @@ def accounts_table(
         return Text.from_markup(
             f"[yellow]unavailable[/][dim] — {escape(str(detail))}[/]"
         )
-    rows = [row for row in (callers.get("accounts") or []) if isinstance(row, dict)]
+    rows = [
+        row for row in (callers.get("accounts") or [])
+        if isinstance(row, dict)
+        and (not _splits_load(callers) or _is_project_row(row, account))
+    ]
     table = flex_table((ACCOUNT_NAME_WIDTH,), 6)
     head(table, ["account", "sessions", "runs", "in use", "per run", "wait s",
                  "share %"])
@@ -971,6 +1118,7 @@ def _detail_rows(
     and not by the session, which is an opaque identifier. Both are sorted
     heaviest first, so the fold below drops the smallest.
     """
+    split = _splits_load(callers)
     if sessions:
         rows = [
             {
@@ -985,6 +1133,7 @@ def _detail_rows(
             }
             for caller in (callers.get("callers") or [])
             if caller.get("account") == account
+            and (not split or _is_project_row(caller, account))
         ]
     else:
         rows = [
@@ -998,7 +1147,8 @@ def _detail_rows(
                 "engine": _dominant_engine(row),
             }
             for row in (callers.get("projects") or [])
-            if row.get("account") == account
+            if row.get("account") and row.get("account") == account
+            and (not split or _is_project_row(row, account))
         ]
     rows.sort(key=lambda row: (-(row.get("held") or 0.0), row["label"]))
     return rows
@@ -1066,6 +1216,41 @@ STRIP_WIDTH = 30
 COUNT_WIDTH = 8
 
 
+def _history_split(callers: dict[str, Any]) -> bool:
+    """Whether the history's bins carry the project/other split."""
+    history = callers.get("history") or {}
+    return any(
+        "other_in_service" in bin_
+        for bin_ in (history.get("bins") or [])
+        if isinstance(bin_, dict)
+    )
+
+
+def _occupancy_strip(bins: list[dict[str, Any]], ceiling: float | None) -> str:
+    """The in-flight strip, keeping the lane's two-colour split.
+
+    A bin's height is every request in service, so the strip counts other load
+    exactly as the use bar does. Its colour says whose the load was: a bin this
+    project filled is drawn in the project's colour, and one that carried
+    another caller's request in the other-load colour, so a reader sees which
+    minutes were someone else's without a second strip. A document that
+    published only the total keeps the single colour it always had.
+    """
+    totals = [float(bin_.get("in_service") or 0.0) for bin_ in bins]
+    levels = spark(totals, ceiling)
+    if not any("other_in_service" in bin_ for bin_ in bins):
+        return f"[bold]{levels}[/]"
+    return "".join(
+        f"[{_bin_mark(bin_)}]{level}[/]"
+        for level, bin_ in zip(levels, bins, strict=True)
+    )
+
+
+def _bin_mark(bin_: dict[str, Any]) -> str:
+    other = float(bin_.get("other_in_service") or 0.0)
+    return OTHER_MARK if other > 0.0 else PROJECT_MARK
+
+
 def _history_rows(
     callers: dict[str, Any], lane: dict[str, Any]
 ) -> list[tuple[str, str, str]] | str:
@@ -1087,10 +1272,8 @@ def _history_rows(
     width = _number(lane.get("router_generation_gate") or {}, "effective_width")
 
     def strips(who: str, bins: list[dict[str, Any]]) -> tuple[str, str, str]:
-        occupancy = [float(bin_.get("in_service") or 0.0) for bin_ in bins]
         waits = [float(bin_.get("gate_wait_p50_s") or 0.0) for bin_ in bins]
-        return (who, f"[bold]{spark(occupancy, width)}[/]",
-                f"[cyan]{spark(waits)}[/]")
+        return (who, _occupancy_strip(bins, width), f"[cyan]{spark(waits)}[/]")
 
     rows = [strips("", bins)]
     for entry in history.get("engines") or []:
@@ -1200,7 +1383,13 @@ def activity_title(callers: dict[str, Any]) -> str:
         _heading(name, (callers.get(key) or {}).get("window_seconds"))
         for name, key in (("strips", "history"), ("counts", "outcomes"))
     ]
-    return f"[bold]activity[/]  [dim]{' · '.join(spans)}[/]"
+    legend = ""
+    if _history_split(callers):
+        legend = (
+            f"  [dim]in flight[/]  [{PROJECT_MARK}]█[/][dim] this project[/]  "
+            f"[{OTHER_MARK}]█[/][dim] other load[/]"
+        )
+    return f"[bold]activity[/]  [dim]{' · '.join(spans)}[/]{legend}"
 
 
 def activity(
