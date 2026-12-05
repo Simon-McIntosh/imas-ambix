@@ -1,19 +1,17 @@
 {
   "added_failure_count": 0,
   "added_failure_ids": [],
-  "completed_at": "",
+  "completed_at": "2026-12-05T18:59:18.109Z",
   "dispatched_at": "2026-12-05T18:32:46Z",
   "findings": [
     {
       "file": "imas_ambix/agent/telemetry_index.py",
-      "id": "ff028de7357",
       "line": 719,
       "severity": "non-blocking",
       "text": "repeated_spans removes only a file whose window is fully contained in another file of the same serve; a second file that overlaps partially (starts inside another file and ends beyond it) is kept whole, so the overlapping instants are still counted twice. The measured fault is full containment and is fixed, but the deliverable's 'each instant of the record is counted once whatever files hold it' is not general."
     },
     {
       "file": "imas_ambix/agent/serving_receipts.py",
-      "id": "fd800023089",
       "line": 468,
       "severity": "non-blocking",
       "text": "claim_record warns on stderr and proceeds when fcntl.flock raises OSError, so on a filesystem without advisory locks a second recorder is still admitted and can write the repeated series; this is a deliberate durability-over-completeness choice and is documented, but it means the source-side guard is not universal."
@@ -42,6 +40,6 @@
   },
   "status": "parsed",
   "times_source": "run-record",
-  "timestamp": "2026-12-05T19:01:05.531202+00:00",
+  "timestamp": "2026-12-05T19:01:24.637209+00:00",
   "total": 113
 }
