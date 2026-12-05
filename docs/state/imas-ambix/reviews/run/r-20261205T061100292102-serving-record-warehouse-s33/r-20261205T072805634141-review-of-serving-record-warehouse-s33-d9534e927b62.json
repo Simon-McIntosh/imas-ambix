@@ -1,0 +1,46 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failures_note": "The reviewed run records after_suite at d9534e92 with failure_count 0 and failure_ids [] in gate.log (66 passed, EXIT=0) and no baseline_suite arm; with no baseline arm the added failures are the after arm's failures, which are none. negative_control.log at the same revision reports 2 failed / 64 passed at EXIT=1 and names exactly tests/test_agent_caller_owners.py::test_a_later_publication_still_names_the_owner_of_the_same_connection and ::test_a_published_document_lists_an_unread_host_with_its_reason, which are the node's own declared mutation and not added failures.",
+  "call_sites": [
+    "imas_ambix/agent/cli.py:3829",
+    "imas_ambix/agent/live_panel.py:956"
+  ],
+  "completed_at": "2026-12-05T07:38:47.508Z",
+  "dispatched_at": "2026-12-05T07:28:30Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/lane_callers.py",
+      "line": 612,
+      "severity": "non-blocking",
+      "text": "publish_callers_document's unreadable-record fallback (`if page is None: page = refresh_map(...)`) is new code with no test; no publication test drives a record that cannot be read, so an edit that dropped this branch would leave `page` None and the command's response at cli.py:3848 (`page['state']`) would raise instead of reporting the map."
+    }
+  ],
+  "item_verdicts": {
+    "diff": "read commit by commit against the prior reviewed head b33ea93: the single gained commit d9534e92 touches one file and is a faithful refactor -- record_blocks gains an owners_from_rows hook invoked after its own bounded read at lane_callers.py:464, and publish_callers_document drops its duplicate composition and reads its blocks from record_blocks (lanes 609-621); the refresh still happens once per publication with the same chosen hosts, and the unreadable-record path still returns the same three unavailable blocks and still refreshes the map for the configured or named hosts.",
+    "done_when": "read; the done_when asks for two publications more than one lifetime apart carrying an owner for the same unkeyed connection, an unread configured host listed with its reason with its callers unknown, and a live ten-minute cadence whose map age never exceeds its lifetime; tests/test_agent_caller_owners.py:382 and :415 assert the first two, and the reviewed manifest quotes live-readings.json with a maximum age of 61.1 s against 180 s.",
+    "goal": "read; the node goal is a connection-owner map that stays inside its lifetime for as long as the callers document is published and covers every configured host, and the commit under review (d9534e92) preserves that at imas_ambix/agent/lane_callers.py:609 by composing the document from record_blocks while the map is still refreshed once per publication via owners_from_rows.",
+    "manifest": "read; it records 66 passed at d9534e92 with EXIT=0 in gate.log, 81 passed in gate_wide.log, the declared negative control red at 2 failed / 64 passed EXIT=1 naming the two publication tests, a green whole-tree ruff run, and ten live map-age readings with a maximum of 61.1 s.",
+    "write_paths": "read; the declared paths are imas_ambix/agent/caller_owners.py, imas_ambix/agent/lane_callers.py, tests/test_agent_caller_owners.py and tests/test_lane_callers.py; the commit under review changes only imas_ambix/agent/lane_callers.py, inside them."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node goal is a connection-owner map that stays within its lifetime while the callers document is published and covers every configured host; the gained commit d9534e92 preserves it at imas_ambix/agent/lane_callers.py:609, where the document is now composed from record_blocks while the map is still refreshed once per publication through owners_from_rows.\nVERDICT done_when: read; tests/test_agent_caller_owners.py:382 and :415 assert the two-publication owner and the unread-host-with-reason cases, and the manifest quotes live-readings.json at a maximum map age of 61.1 s against a 180 s lifetime.\nVERDICT write_paths: read; the declared paths are caller_owners.py, lane_callers.py, tests/test_agent_caller_owners.py and tests/test_lane_callers.py, and the gained commit touches only imas_ambix/agent/lane_callers.py, inside them.\nVERDICT manifest: read; it records 66 passed at d9534e92 with EXIT=0 in gate.log, 81 passed in gate_wide.log, the declared negative control at 2 failed / 64 passed EXIT=1 naming the two publication tests, a green whole-tree lint, and ten live map-age readings with a maximum of 61.1 s.\nVERDICT diff: read the single gained commit over base b33ea93; it adds owners_from_rows to record_blocks at lane_callers.py:434 and calls it at :464 after the read, and removes the duplicated block composition from publish_callers_document at :609-621, keeping the refresh, the chosen hosts and the unreadable-record blocks unchanged.\nCALL_SITES: imas_ambix/agent/cli.py:3829, imas_ambix/agent/live_panel.py:956\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: imas_ambix/agent/lane_callers.py:609 composes the document from record_blocks while owners_from_rows at :599 still refreshes the map exactly once per publication, so freshness remains a property of publishing.\nSCORE evidence: 19\nJUSTIFICATION evidence: gate.log records revision d9534e92 and 66 passed at EXIT=0, negative_control.log records the two called-for test ids failing at EXIT=1, and the manifest quotes the ten live readings with their maximum age.\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: the gained commit changes only imas_ambix/agent/lane_callers.py, which is inside the section's declared write paths.\nSCORE durability: 17\nJUSTIFICATION durability: tests/test_agent_caller_owners.py:382 compares a literal owner against a separately read map, so dropping owners_from_rows reddens it, but the unreadable-record branch added at imas_ambix/agent/lane_callers.py:612 has no test.\nSCORE fit: 19\nJUSTIFICATION fit: imas_ambix/agent/lane_callers.py:434 follows the module's keyword-only injected-callable idiom (compare the run and resolve_user parameters at :555) and imports Callable/Sequence under TYPE_CHECKING at :105-106 with postponed annotations.\nSCORE reuse: 20\nJUSTIFICATION reuse: the commit removes the duplicate composition and extends the owning mechanism, record_blocks at imas_ambix/agent/lane_callers.py:424, rather than forking it.\nFINDING imas_ambix/agent/lane_callers.py:612 non-blocking: the new unreadable-record fallback (`if page is None: page = refresh_map(...)`) is untested; no publication test drives a record that cannot be read, so an edit that dropped the branch would leave page None and cli.py:3848's `page['state']` would raise instead of reporting the map.",
+  "review_run_id": "r-20261205T072805634141-review-of-serving-record-warehouse-s33-d9534e927b62",
+  "reviewed_base_sha": "b33ea93fbdfab20c0a6820327735203c1225bddb",
+  "reviewed_commit": "d9534e927b625934176b6b75be6cca24a1cbbddf",
+  "reviewed_head_sha": "d9534e927b625934176b6b75be6cca24a1cbbddf",
+  "reviewed_run_id": "r-20261205T061100292102-serving-record-warehouse-s33",
+  "scores": {
+    "durability": 17,
+    "evidence": 19,
+    "fit": 19,
+    "goal_fidelity": 19,
+    "reuse": 20,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "subject": "run",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T07:39:14.385079+00:00",
+  "total": 114
+}
