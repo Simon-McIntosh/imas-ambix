@@ -1,0 +1,38 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "2026-12-05T03:52:07.411Z",
+  "dispatched_at": "2026-12-05T03:36:10Z",
+  "findings": [
+    {
+      "file": "docs/figures/serving-record-warehouse/serving-record-warehouse-s26/ledger_windows_over_the_record.py",
+      "line": 81,
+      "severity": "non-blocking",
+      "summary": "The left panel's dotted vertical marker at the first receipt (20 November, rendered at x=417) and the right panel's identical dotted marker at the segment boundary (19 November, line 95) share the same colour, width and ':' dash, and only the right one is labelled. The left marker's render position sits 3 px from the right edge of the '19 Nov' tick label's text (label ends x=414), so a reader can tie it to 19 November - the exact distinction the figure exists to make. The zoom panel, its annotation and the caption resolve the ambiguity, so the figure remains readable; different styling for the two markers, or a direct label on the left one, would remove the doubt."
+    },
+    {
+      "file": "docs/figures/serving-record-warehouse/serving-record-warehouse-s26/ledger_windows_over_the_record.py",
+      "line": null,
+      "severity": "non-blocking",
+      "summary": "The receipt record's extent line is drawn in the same grey (#929292) as the pre-rebuild week row's bar, giving one colour two meanings: the raw record and a compared configuration. They sit on separate rows and differ in shape (line versus bar), so no reader is misled, but a neutral tone for the extent line would keep the compared row's grey unambiguous."
+    }
+  ],
+  "project": "imas-ambix",
+  "review_run_id": "r-20261205T033253286715-review-of-serving-record-warehouse-s26-d7f2232a222b-figure",
+  "reviewed_base_sha": "77b1c1f0311bae07c4a6ab0e4304e493e85d1d0c",
+  "reviewed_head_sha": "d7f2232a222b6b5cef0069642e62dd165a80f3f2",
+  "reviewed_run_id": "r-20261204T154743391980-serving-record-warehouse-s26",
+  "rubric": "figure",
+  "rubric_items": {
+    "contrast": "pass: white on the blue bars (#2b6cb0) measures 5.4:1, near-black on the grey bar (#1a1a1a on #929292) 5.6:1, and the dark annotation on white (#4a4a4a) 8.9:1 - all above 4.5:1.",
+    "data_ink": "pass: the ink is data - three solid bars, one horizontal extent line for the receipt record, two dotted vertical markers and their direct labels; no gradient, texture or decorative fill, and the bars carry uniform measured colour (#2b6cb0 and #929292).",
+    "decoration": "pass: no gridlines and no background fill; both panels have their top and right spines removed and the right panel its left spine too, so only the two date axes and the left panel's row axis carry a scale.",
+    "label_collision": "pass: no ink reaches any canvas edge (measured margins 19 px left, 22 px right, 22 px top and bottom), so nothing is clipped; no two text blocks overlap - the closest pair is the right panel's tick labels and its x-axis label, separated by 9 px; and no direct label sits on data.",
+    "legibility": "pass: at a glance the four rows read cleanly - the month row (15.09 d) spans the whole receipt record, the rebuilt week row (7.00 d) its last seven days, and the pre-rebuild week row (2.43 d) its last two and a half - each duration labelled in place on its own bar, with the right panel isolating the 19/20 November boundary.",
+    "table_form": "pass: the subject is how far each ledger row's covered window reaches against the receipt record's own extent, so a bar chart on a shared date axis is the right form; a table would lose the overlap of the month row with the record that the figure exists to show."
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T03:57:31.627373+00:00",
+  "total": null
+}
