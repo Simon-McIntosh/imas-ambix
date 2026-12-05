@@ -1,0 +1,86 @@
+<section class="evidence-fragment" data-reckon="evidence" id="srw-watch-ledger-spans-the-whole-record">
+  <header>
+    <h3>The watch ledger spans every day the receipts record</h3>
+    <p class="meta">
+      Node <code>serving-record-warehouse-s26</code> &middot;
+      run <code>r-20261204T154743391980-serving-record-warehouse-s26</code>,
+      date 2026-12-05 &middot;
+      worktree <code>imas-ambix-0405601943d2/6b201041-123a-486c-8164-a92bd7c3784c/serving-record-warehouse-s26</code>
+    </p>
+  </header>
+
+  <p>
+    The live watch index held only the tail of the record, so the published
+    document's week row covered 2.434 days and it emitted no month row at all.
+    This node rebuilt the index from every daily receipt file under
+    <code>/work/projects/imas_gpu/agents/receipts/</code>, trimmed it to the
+    index bound, and installed it in place. The ingest service's own next tick
+    published a document whose week row covers 7.000 days and whose month row
+    covers 15.089 days.
+  </p>
+
+  <h4>Captured before the rebuild</h4>
+  <p>
+    The published <code>~/public/imas-ambix/watch.json</code> was copied to
+    <code>.s26-build/watch.captured.json</code> at
+    <code>2026-12-05T01:24:35Z</code>. Its week row covered
+    <code>210,266.69 s</code> (2.434 d): 7,092,718,980 prompt tokens,
+    6,685,575,936 cached, 62,210,976 completion, <strong>$207.50</strong>. It
+    carried no month row.
+  </p>
+
+  <h4>Published after the rebuild</h4>
+  <p>
+    At <code>2026-12-05T02:08:26Z</code> the same document carried a week row
+    covering <code>604,797.07 s</code> (7.000 d) at 16,966,830,994 prompt,
+    16,190,087,168 cached, 157,897,458 completion, <strong>$504.20</strong>,
+    and a month row covering <code>1,303,695.74 s</code> (15.089 d) at
+    38,153,035,834 prompt, 36,344,605,696 cached, 268,789,710 completion,
+    <strong>$1,056.92</strong>.
+  </p>
+
+  <h4>Independent comparison</h4>
+  <p>
+    A separate script, run as a <code>rigel</code> job (1360947), read only the
+    daily receipt files and differenced each engine job's cumulative counters
+    between the last receipt at or before the window's start and the last at or
+    before the document's own <code>published_at</code>. It reproduces all six
+    quantities to <strong>0.000%</strong>: week prompt 16,966,830,994, cached
+    16,190,087,168, completion 157,897,458; month prompt 38,153,035,834, and
+    the same for cached and completion, with the month's opening receipt at
+    <code>2026-11-20T00:00:05.826767Z</code>.
+  </p>
+
+  <h4>Coverage begins on 20 November, not 19</h4>
+  <p>
+    The earliest daily segment is named
+    <code>deepseek-v4-1-flash-1294597.20261119.jsonl</code>, but its first row
+    is stamped <code>2026-11-20T00:00:05.826767Z</code> and no receipt anywhere
+    carries a 19 November stamp. The month row therefore begins at the record's
+    first receipt and covers 15.089 days; coverage was not padded back by a day
+    to match the segment's name. The index's oldest durable rollup hour,
+    <code>498648</code>, is <code>2026-11-20T00:00Z</code>, so the rebuild
+    reached the whole record.
+  </p>
+
+  <figure>
+    <img src="/imas-ambix/figures/serving-record-warehouse/serving-record-warehouse-s26/ledger-windows-over-the-record.svg" alt="Left: the record runs from 20 November to 5 December; the month row spans it, the week row seven days, and the row published before the rebuild 2.43 days. Right: the segment's name says 19 November while its first receipt is stamped 20 November 00:00:05.">
+    <figcaption>The record's extent against the ledger rows, from the two
+    documents' own covered seconds. The month row begins at the first receipt,
+    not at the segment's name.</figcaption>
+  </figure>
+
+  <h4>Control, and what ran where</h4>
+  <p>
+    The same comparison against the captured copy fails on coverage: it has no
+    month row, and its week row spans 2.434 days against 7.000, with a prompt
+    total 58.2% short of the independent figure. The rebuild (job 1360846) and
+    the window pass (job 1360947) each ran on
+    <code>rigel</code>, never on the fleet node. The trim removed no rows
+    (892,518,400 bytes against a 1,000,000,000-byte limit: 82,713 samples,
+    17,445 hourly rollups, 32,936 durable rollups). The ingest service was
+    restarted by the fleet supervisor after the coordinator printed its pid
+    (1863909) and signalled it once; the serve and router jobs were not
+    touched.
+  </p>
+</section>

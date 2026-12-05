@@ -192,6 +192,71 @@
     <p>Run <code>r-20261204T154739444961-serving-record-warehouse-s25</code> landed after the landing pass measured its suite at base and head.</p>
   </section>
 
+<section id="serving-record-warehouse-s26" data-evidence-origin="append">
+    <h2>s26 landed</h2>
+    <p><strong>What changed.</strong> The live watch index was rebuilt from every daily receipt file under <code>/work/projects/imas_gpu/agents/receipts/</code>, not from the live record's tail, and installed in place. The published <code>~/public/imas-ambix/watch.json</code> before the rebuild carried an hour, a day and a week row and <em>no month row</em> — its week row covered 2.434 days. After the rebuild and the first tick it carries a week row covering 7.000 days and a month row covering 15.089 days, and each row's prompt, cached and completion tokens equal to 0.000% the difference of the engine's cumulative counters between the first and last receipt of the same span, computed independently from the receipt files. The pre-rebuild document was captured first, and the same comparison against that capture fails on coverage.</p>
+
+    <h3>The published document as captured before the rebuild</h3>
+    <p>Captured at <code>2026-12-05T01:24:35Z</code> into <code>.s26-build/watch.captured.json</code>, 23,853 bytes. Its ledger held three rows and no month row:</p>
+    <table>
+      <thead>
+        <tr><th>row</th><th>coverage</th><th>prompt tokens</th><th>cached tokens</th><th>completion tokens</th><th>cost</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1 hour</td><td>3,594.91 s</td><td>327,323,129</td><td>321,902,336</td><td>1,644,541</td><td>$8.47</td></tr>
+        <tr><td>1 day</td><td>86,394.91 s</td><td>3,559,759,327</td><td>3,345,192,912</td><td>30,956,626</td><td>$107.69</td></tr>
+        <tr><td>1 week</td><td>210,266.69 s = 2.434 d</td><td>7,092,718,980</td><td>6,685,575,936</td><td>62,210,976</td><td>$207.50</td></tr>
+        <tr><td>1 month</td><td colspan="5">absent — the live index held only the record's tail, so no month row was emitted</td></tr>
+      </tbody>
+    </table>
+
+    <h3>The published document after the rebuild</h3>
+    <p>Rendered at <code>2026-12-05T02:08:26Z</code> by the restarted ingest service from the rebuilt index (<code>compute_seconds</code> 1.97, index <code>/tmp/39486-fleet/ambix/watch-index.sqlite3</code>, last ingest 2 s earlier):</p>
+    <table>
+      <thead>
+        <tr><th>row</th><th>coverage</th><th>prompt tokens</th><th>cached tokens</th><th>completion tokens</th><th>cost</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1 week</td><td>604,797.07 s = 7.000 d</td><td>16,966,830,994</td><td>16,190,087,168</td><td>157,897,458</td><td>$504.20</td></tr>
+        <tr><td>1 month</td><td>1,303,695.74 s = 15.089 d</td><td>38,153,035,834</td><td>36,344,605,696</td><td>268,789,710</td><td>$1,056.92</td></tr>
+      </tbody>
+    </table>
+
+    <h3>The independent comparison, straight from the receipt files</h3>
+    <p>A second pass read only the daily receipt files and the live record, grouped their cumulative engine counters by engine job. It took the counter at the last receipt at or before each window's start and at the last receipt at or before <code>now</code>, and differenced them. It ran as a <code>rigel</code> job (1360947, node <code>98dci4-clu-2015</code>, 13 s) at <code>now = 1796436506</code>, the published document's own <code>published_at</code>; the last receipt it read is stamped <code>2026-12-05T02:08:21.566362Z</code>. One engine job contributes in both windows.</p>
+    <table>
+      <thead>
+        <tr><th>window</th><th>opening receipt</th><th>prompt tokens</th><th>cached tokens</th><th>completion tokens</th><th>difference from the published row</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>week</td><td><code>2026-11-28T02:08:23.479836Z</code></td><td>16,966,830,994</td><td>16,190,087,168</td><td>157,897,458</td><td>0.000% / 0.000% / 0.000%</td></tr>
+        <tr><td>month</td><td><code>2026-11-20T00:00:05.826767Z</code></td><td>38,153,035,834</td><td>36,344,605,696</td><td>268,789,710</td><td>0.000% / 0.000% / 0.000%</td></tr>
+      </tbody>
+    </table>
+
+    <h3>The record begins on 20 November, and the earliest segment is named 19 November</h3>
+    <p>The earliest daily segment is <code>deepseek-v4-1-flash-1294597.20261119.jsonl</code>. Its first row is stamped <code>2026-11-20T00:00:05.826767Z</code> and its last <code>2026-11-20T23:59:56.969212Z</code>; no row in any segment or tier carries a <code>2026-11-19</code> stamp. The month row therefore begins at the first receipt the files actually hold — 20 November 00:00:05.8, 15.089 days — and the ledger does not pad its coverage back by a day to the segment's name. The index's own oldest durable rollup hour is <code>498648</code>, which is <code>2026-11-20T00:00Z</code>: the rebuild reached the whole record, not part of it.</p>
+
+    <figure>
+      <img src="/imas-ambix/figures/serving-record-warehouse/serving-record-warehouse-s26/ledger-windows-over-the-record.svg" alt="Left: the receipt record runs from its first receipt on 20 November to the last one read on 5 December; the month row spans all of it, the week row seven days, and the row published before the rebuild 2.43 days. Right: a zoom on the segment boundary, where the segment's name says 19 November and the first receipt is stamped 20 November 00:00:05, with nothing on the 19th.">
+      <figcaption>The record's whole extent against the ledger rows, drawn from the
+      two published documents' own covered seconds and the receipts the
+      independent pass read. Left: the month row spans the record (15.09 d), the
+      week row seven days, and the week row published before the rebuild 2.43 d.
+      Right: the earliest segment is named for 19 November, but its first receipt
+      is stamped <code>2026-11-20T00:00:05</code>; no receipt carries a 19
+      November stamp, so the month row begins at the receipt and its coverage is
+      the record's, not the segment name's.</figcaption>
+    </figure>
+
+    <h3>Negative control</h3>
+    <p>The same comparison against the captured copy fails on coverage. The capture has no month row at all, and its week row covers 2.434 days against the week's 7.000, so neither window it holds can be compared over the span the criterion names. Against the independent week figure its prompt total is 58.2% short (7,092,718,980 against 16,966,830,994) — far outside 2% — which is what a document built from the record's tail should look like. <strong>The control is exempted from this node only by having no month span to compare; it is not a second passing measurement.</strong></p>
+
+    <h3>How it was built and installed</h3>
+    <p>The rebuild ran as a <code>rigel</code> job (1360846, node <code>98dci4-clu-2011</code>, EXIT=0), never on the fleet node: it read every receipt file under that directory, wrote a fresh index, and trimmed it to the index bound. The trim removed nothing — 892,518,400 bytes against a 1,000,000,000-byte limit — and left 82,713 samples, 17,445 hourly rollups and 32,936 durable rollups. The build's own cross-check, differencing each engine run's counters across the ledger windows, agreed with its rendered rows to 0.0004% on the week's prompt and cached totals and 0.037% on its completion total, and to 0.000% on all three month totals. The independent pass above is a separate script with a different window rule, and it reproduces all six quantities exactly.</p>
+    <p>The rebuilt file was staged on the fleet node's local disk and its sha256 verified before use. The ingest service's pid was printed first (1863909), signalled once with SIGTERM, and confirmed gone; the staged file was then moved into place after its <code>-wal</code> and <code>-shm</code> were removed. The fleet supervisor restarted the declared service on its own 6 s later; no service was launched by hand, and the serve and router jobs were not touched. The first tick re-read all 19 sources and caught up (<code>skipped=0</code>, <code>inserted=221</code>, <code>duplicate=0</code>, <code>malformed</code> zero too), and the publish that followed is the document quoted above.</p>
+</section>
+
   <section id="serving-record-warehouse-s27" data-evidence-origin="append">
     <h2>s27 landed</h2>
     <p>Run <code>r-20261204T154745320701-serving-record-warehouse-s27</code> landed after the landing pass measured its suite at base and head.</p>
