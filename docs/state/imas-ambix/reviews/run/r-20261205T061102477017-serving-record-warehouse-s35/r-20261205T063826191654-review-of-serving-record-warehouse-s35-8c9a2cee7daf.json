@@ -1,0 +1,66 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/agent/router.py:4092",
+    "imas_ambix/agent/cli.py:2547",
+    "imas_ambix/agent/request_receipts.py:198",
+    "imas_ambix/agent/clive.py:44"
+  ],
+  "completed_at": "2026-12-05T06:59:31.610Z",
+  "dispatched_at": "2026-12-05T06:45:14Z",
+  "findings": [
+    {
+      "file": "tests/test_request_receipts.py",
+      "line": 1659,
+      "severity": "non-blocking",
+      "summary": "The 'assert export in script' check does not uniquely attribute the bare-path exports to their path: 'export ANTHROPIC_API_KEY=\"$KEY\"' also appears in the shared pre-branch block at imas_ambix/agent/clive.py:949, so deleting the local- or hybrid-branch bare export would leave clive-local-bare and clive-hybrid-bare green. The placeholder-recognition assertion at line 1664 is unaffected and remains the deliverable's guard."
+    },
+    {
+      "file": "logs/base-arm.log",
+      "line": 1,
+      "severity": "non-blocking",
+      "summary": "The done_when's negative control ('the base revision's case still passes with the placeholder removed') is not demonstrated: base-arm.log shows the base case passing unmutated (no mutation header), and the manifest's evidence_inputs states the base case would actually fail under the stricter reading; the plan's premise holds only for the path-attribution sense (the hybrid placeholder is not emitted by the default launcher), which the 'audit:' line does show."
+    },
+    {
+      "file": "logs/head.log",
+      "line": 1,
+      "severity": "non-blocking",
+      "summary": "head.log's first line stamps revision a6ce26947 (the base) while the run executed the new working-tree tests (5 launcher_launch_path cases that do not exist at the base); the log therefore names a revision other than the reviewed head 8c9a2cee, so a later reader cannot confirm from the stamp alone that the gate ran the landed commit."
+    }
+  ],
+  "item_verdicts": {
+    "call_sites": "Verified the test exercises request_receipts.caller_identity, reached in production at imas_ambix/agent/router.py:4092, and clive.generate_clive_script, reached at imas_ambix/agent/cli.py:2547.",
+    "diff": "Read commit 8c9a2cee7 against base a6ce26947: it replaces test_every_placeholder_the_launcher_sets_names_no_account with a five-case parametrization and a _launcher_key helper, adding 47 and removing 13 lines in the single test file.",
+    "done_when": "The done_when's 'passes at head and fails when that path's placeholder is removed' is shown in head.log and the two mutation logs, but its negative control (base case passes with the placeholder removed) is not shown; base-arm.log:1 runs the base case unmutated and the manifest's evidence_inputs states the base case would in fact fail under that reading.",
+    "goal": "The node goal (plan section 35) is a placeholder case whose verdict depends on the placeholder being recognised; tests/test_request_receipts.py:1621-1667 delivers one case per launch path and its verdict flips on the recognised set.",
+    "manifest": "Read the reviewed manifest: it states status complete, commit 8c9a2cee7, changed_path tests/test_request_receipts.py, the literal gate command, and the three test logs; its evidence_inputs honestly records that the plan's 'passes whether or not recognised' premise holds only for the path-attribution reading.",
+    "write_paths": "Read the declared write paths tests/test_request_receipts.py and tests/test_agent_router.py; the diff changes only tests/test_request_receipts.py, inside scope."
+  },
+  "justifications": {
+    "durability": "removing clive-no-auth from PLACEHOLDER_API_KEYS, request_receipts.py:118, reds tests/test_request_receipts.py:1664 for four paths, and removing clive reds the hybrid path, so the assertion names the condition it fails on.",
+    "evidence": "tests/test_request_receipts.py:1659 plus the recorded head.log (5 passed) and mutation-clive.log / mutation-clivenoauth.log (1 and 4 failed) show both halves of the done_when's per-path requirement, but base-arm.log:1 runs the base case unmutated, so the stated 'passes with the placeholder removed' negative control is not demonstrated.",
+    "fit": "tests/test_request_receipts.py:1616 follows the module's per-case style and introduces no plan, sprint or ticket identifier.",
+    "goal_fidelity": "tests/test_request_receipts.py:1664 asserts the launcher's own token yields no account and no source, so the case's verdict flips when the placeholder leaves the recognised set, as the mutation logs show.",
+    "reuse": "a capability search over imas_ambix/ and tests/ for a launcher KEY extractor or a placeholder-set reader found only PLACEHOLDER_API_KEYS at imas_ambix/agent/request_receipts.py:118, which the new case reads rather than duplicates; _launcher_key is test-local and has no owner to extend.",
+    "scope_discipline": "the only changed path is tests/test_request_receipts.py, one of the node's two declared write paths; no router or production file is touched."
+  },
+  "notes": "The reviewed run's manifest carries no baseline_suite/after_suite JSON; the after arm, logs/full-file.log, records 52 passed at EXIT=0, and no base full-file log exists, so added_failure_count is 0 (no failure ids added).",
+  "project": "imas-ambix",
+  "review_run_id": "r-20261205T063826191654-review-of-serving-record-warehouse-s35-8c9a2cee7daf",
+  "reviewed_base_sha": "a6ce2694784302217a4e6f9f76192e434787c6f7",
+  "reviewed_head_sha": "8c9a2cee7daf19e3fe8cab0decc553d524c098a5",
+  "reviewed_run_id": "r-20261205T061102477017-serving-record-warehouse-s35",
+  "scores": {
+    "durability": 18,
+    "evidence": 14,
+    "fit": 18,
+    "goal_fidelity": 18,
+    "reuse": 19,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T06:59:51.828816+00:00",
+  "total": 107
+}
