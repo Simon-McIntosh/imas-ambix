@@ -2324,3 +2324,61 @@ def test_rebuild_drops_the_durable_summaries_and_reproduces_the_record(
         assert index.partitioned_total(
             "engine.prompt_tokens", _at(0), _at(3 * 86400)
         ).total == expected
+
+
+def _daily_rows(day_start: float, hours: float, every: float = 300.0) -> list[dict]:
+    """Recorder rows for *hours* of one day, one every *every* seconds."""
+    count = int(hours * 3600 // every)
+    return [
+        _row(day_start + number * every, num_requests_running=6.0 + number % 3)
+        for number in range(count)
+    ]
+
+
+def test_one_window_held_in_two_files_is_counted_once(tmp_path):
+    """A daily file repeating an earlier file's opening hours adds nothing.
+
+    Two files of one serve carry the same readings over the repeated stretch,
+    and a ledger counting both counts that stretch twice: the span a mean is
+    compared with doubles, and the cumulative counters are differenced once
+    per file. The repeated file is the same fixture with the repeat removed.
+    """
+    day = 86400.0
+    morning = _daily_rows(0.0, 24.0)
+    repeated = tmp_path / "both"
+    repeated.mkdir()
+    once = tmp_path / "once"
+    once.mkdir()
+    first = repeated / "deepseek-v4-flash-1262921.20260920.jsonl"
+    _write(first, morning)
+    second = repeated / "deepseek-v4-flash-1262921.20260921.jsonl"
+    _write(second, _daily_rows(0.0, 10.0))
+    _write(once / first.name, morning)
+    for folder in (repeated, once):
+        (folder / "deepseek-v4-flash-1262921.minute.jsonl").unlink(missing_ok=True)
+
+    def ledger(folder: Path, name: str) -> tuple:
+        index_path = tmp_path / f"{name}.db"
+        with TelemetryIndex(index_path) as index:
+            index.ingest(discover(folder, "deepseek-v4-flash-1262921.*.jsonl"))
+            covered = index.time_weighted_means_with_coverage(
+                ["num_requests_running"], _at(0), _at(day)
+            )["num_requests_running"][2]
+            prompt = index.partitioned_total("engine.prompt_tokens", _at(0), _at(day))
+            generation = index.partitioned_total(
+                "engine.generation_tokens", _at(0), _at(day)
+            )
+            return (
+                index.sample_count(),
+                prompt.total,
+                generation.total,
+                covered,
+                prompt.spans,
+            )
+
+    with_repeat = ledger(repeated, "repeat")
+    without = ledger(once, "plain")
+
+    assert with_repeat == without
+    assert with_repeat[3] <= day
+    assert _at(day) - _at(0) == day
