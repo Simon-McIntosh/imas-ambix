@@ -1,0 +1,51 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failures_note": "The reviewed manifest records after_suite at b33ea93f with failure_count 0 and failure_ids [], and records no baseline_suite arm, so no baseline/after pair exists and the added failures are the after arm's failures, which are none; gate.log at that revision reports 66 passed with EXIT=0 and negative_control.log shows the negative control's two named ids failing at EXIT=1.",
+  "call_sites": [
+    "imas_ambix/agent/cli.py:3829"
+  ],
+  "completed_at": "2026-12-05T07:09:49.099Z",
+  "dispatched_at": "2026-12-05T06:56:58Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/lane_callers.py",
+      "line": 597,
+      "severity": "non-blocking",
+      "text": "publish_callers_document rebuilds the callers/history/outcomes blocks and their unavailable fallback that record_blocks already composes at lane_callers.py:428, whose docstring states a document builder calls it rather than the blocks separately; the two copies can drift and the owning mechanism is duplicated."
+    },
+    {
+      "file": "imas_ambix/agent/cli.py",
+      "line": 3829,
+      "severity": "non-blocking",
+      "text": "the caller-owners command rewiring is outside the section's declared write paths (caller_owners.py, lane_callers.py and the two test files), so the landed diff carries an undeclared edit even though it is the minimal wiring the goal implies."
+    }
+  ],
+  "item_verdicts": {
+    "diff": "read the single commit b33ea93fb against a6ce2694; one commit, three paths: it adds publish_callers_document to lane_callers.py, replaces the caller-owners command's inline refresh/compose body with a call to it at cli.py:3829, and adds two tests to tests/test_agent_caller_owners.py.",
+    "done_when": "read; tests/test_agent_caller_owners.py:360 asserts an owner survives a second publication past the 180 s lifetime and :390 asserts an unread configured host is listed with its reason with its callers unknown; live-readings.json records ten live readings (max age 61.1 s against 180 s) with one host read and one unread with its reason.",
+    "goal": "read; lane_callers.py:535 refreshes the map immediately before the document is composed and written, so the one publication path never publishes an owner map it did not just refresh, and every chosen host is written to it.",
+    "manifest": "read; it records 66 passed at b33ea93f with EXIT=0 in gate.log, a red negative control (2 failed, EXIT=1) in negative_control.log, a green whole-tree lint, and the ten live map-age readings with their hosts' read/unread states.",
+    "write_paths": "read; the declared paths are caller_owners.py, lane_callers.py, tests/test_agent_caller_owners.py and tests/test_lane_callers.py, and the delivered diff touches lane_callers.py and the test file but also imas_ambix/agent/cli.py:3829, outside them."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the section's goal is that the connection-owner map stays fresh while the callers document is published; imas_ambix/agent/lane_callers.py:535 adds publish_callers_document, which refreshes the map immediately before composing and writing the document, so the publication path never serves owners from an earlier command's page.\nVERDICT done_when: the done_when asks for a document published twice more than one lifetime apart carrying the same owner both times, an unread configured host listed with its reason and its callers reading unknown, and a ten-minute live cadence whose map age never exceeds 180 s; tests/test_agent_caller_owners.py:360 and :390 assert the first two, and live-readings.json plus negative_control.log record the third.\nVERDICT write_paths: read the declared paths (caller_owners.py, lane_callers.py, tests/test_agent_caller_owners.py, tests/test_lane_callers.py); the diff touches lane_callers.py and the test file, and also imas_ambix/agent/cli.py:3829, which is outside them.\nVERDICT manifest: read; it records 66 passed at b33ea93fb with EXIT=0 in gate.log, a red negative control (2 failed, EXIT=1) in negative_control.log, the 81-test neighbourhood run, a green whole-tree lint, and ten live map-age readings whose maximum is 61.1 s against a 180 s lifetime.\nVERDICT diff: read the single commit b33ea93fb against a6ce2694; it adds publish_callers_document to lane_callers.py, replaces the caller-owners command's inline refresh/compose/ write body with a call to it at cli.py:3829, and adds two tests in tests/test_agent_caller_owners.py.\nCALL_SITES: imas_ambix/agent/cli.py:3829\nSCORE goal_fidelity: 15\nJUSTIFICATION goal_fidelity: lane_callers.py:535 refreshes the map inside every publication, but the manifest states no service publishes the document today, so live freshness still rests on an external timer the node did not deliver.\nSCORE evidence: 17\nJUSTIFICATION evidence: gate.log records revision b33ea93fb and 66 passed with EXIT=0, and live-readings.json records ten readings with a maximum age of 61.1 s against the 180 s lifetime.\nSCORE scope_discipline: 12\nJUSTIFICATION scope_discipline: imas_ambix/agent/cli.py:3829 is edited although the section's write paths list only caller_owners.py, lane_callers.py and the two test files.\nSCORE durability: 17\nJUSTIFICATION durability: tests/test_agent_caller_owners.py:360 asserts the owner is still resolved from the map at a moment past the lifetime, and negative_control.log shows that test reddening when the refresh is replaced by a read of the existing page.\nSCORE fit: 18\nJUSTIFICATION fit: publish_callers_document at lane_callers.py:535 follows the module's keyword-only, injected-run idiom and its docstring style, and introduces no plan or version label in any name.\nSCORE reuse: 5\nJUSTIFICATION reuse: lane_callers.py:597 re-implements the composition record_blocks owns at lane_callers.py:428, whose docstring names itself the one entry point a document builder calls, without extending it.\nFINDING imas_ambix/agent/lane_callers.py:597 non-blocking: publish_callers_document rebuilds the callers/history/outcomes blocks and their unavailable fallback that record_blocks already composes at lane_callers.py:428, so the two copies can drift and record_blocks' documented contract that a document builder call it is bypassed.\nFINDING imas_ambix/agent/cli.py:3829 non-blocking: the caller-owners command rewiring is outside the section's declared write paths, so the landed diff carries an undeclared edit even though it is the minimal wiring the goal implies.",
+  "review_run_id": "r-20261205T065324892602-review-of-serving-record-warehouse-s33-b33ea93fbdfa",
+  "reviewed_base_sha": "a6ce2694784302217a4e6f9f76192e434787c6f7",
+  "reviewed_commit": "b33ea93fbdfab20c0a6820327735203c1225bddb",
+  "reviewed_head_sha": "b33ea93fbdfab20c0a6820327735203c1225bddb",
+  "reviewed_run_id": "r-20261205T061100292102-serving-record-warehouse-s33",
+  "scores": {
+    "durability": 17,
+    "evidence": 17,
+    "fit": 18,
+    "goal_fidelity": 15,
+    "reuse": 5,
+    "scope_discipline": 12
+  },
+  "status": "parsed",
+  "subject": "run",
+  "times_source": "run-record",
+  "timestamp": "2026-12-05T07:14:16.635761+00:00",
+  "total": 84
+}
