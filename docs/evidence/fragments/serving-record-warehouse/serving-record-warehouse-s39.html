@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="docs-project" content="imas-ambix">
+  <meta name="reckon-type" content="evidence">
+  <meta name="plan-slug" content="serving-record-warehouse">
+</head>
+<body>
+  <main class="plan-doc">
+    <p id="serving-record-warehouse-s39-day" class="plan-doc"><strong>19 November now
+    reads 7,595,787,754 prompt tokens and 31,183,281 completion tokens, and
+    that is the one engine job's counter advance over the day rather than a
+    figure larger than it.</strong> The day holds no samples between its first
+    hour and its eighth: the recorder moved off gpu-0003, wrote seven hours of
+    the same engine's continued counter under clu-2008, and moved back, while
+    job 1294597 served throughout. Before this change the two fragments were
+    counted as two runs, so the 1,010,505,020 tokens the second fragment's
+    readings span were added on top of the first fragment's 7,594,435,771 and
+    the day reported 8,604,940,791. Grouping a job's fragments before walking
+    its readings makes the day carry each advance once.</p>
+
+    <p id="serving-record-warehouse-s39-hours"><strong>November's row and its own
+    hourly windows now agree to the token: 90,444,915,337 prompt tokens on both
+    sides, a difference of 0.0 percent over 714 recorded hours.</strong> The
+    same row read 91,455,420,357 before, against 86,941,215,868 summed from its
+    hours, 5.192 percent above itself. Each hour window was differenced between
+    its own first and last readings, so the interval that crossed a sampling gap
+    belonged to no hour while the month's continuous run carried all of it. A
+    window now opens on the last reading recorded before it rather than on its
+    own first sample, so the advance across a gap lands in the hour where
+    sampling resumed and the hours telescope into the month exactly.</p>
+
+    <p id="serving-record-warehouse-s39-days"><strong>Every other day of the month
+    is unchanged to within 0.019 percent, with one exception that is reported
+    rather than rounded away.</strong> Twenty-eight of the thirty days move by
+    at most 0.0185 percent. 19 November falls 11.73 percent, from 8,604,940,791
+    to 7,595,787,754, which is the double count removed. 20 November rises 0.1016
+    percent, from 2,660,936,680 to 2,663,640,008, because it now opens on 19
+    November's last reading and so carries the 2,703,328-token interval between
+    that reading and its own first one — an interval previously assigned to
+    neither day. The month total falls by the 1,010,505,020 that was counted
+    twice, and 19 November's correction and 20 November's gain account for all
+    but 4.06 million tokens of it.</p>
+
+    <p id="serving-record-warehouse-s39-negative-control">At the base revision the
+    fixture holding one job across a seven-hour gap reports 10,325,000,000 prompt
+    tokens for the day against a counter advance of 6,925,000,000, so it exceeds
+    the advance it should equal; its month row reads 449,000,000 against 456,000,000
+    summed from its own hours. Both new tests fail there and pass here, and the
+    recovered record's 19 November read 8,604,940,791 at the base revision against
+    7,595,787,754 here. The snapshot, the request archive and the receipt files were
+    read only: the node imported nothing into the live index, restarted no ingest
+    service, and did not touch the router or any serve job.</p>
+
+    <p>The focused gate reads 114 passed in 12.26s across the telemetry index and
+    agent telemetry watch suites.</p>
+
+    <figure id="serving-record-warehouse-s39-figure">
+      <img src="/imas-ambix/figures/serving-record-warehouse/serving-record-warehouse-s39/day-across-a-sampling-gap.svg" alt="Left: prompt tokens credited to each hour of 19 November 2026, with hours 1 to 6 at zero and hour 7 carrying 3.616 billion, labelled gap of 7 hours, and a day total of 7.596 billion. Right: November's month row beside the sum of its own hours, reading 91.46 against 86.94 billion at the base revision and 90.44 against 90.44 billion after the repair.">
+      <figcaption>Left: prompt tokens credited to each hour of 19 November 2026,
+      in billions. Sampling stops after hour 0 and resumes in hour 7, where the
+      seven hours of the same job's counter advance land in one reading; the
+      hour is drawn in the feature colour and the rest in grey. Right: November's
+      month row beside the sum of its own hourly windows, at the base revision
+      and after the repair. The base row sits 5.19 percent above its hours; the
+      repaired row is level with them.</figcaption>
+    </figure>
+  </main>
+</body>
+</html>
