@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
 <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s10&quot;:&quot;implementable&quot;,&quot;s11&quot;:&quot;implementable&quot;,&quot;s12&quot;:&quot;done&quot;,&quot;s13&quot;:&quot;done&quot;,&quot;s14&quot;:&quot;done&quot;,&quot;s15&quot;:&quot;done&quot;,&quot;s16&quot;:&quot;done&quot;,&quot;s17&quot;:&quot;done&quot;,&quot;s18&quot;:&quot;done&quot;,&quot;s19&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s20&quot;:&quot;done&quot;,&quot;s21&quot;:&quot;done&quot;,&quot;s22&quot;:&quot;done&quot;,&quot;s23&quot;:&quot;done&quot;,&quot;s24&quot;:&quot;done&quot;,&quot;s25&quot;:&quot;done&quot;,&quot;s26&quot;:&quot;done&quot;,&quot;s27&quot;:&quot;done&quot;,&quot;s28&quot;:&quot;done&quot;,&quot;s29&quot;:&quot;done&quot;,&quot;s3&quot;:&quot;done&quot;,&quot;s30&quot;:&quot;deferred&quot;,&quot;s31&quot;:&quot;done&quot;,&quot;s32&quot;:&quot;done&quot;,&quot;s33&quot;:&quot;done&quot;,&quot;s34&quot;:&quot;done&quot;,&quot;s35&quot;:&quot;done&quot;,&quot;s36&quot;:&quot;done&quot;,&quot;s37&quot;:&quot;done&quot;,&quot;s38&quot;:&quot;done&quot;,&quot;s39&quot;:&quot;implementable&quot;,&quot;s4&quot;:&quot;implementable&quot;,&quot;s5&quot;:&quot;implementable&quot;,&quot;s6&quot;:&quot;implementable&quot;,&quot;s7&quot;:&quot;implementable&quot;,&quot;s8&quot;:&quot;implementable&quot;,&quot;s9&quot;:&quot;implementable&quot;}">
-<meta name="plan-version" content="363">
+<meta name="plan-version" content="364">
 <meta name="plan-modified" content="2026-12-06">
 <meta name="plan-section-depends-on" content="{&quot;s26&quot;:[&quot;serving-record-warehouse#s25&quot;],&quot;s29&quot;:[&quot;serving-record-warehouse#s28&quot;],&quot;s30&quot;:[&quot;serving-record-warehouse#s27&quot;,&quot;serving-record-warehouse#s28&quot;],&quot;s38&quot;:[&quot;serving-record-warehouse#s37&quot;],&quot;s39&quot;:[&quot;serving-record-warehouse#s38&quot;]}">
 </head>
@@ -1984,6 +1984,9 @@
 </div>
 <div class="r-comment" data-section="s9" data-id="c-run-r-20261001T053737580018-review-of-srw-estimated-cost-claims-are-checkable" data-who="reckon-build" data-when="2026-10-01T06:01:44.619Z">
     <div class="r-comment-body"><p>independent review of run r-20261001T052729800306-srw-estimated-cost-claims-are-checkable stored as a parsed record scoring goal_fidelity 20, evidence 19, scope_discipline 20, durability 18, fit 19 (total 96), added_failure_count 0; the run closes both prior findings (278,174 attributed to its record, 40,000 labelled assumed, non-numeric branch now tested) with two residual follow-ons (stratum mix, no resolvable source path in the docstring).</p></div>
+</div>
+<div class="r-comment" data-section="s39" data-id="c-run-r-20261206T210356129349-serving-record-warehouse-s39" data-who="reckon-build" data-when="2026-12-06T21:59:31.516Z">
+    <div class="r-comment-body"><p>A serving job&#x27;s counter advance across a sampling gap is now counted once: 19 November reads 7,595,787,754 prompt and 31,183,281 completion tokens (was 8,604,940,791 / 35,342,357, the second fragment&#x27;s 1,010,505,020 counted twice), and November&#x27;s row of 90,444,915,337 equals the sum of its own 714 hourly windows exactly (was 91,455,420,357 against 86,941,215,868, 5.192 percent above itself); every other day of 1-30 November moves by at most 0.0185 percent except 20 November, which rises 0.1016 percent from 2,660,936,680 to 2,663,640,008 because it now carries the 2,703,328-token interval between 19 November&#x27;s last reading and its own first.</p></div>
 </div>
 </section>
 </main>
