@@ -1204,3 +1204,102 @@ def test_month_rows_report_recovered_hours_and_covered_days(tmp_path: Path) -> N
     assert row.recovered_hours == 24
     assert row.tokens_in == 2400.0
     assert row.covered_days == pytest.approx(1.0)
+
+
+def _write_gapped_month(
+    path: Path, *, first_hour: int, hours: int, step: float, absent: set[int]
+) -> Path:
+    """Hourly summaries of a serve whose sampling stopped for some hours.
+
+    ``absent`` holds offsets from *first_hour* whose samples were never written.
+    The counter keeps advancing across them, so the hour that resumed sampling
+    closes further ahead than the previous recorded hour, which is the advance a
+    reader must neither drop nor count twice.
+    """
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "CREATE TABLE measurement_name (id INTEGER PRIMARY KEY, name TEXT UNIQUE, "
+        "kind TEXT)"
+    )
+    connection.execute(
+        "CREATE TABLE hourly_rollup (host TEXT, boot_id TEXT, inode INTEGER, "
+        "name_id INTEGER, hour INTEGER, counter_diff REAL, gauge_integral REAL, "
+        "coverage_seconds REAL, segments TEXT)"
+    )
+    connection.execute(
+        "INSERT INTO measurement_name VALUES (1, 'engine.prompt_tokens', 'counter')"
+    )
+    cursor = 0.0
+    for offset in range(hours):
+        hour = first_hour + offset
+        opening = {
+            "ts": hour * 3600.0,
+            "host": "h",
+            "boot_id": "b",
+            "job_id": "j",
+            "value": cursor,
+            "open_value": None,
+        }
+        cursor += step
+        # Samples land inside their hour rather than on its bounds, as a scrape
+        # does; a reading exactly on an hour bound is the boundary case the
+        # windows are defined against, not what this fixture is about.
+        opening["ts"] = hour * 3600.0 + 5.0
+        closing = dict(opening, ts=(hour + 1) * 3600.0 - 5.0, value=cursor)
+        if offset in absent:
+            continue
+        connection.execute(
+            "INSERT INTO hourly_rollup VALUES ('h','b',7,1,?,?,0,3600,?)",
+            (hour, step, json.dumps([[opening, closing]])),
+        )
+    connection.commit()
+    connection.close()
+    return path
+
+
+def test_the_month_row_agrees_with_the_sum_of_its_hours_across_a_gap(
+    tmp_path: Path,
+) -> None:
+    """A month row states the gap's advance, and exactly one hour carries it.
+
+    The month holds three weeks of continuous sampling and one day whose
+    sampling stopped for seven hours while the counter kept advancing. The
+    month row must reach the counter's advance over the whole span, and the
+    hours must sum to the same figure: a month row above the hours has counted
+    a stretch twice, and one below them has moved the gap's advance out of the
+    hours it should be credited to.
+    """
+    start = _dt.datetime(2026, 11, 1, tzinfo=_dt.UTC)
+    first_hour = int(start.timestamp() // 3600)
+    day = int(_dt.datetime(2026, 11, 19, tzinfo=_dt.UTC).timestamp() // 3600)
+    day_offset = day - first_hour
+    step = 1_000_000.0
+    snapshot = _write_gapped_month(
+        tmp_path / "recovered.sqlite3",
+        first_hour=first_hour,
+        hours=day_offset + 24,
+        step=step,
+        absent=set(range(day_offset + 1, day_offset + 8)),
+    )
+    now = _dt.datetime(2026, 11, 20, 1, tzinfo=_dt.UTC).timestamp()
+
+    with TelemetryIndex(tmp_path / "index.sqlite3") as index:
+        index.import_recovered_hours(snapshot, identity="unit")
+        rows = watch.month_rows(index, now=now)
+        cursor = start.timestamp()
+        hourly: list[float | None] = []
+        while cursor < now:
+            hourly.append(
+                index.partitioned_total(
+                    watch.PROMPT_TOKENS, cursor, cursor + 3600
+                ).total
+            )
+            cursor += 3600
+
+    assert [row.month for row in rows] == ["2026-11"]
+    row = rows[0]
+    hours_total = sum(value for value in hourly if value)
+    advance = step * (day_offset + 24)
+    assert row.tokens_in == pytest.approx(advance)
+    assert hours_total == pytest.approx(advance)
+    assert abs(row.tokens_in - hours_total) <= 0.005 * hours_total
