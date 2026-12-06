@@ -254,6 +254,16 @@ RETAINED_INDEX_SECONDS = 24 * 60 * 60.0
 #: durable summaries does so only beyond what any ledger reads.
 LEDGER_SPAN_HOURS = 31 * 24
 
+#: The first hour the receipt record itself covers. An hour that begins before
+#: it is answered from a recovered snapshot, because the receipts hold no
+#: sample there, and that snapshot is the fuller record: a sparse receipt-tier
+#: row for such an hour does not displace it. Every hour from this one onward is
+#: receipt-sourced and is never marked recovered, even when a snapshot also
+#: holds it.
+FIRST_RECEIPT_HOUR = int(
+    _dt.datetime(2026, 11, 20, tzinfo=_dt.UTC).timestamp() // 3600
+)
+
 #: How many estimate-then-reclaim rounds one trim may take. Each round's size
 #: estimate is derived from the pages the store holds, so a round can fall
 #: short; the cap bounds the work a single call can cost.
@@ -1026,7 +1036,7 @@ def _same_run(previous_key: tuple[Any, ...], current_key: tuple[Any, ...]) -> bo
 def _counter_runs(
     rows: Iterable[Any],
 ) -> list[list[tuple[float, float, float | None]]]:
-    """Partition counter readings into contiguous runs, in time order.
+    """Partition counter readings into contiguous runs, each in time order.
 
     Each reading becomes ``(ts_epoch, closing, opening)``, where *opening* is
     the value a compacted row declares for the start of its own window and is
@@ -1038,10 +1048,27 @@ def _counter_runs(
     are therefore non-decreasing, so a run differences to a non-negative figure
     and a window's total is the sum of its runs rather than the difference of
     its two outermost readings.
+
+    The readings are grouped by key before they are walked. Two hosts that
+    report over the same hours interleave in time order, and a walk in that
+    order opens a new run at every alternation: each fragment's first reading
+    becomes its base, so the advance between one fragment's last reading and
+    the next fragment's first is dropped, and a fragment holding a single
+    reading contributes nothing at all. Grouping leaves each run's readings
+    contiguous, and a run's fragments telescope into its own difference.
     """
     runs: list[list[tuple[float, float, float | None]]] = []
     previous: tuple[tuple[Any, ...], Mapping[str, float]] | None = None
-    for row in rows:
+    grouped = sorted(
+        rows,
+        key=lambda row: (
+            row["host"],
+            row["boot_id"],
+            row["job_id"],
+            float(row["ts"]),
+        ),
+    )
+    for row in grouped:
         key = (row["host"], row["boot_id"], row["job_id"])
         value = float(row["value"])
         current = (key, {"value": value})
@@ -2315,6 +2342,7 @@ class TelemetryIndex:
         *,
         identity: str | None = None,
         source: str | None = None,
+        digest: str | None = None,
     ) -> dict[str, Any]:
         """Copy a snapshot index's hourly summaries into this index.
 
@@ -2322,16 +2350,21 @@ class TelemetryIndex:
         names are matched by name, because an id in a snapshot belongs to that
         file and means nothing here. Each copied row records the source it came
         from, so a reader can distinguish an hour the receipts still support
-        from one recovered from an earlier index; and importing the same file
-        and digest twice replaces the earlier copy.
+        from one recovered from an earlier index. Importing the same snapshot
+        twice replaces the earlier copy: the import is keyed on the snapshot's
+        digest, so a second run from a different unpacked path adds no rows.
+
+        *path* is the plain index to read, which may be a temporary unpacked
+        copy. *source* is the snapshot artifact that copy came from and
+        *digest* its SHA-256, so a caller that unpacked the snapshot records
+        the artifact's identity rather than the scratch path's.
 
         Only ``hourly_rollup`` is read. A snapshot of this schema carries no
-        durable table, and a snapshot that carries one has its hours in the
-        same shape, so reading the hourly table covers both.
+        durable table, so reading that table covers both shapes.
         """
         source_path = Path(path)
         recorded = str(source) if source is not None else str(source_path)
-        digest = _file_digest(source_path)
+        digest = digest or _file_digest(source_path)
         snapshot = sqlite3.connect(f"file:{source_path}?mode=ro", uri=True)
         snapshot.row_factory = sqlite3.Row
         try:
@@ -2347,16 +2380,17 @@ class TelemetryIndex:
             first_hour = last_hour = None
             with self._conn:
                 previous = self._conn.execute(
-                    "SELECT id FROM recovered_source WHERE path = ? AND sha256 = ?",
-                    (str(source_path), digest),
-                ).fetchone()
-                if previous is not None:
+                    "SELECT id FROM recovered_source WHERE sha256 IS ?",
+                    (digest,),
+                ).fetchall()
+                for (previous_id,) in previous:
                     self._conn.execute(
                         "DELETE FROM recovered_rollup WHERE source_id = ?",
-                        (int(previous[0]),),
+                        (int(previous_id),),
                     )
                     self._conn.execute(
-                        "DELETE FROM recovered_source WHERE id = ?", (int(previous[0]),)
+                        "DELETE FROM recovered_source WHERE id = ?",
+                        (int(previous_id),),
                     )
                 cursor = self._conn.execute(
                     "INSERT INTO recovered_source "
@@ -2410,9 +2444,11 @@ class TelemetryIndex:
     def recovered_hours(self, name: str, start: float, end: float) -> set[int]:
         """Distinct recovered hours of *name* inside a window.
 
-        An hour the live rollups or durable rows also hold is not counted here,
-        because the reader takes that hour from the receipts and counting it
-        twice would inflate a month's total.
+        Only hours that begin before :data:`FIRST_RECEIPT_HOUR` are returned.
+        Those are the hours the receipts cannot answer, so a recovered copy is
+        the record for every one of them, whether or not a receipt-tier row
+        also exists. An hour from the first receipt onward is receipt-sourced
+        and is never marked recovered.
         """
         name_row = self._conn.execute(
             "SELECT id FROM measurement_name WHERE name = ?", (name,)
@@ -2425,15 +2461,12 @@ class TelemetryIndex:
             for row in self._conn.execute(
                 "SELECT DISTINCT r.hour "
                 "FROM recovered_rollup r WHERE r.name_id = ? "
-                "AND r.hour >= ? AND r.hour < ? "
-                "AND NOT EXISTS (SELECT 1 FROM hourly_rollup h "
-                "  WHERE h.name_id = r.name_id AND h.hour = r.hour) "
-                "AND NOT EXISTS (SELECT 1 FROM durable_rollup d "
-                "  WHERE d.name_id = r.name_id AND d.hour = r.hour)",
+                "AND r.hour >= ? AND r.hour < ? AND r.hour < ?",
                 (
                     name_id,
                     int(math.floor(start / 3600)),
                     int(math.ceil(end / 3600)),
+                    FIRST_RECEIPT_HOUR,
                 ),
             )
         }
@@ -2467,11 +2500,8 @@ class TelemetryIndex:
             for row in self._conn.execute(
                 "SELECT DISTINCT r.hour FROM recovered_rollup r "
                 "WHERE r.name_id = ? AND r.hour >= ? AND r.hour < ? "
-                "AND NOT EXISTS (SELECT 1 FROM hourly_rollup h "
-                "  WHERE h.name_id = r.name_id AND h.hour = r.hour) "
-                "AND NOT EXISTS (SELECT 1 FROM durable_rollup d "
-                "  WHERE d.name_id = r.name_id AND d.hour = r.hour)",
-                (name_id, first_hour, last_hour),
+                "AND r.hour < ?",
+                (name_id, first_hour, last_hour, FIRST_RECEIPT_HOUR),
             )
         )
         return hours
@@ -2549,7 +2579,7 @@ class TelemetryIndex:
                             source["imported_at"],
                         ),
                     )
-                    source_ids[(source["path"], source["sha256"])] = int(
+                    source_ids[(source["path"], source["sha256"] or "")] = int(
                         cursor.lastrowid
                     )
                 for row in recovered:
@@ -2874,9 +2904,11 @@ class TelemetryIndex:
         The rollup hours span the whole window, not only its interior: an hour
         whose samples the bound has already shed keeps only its summary, and a
         window that begins or ends inside such an hour would otherwise lose the
-        stretch between its own bound and the nearest whole hour. An hour held
+        stretch between its own limit and the nearest whole hour. An hour held
         in both places contributes its summary only when the live rollup no
-        longer holds it, so a shed hour is read once.
+        longer holds it, so a shed hour is read once. A recovered hour that
+        begins before the receipts do is the record for that hour and is read
+        instead of a live summary, so the two cannot both contribute.
         """
         name_row = self._conn.execute(
             "SELECT id FROM measurement_name WHERE name = ?", (name,)
@@ -2937,26 +2969,34 @@ class TelemetryIndex:
                 "  WHERE h.host = d.host AND h.boot_id = d.boot_id "
                 "  AND h.inode = d.inode AND h.name_id = d.name_id "
                 "  AND h.hour = d.hour) "
+                "AND NOT (d.hour < ? AND EXISTS ("
+                "  SELECT 1 FROM recovered_rollup r "
+                "  WHERE r.name_id = d.name_id AND r.hour = d.hour)) "
                 "AND ((d.hour >= ? AND d.hour < ?) OR NOT EXISTS ("
                 "  SELECT 1 FROM sample s INDEXED BY sample_time "
                 "  WHERE s.ts_epoch >= d.hour * 3600 "
                 "  AND s.ts_epoch < (d.hour + 1) * 3600)) "
                 "UNION ALL "
-                "SELECT segments FROM hourly_rollup WHERE name_id = ? "
-                "AND hour >= ? AND hour < ? AND segments IS NOT NULL "
-                "AND ((hour >= ? AND hour < ?) OR NOT EXISTS ("
+                "SELECT h.segments FROM hourly_rollup h WHERE h.name_id = ? "
+                "AND h.hour >= ? AND h.hour < ? AND h.segments IS NOT NULL "
+                "AND NOT (h.hour < ? AND EXISTS ("
+                "  SELECT 1 FROM recovered_rollup r "
+                "  WHERE r.name_id = h.name_id AND r.hour = h.hour)) "
+                "AND ((h.hour >= ? AND h.hour < ?) OR NOT EXISTS ("
                 "  SELECT 1 FROM sample s INDEXED BY sample_time "
-                "  WHERE s.ts_epoch >= hour * 3600 "
-                "  AND s.ts_epoch < (hour + 1) * 3600))",
+                "  WHERE s.ts_epoch >= h.hour * 3600 "
+                "  AND s.ts_epoch < (h.hour + 1) * 3600))",
                 (
                     name_id,
                     first_hour,
                     last_hour,
+                    FIRST_RECEIPT_HOUR,
                     whole_begin // 3600,
                     whole_end // 3600,
                     name_id,
                     first_hour,
                     last_hour,
+                    FIRST_RECEIPT_HOUR,
                     whole_begin // 3600,
                     whole_end // 3600,
                 ),
@@ -2966,18 +3006,16 @@ class TelemetryIndex:
                     result.append(first)
                     if last != first:
                         result.append(last)
-            # Hours recovered from an earlier index are read the same way, and
-            # an hour a live row already holds is taken from that row only, so
-            # an hour both sources cover is counted once.
+            # Hours recovered from an earlier index answer every hour that
+            # begins before the receipts do, and a live summary for such an
+            # hour is suppressed above so exactly one of the two is read. From
+            # the first receipt hour onward the receipts are the record, and a
+            # recovered row is not read at all.
             recovered = self._conn.execute(
                 "SELECT r.segments FROM recovered_rollup r "
-                "WHERE r.name_id = ? AND r.hour >= ? AND r.hour < ? "
-                "AND r.segments IS NOT NULL "
-                "AND NOT EXISTS (SELECT 1 FROM hourly_rollup h "
-                "  WHERE h.name_id = r.name_id AND h.hour = r.hour) "
-                "AND NOT EXISTS (SELECT 1 FROM durable_rollup d "
-                "  WHERE d.name_id = r.name_id AND d.hour = r.hour)",
-                (name_id, first_hour, last_hour),
+                "WHERE r.name_id = ? AND r.segments IS NOT NULL "
+                "AND r.hour >= ? AND r.hour < ? AND r.hour < ?",
+                (name_id, first_hour, last_hour, FIRST_RECEIPT_HOUR),
             ).fetchall()
             for rollup in recovered:
                 for first, last in json.loads(rollup["segments"]):

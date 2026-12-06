@@ -19,6 +19,7 @@ from imas_ambix.agent.receipt_bins import summarise_receipt_rows
 from imas_ambix.agent.serving_receipts import tier_paths
 from imas_ambix.agent.telemetry_index import (
     BOOT_SCOPE,
+    FIRST_RECEIPT_HOUR,
     HOST_SCOPE,
     UNKNOWN_BOOT_ID,
     UNKNOWN_HOST,
@@ -562,6 +563,51 @@ def test_a_window_spanning_two_serves_totals_the_sum_of_its_runs(tmp_path):
         assert partition.runs == 2
         # 1100-1000 from the first serve, 150-50 from the second.
         assert partition.total == pytest.approx(200.0)
+
+
+def test_readings_from_two_hosts_do_not_fragment_each_other(tmp_path):
+    """Two hosts reporting over one stretch are two runs, not six.
+
+    Read in plain time order, every alternation between the hosts looks like
+    the key moving, so each stretch between two alternations opens a run of its
+    own. Each fragment's first reading becomes its base, so the advance between
+    one fragment's last reading and the next fragment's first is dropped, and a
+    fragment holding a single reading contributes nothing at all. The figure
+    that survives is smaller than either counter actually advanced and reads
+    exactly like a measured total. Grouping the readings by key before
+    differencing keeps each host's readings together, so each run is totalled
+    between its own first and last reading.
+    """
+    here = tmp_path / "here" / "serve.jsonl"
+    there = tmp_path / "there" / "serve.jsonl"
+    here.parent.mkdir()
+    there.parent.mkdir()
+    _write(
+        here,
+        [
+            _row(0, host="node-a", engine=_engine_tokens(1000.0)),
+            _row(10, host="node-a", engine=_engine_tokens(1100.0)),
+            _row(20, host="node-a", engine=_engine_tokens(1250.0)),
+        ],
+    )
+    _write(
+        there,
+        [
+            _row(1, host="node-b", engine=_engine_tokens(5000.0)),
+            _row(11, host="node-b", engine=_engine_tokens(5300.0)),
+            _row(21, host="node-b", engine=_engine_tokens(5600.0)),
+        ],
+    )
+
+    with TelemetryIndex(tmp_path / "index.db", host="node-a") as index:
+        index.ingest([here, there])
+
+        partition = index.partitioned_total(
+            "engine.generation_tokens", _at(0), _at(30)
+        )
+        assert partition.runs == 2
+        # 1250-1000 on node-a, 5600-5000 on node-b.
+        assert partition.total == pytest.approx(850.0)
 
 
 def test_the_coverage_beside_a_total_is_the_union_of_its_runs(tmp_path):
@@ -2477,22 +2523,29 @@ def test_recovered_hours_survive_a_rebuild_from_later_receipts(tmp_path):
 
 
 def test_an_hour_a_receipt_also_covers_is_counted_once(tmp_path):
-    """The receipt answers the hour it covers; the recovered copy is not added."""
-    hour = int(_at(0) // 3600)
+    """At or after the first receipt hour the receipt answers, not the snapshot."""
+    hour = FIRST_RECEIPT_HOUR + 10
     snapshot = _recovered_snapshot(
         tmp_path / "snapshot.sqlite3", first_hour=hour, hours=1, step=999.0
     )
     receipts = tmp_path / "serve.jsonl"
-    # Two readings inside the same hour, 50 prompt tokens apart.
-    _write(receipts, [_row(1), _row(50)])
+    # Two readings inside the same hour, 147 prompt tokens apart.
+    beginning = _dt.datetime.fromtimestamp(hour * 3600, _dt.UTC)
+    _write(
+        receipts,
+        [
+            _row(1, timestamp=(beginning + _dt.timedelta(seconds=1)).isoformat()),
+            _row(50, timestamp=(beginning + _dt.timedelta(seconds=50)).isoformat()),
+        ],
+    )
     with TelemetryIndex(tmp_path / "index.db") as index:
         index.import_recovered_hours(snapshot)
         index.ingest([receipts])
         total = index.partitioned_total(
             "engine.prompt_tokens", hour * 3600.0, (hour + 1) * 3600.0
         )
-        # Reading the receipt's span along the recovered hour counts the
-        # recovered copy only where the receipt does not reach.
+        # The recovered copy is not read for an hour the receipts own, so the
+        # total is the receipt's own difference.
         assert total.total == 147.0
         assert index.hour_keys(
             "engine.prompt_tokens", hour * 3600.0, (hour + 1) * 3600.0
@@ -2519,8 +2572,134 @@ def test_recovered_hours_are_marked_with_their_source(tmp_path):
         assert source["identity"] == "recovered-2026-12"
         assert source["hours"] == 2
         assert source["sha256"] == result["sha256"]
+        assert source["sha256"] == hashlib.sha256(snapshot.read_bytes()).hexdigest()
         marked = index._conn.execute(
             "SELECT COUNT(*) FROM recovered_rollup WHERE source_id = ?",
             (index._conn.execute("SELECT id FROM recovered_source").fetchone()[0],),
         ).fetchone()[0]
         assert marked == 2
+
+
+def test_importing_a_snapshot_twice_adds_no_rows(tmp_path):
+    """A second import of the same snapshot replaces the first, not doubles it."""
+    first_hour = int(_at(0) // 3600) - 24
+    snapshot = _recovered_snapshot(
+        tmp_path / "snapshot.sqlite3", first_hour=first_hour, hours=4, step=100.0
+    )
+    unpacked = tmp_path / "unpacked.sqlite3"
+    unpacked.write_bytes(snapshot.read_bytes())
+    start = first_hour * 3600.0
+    end = (first_hour + 4) * 3600.0 + 1.0
+    with TelemetryIndex(tmp_path / "index.db") as index:
+        index.import_recovered_hours(snapshot, identity="first", digest="d" * 64)
+        rows_once = index._conn.execute(
+            "SELECT COUNT(*) FROM recovered_rollup"
+        ).fetchone()[0]
+        total_once = index.partitioned_total("engine.prompt_tokens", start, end)
+
+        # A different unpacked path, the same snapshot bytes and digest.
+        index.import_recovered_hours(unpacked, identity="second", digest="d" * 64)
+
+        assert (
+            index._conn.execute("SELECT COUNT(*) FROM recovered_source").fetchone()[0]
+            == 1
+        )
+        assert (
+            index._conn.execute(
+                "SELECT COUNT(*) FROM recovered_rollup"
+            ).fetchone()[0]
+            == rows_once
+        )
+        total_twice = index.partitioned_total("engine.prompt_tokens", start, end)
+        assert total_twice.total == total_once.total
+        assert total_twice.coverage == total_once.coverage
+
+
+def test_recovered_hours_survive_the_size_bound_with_identical_totals(tmp_path):
+    """A trim that sheds older samples keeps every recovered hour and its total."""
+    source = tmp_path / "serve.jsonl"
+    _write(source, _long_rows())
+    first_hour = int(_at(0) // 3600) - 48
+    snapshot = _recovered_snapshot(
+        tmp_path / "snapshot.sqlite3", first_hour=first_hour, hours=4, step=100.0
+    )
+    start = first_hour * 3600.0
+    with TelemetryIndex(tmp_path / "index.db") as index:
+        index.ingest([source])
+        index.import_recovered_hours(snapshot, identity="bound")
+        end = _at(3 * 86400)
+        before = index.partitioned_total("engine.prompt_tokens", start, end)
+        recovered_before = index.recovered_hours(
+            "engine.prompt_tokens", start, end
+        )
+        assert recovered_before == {first_hour + offset for offset in range(4)}
+
+        report = index.trim_to_bound(index.index_bytes() // 2)
+
+        assert report.samples_removed > 0
+        after = index.partitioned_total("engine.prompt_tokens", start, end)
+        assert after.total == before.total
+        assert after.coverage == before.coverage
+        assert (
+            index.recovered_hours("engine.prompt_tokens", start, end)
+            == recovered_before
+        )
+
+
+def test_rebuild_keeps_a_recovered_source_that_has_no_digest(tmp_path):
+    """A source row recorded without a digest still rebuilds its hours."""
+    first_hour = int(_at(0) // 3600) - 5
+    with TelemetryIndex(tmp_path / "index.db") as index:
+        # A source written by an importer that recorded no digest.
+        with index._conn:
+            cursor = index._conn.execute(
+                "INSERT INTO recovered_source "
+                "(path, sha256, identity, hours, first_hour, last_hour, "
+                " imported_at) VALUES (?, NULL, ?, 1, ?, ?, 0.0)",
+                ("/old/snapshot.sqlite3", "no-digest", first_hour, first_hour),
+            )
+            source_id = int(cursor.lastrowid)
+            index._conn.execute(
+                "INSERT INTO recovered_rollup "
+                "(source_id, host, boot_id, inode, name_id, hour, "
+                " gauge_integral, coverage_seconds, segments) "
+                "VALUES (?, 'h', 'b', 7, ?, ?, 0, 3600, ?)",
+                (
+                    source_id,
+                    index._ensure_name("engine.prompt_tokens"),
+                    first_hour,
+                    json.dumps(
+                        [
+                            [
+                                {
+                                    "ts": first_hour * 3600.0,
+                                    "host": "h",
+                                    "boot_id": "b",
+                                    "job_id": "j",
+                                    "value": 0.0,
+                                    "open_value": None,
+                                },
+                                {
+                                    "ts": (first_hour + 1) * 3600.0,
+                                    "host": "h",
+                                    "boot_id": "b",
+                                    "job_id": "j",
+                                    "value": 100.0,
+                                    "open_value": None,
+                                },
+                            ]
+                        ]
+                    ),
+                ),
+            )
+        start = first_hour * 3600.0
+        end = (first_hour + 1) * 3600.0 + 1.0
+        before = index.partitioned_total("engine.prompt_tokens", start, end)
+
+        receipts = tmp_path / "serve.jsonl"
+        _write(receipts, [_row(0), _row(5)])
+        index.rebuild([receipts])
+
+        after = index.partitioned_total("engine.prompt_tokens", start, end)
+        assert after.total == before.total == 100.0
+        assert index.record_start() == float(first_hour * 3600)

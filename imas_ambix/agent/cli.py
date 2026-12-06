@@ -4199,16 +4199,14 @@ def recover_hours(
     """Copy hourly summaries from an earlier index snapshot into this index.
 
     The snapshot is opened read-only and is never modified. A compressed
-    snapshot is unpacked into this process's temporary directory, which is
-    removed when the command exits, so a multi-gigabyte plain copy never lands
-    beside the read-only artifact. The hours are recorded with the source they
-    came from, and a rebuild of the receipts leaves them in place.
+    snapshot is unpacked through the index-placement capability, which places
+    the copy on a local scratch directory, checks its integrity and removes it
+    when the command exits, so a multi-gigabyte plain copy never lands beside
+    the read-only artifact. The hours are recorded with the snapshot's own
+    digest, so importing it again adds no rows, and a rebuild of the receipts
+    leaves them in place.
     """
     import json
-    import shutil
-    import tempfile
-
-    from compression import zstd
 
     from imas_ambix.agent import index_placement
     from imas_ambix.agent.telemetry_index import TelemetryIndex
@@ -4221,18 +4219,17 @@ def recover_hours(
     resolved = resolved.resolve()
     resolved.parent.mkdir(parents=True, exist_ok=True)
     source = Path(snapshot_path)
-    with tempfile.TemporaryDirectory(prefix="ambix-recover-") as scratch:
-        plain = source
-        if source.suffix == ".zst":
-            plain = Path(scratch) / "snapshot.sqlite3"
-            with zstd.open(source, "rb") as compressed, plain.open("wb") as out:
-                shutil.copyfileobj(compressed, out, length=1024 * 1024)
-        with TelemetryIndex(resolved) as index:
-            result = index.import_recovered_hours(
-                plain,
-                identity=identity or source.name,
-                source=str(source),
-            )
+    digest = index_placement.snapshot_digest(source)
+    with (
+        index_placement.open_snapshot_index(source, beside=resolved.parent) as plain,
+        TelemetryIndex(resolved) as index,
+    ):
+        result = index.import_recovered_hours(
+            plain,
+            identity=identity or source.name,
+            source=str(source),
+            digest=digest,
+        )
     sys.stdout.write(json.dumps(result, sort_keys=True) + "\n")
 
 

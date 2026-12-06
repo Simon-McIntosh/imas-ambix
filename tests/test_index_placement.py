@@ -628,3 +628,48 @@ def test_scratch_is_named_for_the_process_that_makes_it(tmp_path):
         assert name.startswith(f"{index_placement.SCRATCH_PREFIX}{os.getpid()}-")
         assert index_placement.sweep_scratch(tmp_path / "watch-index.sqlite3") == []
         assert Path(scratch).is_dir()
+
+
+def test_open_snapshot_index_unpacks_then_removes_the_copy(tmp_path):
+    """A compressed snapshot is checked, readable inside the block, gone after."""
+    index_path = tmp_path / "watch-index.sqlite3"
+    with TelemetryIndex(index_path):
+        pass
+    plain = tmp_path / "snapshot.sqlite3"
+    index_path.replace(plain)
+    compressed = tmp_path / (
+        f"{index_placement.SNAPSHOT_PREFIX}20261203T000046Z"
+        f"{index_placement.SNAPSHOT_SUFFIX}"
+    )
+    with plain.open("rb") as source, zstd.open(compressed, "wb") as sink:
+        sink.write(source.read())
+
+    with index_placement.open_snapshot_index(
+        compressed, beside=tmp_path
+    ) as unpacked:
+        assert unpacked.exists()
+        with sqlite3.connect(unpacked) as connection:
+            assert connection.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+        scratch_parent = unpacked.parent
+    assert not scratch_parent.exists()
+    assert index_placement.snapshot_digest(compressed) == hashlib.sha256(
+        plain.read_bytes()
+    ).hexdigest()
+    assert index_placement.snapshot_digest(plain) == hashlib.sha256(
+        plain.read_bytes()
+    ).hexdigest()
+
+
+def test_open_snapshot_index_refuses_a_damaged_snapshot(tmp_path):
+    """The integrity check runs before anything reads the unpacked copy."""
+    damaged = tmp_path / (
+        f"{index_placement.SNAPSHOT_PREFIX}damaged"
+        f"{index_placement.SNAPSHOT_SUFFIX}"
+    )
+    damaged.write_bytes(b"not a zstd stream")
+
+    with (
+        pytest.raises((ValueError, index_placement.zstd.ZstdError)),
+        index_placement.open_snapshot_index(damaged, beside=tmp_path),
+    ):
+        pytest.fail("a damaged snapshot was yielded")
