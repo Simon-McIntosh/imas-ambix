@@ -27,6 +27,7 @@ from imas_ambix.agent.telemetry_index import TelemetryIndex, discover
 HOUR = 3600.0
 MONTH = 2592000.0
 
+
 class _RawIndex(TelemetryIndex):
     """Reference reader that computes counters and gauges from every raw row."""
 
@@ -379,9 +380,7 @@ def _a_fortnight_of_use(now: float, *, use_from_day: int = 0) -> list[dict]:
     for step in range(steps):
         epoch = now - (steps - step) * _USE_SPACING
         day = int((epoch - (now - days * 86400)) // 86400)
-        row = _row(
-            epoch, prompt_tokens=step * 1000, generation_tokens=step * 100
-        )
+        row = _row(epoch, prompt_tokens=step * 1000, generation_tokens=step * 100)
         if day < use_from_day:
             row["engine"].pop("requests_running")  # type: ignore[union-attr]
         else:
@@ -1147,3 +1146,61 @@ def test_a_period_no_record_reaches_is_absent_not_a_zero_cost_row(
     )
     assert unreached == []
     index.close()
+
+
+def _write_sqlite_hours(path: Path, first_hour: int, hours: int, step: float) -> Path:
+    """Hourly summaries in the shape a recovery snapshot carries."""
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "CREATE TABLE measurement_name (id INTEGER PRIMARY KEY, name TEXT UNIQUE, "
+        "kind TEXT)"
+    )
+    connection.execute(
+        "CREATE TABLE hourly_rollup (host TEXT, boot_id TEXT, inode INTEGER, "
+        "name_id INTEGER, hour INTEGER, counter_diff REAL, gauge_integral REAL, "
+        "coverage_seconds REAL, segments TEXT)"
+    )
+    connection.execute(
+        "INSERT INTO measurement_name VALUES (1, 'engine.prompt_tokens', 'counter')"
+    )
+    cursor = 0.0
+    for offset in range(hours):
+        hour = first_hour + offset
+        opening = {
+            "ts": hour * 3600.0,
+            "host": "h",
+            "boot_id": "b",
+            "job_id": "j",
+            "value": cursor,
+            "open_value": None,
+        }
+        cursor += step
+        closing = dict(opening, ts=(hour + 1) * 3600.0, value=cursor)
+        connection.execute(
+            "INSERT INTO hourly_rollup VALUES ('h','b',7,1,?,?,0,3600,?)",
+            (hour, step, json.dumps([[opening, closing]])),
+        )
+    connection.commit()
+    connection.close()
+    return path
+
+
+def test_month_rows_report_recovered_hours_and_covered_days(tmp_path: Path) -> None:
+    """A month row states the hours it recovered and the days they cover."""
+    start = _dt.datetime(2026, 9, 10, tzinfo=_dt.UTC)
+    first_hour = int(start.timestamp() // 3600)
+    snapshot = _write_sqlite_hours(
+        tmp_path / "recovered.sqlite3", first_hour, 24, 100.0
+    )
+
+    with TelemetryIndex(tmp_path / "index.sqlite3") as index:
+        index.import_recovered_hours(snapshot, identity="unit")
+        rows = watch.month_rows(
+            index, now=_dt.datetime(2026, 10, 5, tzinfo=_dt.UTC).timestamp()
+        )
+    assert [row.month for row in rows] == ["2026-09"]
+    row = rows[0]
+    assert row.hours == 24
+    assert row.recovered_hours == 24
+    assert row.tokens_in == 2400.0
+    assert row.covered_days == pytest.approx(1.0)

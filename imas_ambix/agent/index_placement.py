@@ -10,9 +10,13 @@ import sqlite3
 import sys
 import tempfile
 import threading
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 from compression import zstd
 
@@ -470,6 +474,37 @@ def restore_index(path: Path, *, directory: Path | None = None) -> Path | None:
             else:
                 return source
     return None
+
+
+def snapshot_digest(snapshot: str | Path) -> str:
+    """SHA-256 of a snapshot's index bytes, whether compressed or plain."""
+    source = Path(snapshot).expanduser()
+    if source.suffix == ".zst":
+        return _stream_digest(source)
+    return hashlib.sha256(source.read_bytes()).hexdigest()
+
+
+@contextmanager
+def open_snapshot_index(
+    source: str | Path, *, beside: str | Path
+) -> Iterator[Path]:
+    """Yield a readable plain index from *source*, unpacking it if compressed.
+
+    A compressed snapshot is unpacked into a scratch directory placed by
+    :func:`scratch_parent`, sized from the expansion bound, and checked with the
+    same integrity check a restore uses, so a damaged snapshot is refused before
+    anything reads it. The scratch copy is removed when the context exits. A
+    plain snapshot is yielded unchanged.
+    """
+    source_path = Path(source).expanduser()
+    if source_path.suffix != ".zst":
+        yield source_path
+        return
+    needed = source_path.stat().st_size * SNAPSHOT_EXPANSION_BOUND
+    with _scratch(scratch_parent(beside, needed)) as scratch:
+        plain = Path(scratch) / "snapshot.sqlite3"
+        _decompress_and_check(source_path, plain)
+        yield plain
 
 
 def snapshot_if_due(

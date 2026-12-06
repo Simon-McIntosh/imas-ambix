@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="docs-project" content="imas-ambix">
+  <meta name="reckon-type" content="evidence">
+  <meta name="plan-slug" content="serving-record-warehouse">
+</head>
+<body>
+  <main class="plan-doc">
+    <p><strong>The record reaches back to the first recovered hour,
+    2026-09-07T04:00Z, and every day of the recovered stretch now agrees with
+    the snapshot's own counter difference for that day.</strong> The recovered
+    snapshot index holds hourly rollups from 7 September to 3 December 2026;
+    imported into the durable record they add 201 hours to September, 744 to
+    October and 450 to November before the first receipt file's cut at
+    <code>2026-11-20T00:00:00Z</code>, and none to December. The month rows
+    read 17,883,260,510, 93,461,517,265, 91,455,420,357 and 17,142,754,532
+    prompt tokens for September to December.</p>
+
+    <p><strong>Each month row states the days it actually covers, because a
+    monthly total alone does not say which days it can be read against.</strong>
+    September's rows cover 8.27 days, October's 30.99, November's 29.9999 and
+    December's 5.00, which is what each month's continuous run reaches rather
+    than what the month contains.</p>
+
+    <p>September and December agree exactly with the sum of their own hourly
+    windows. October is 0.031 percent above its sum and November is 5.1838
+    percent above its own, 91,455,420,357 against 86,948,187,039. Both figures
+    are stated rather than one being reported as the sum. The difference is the
+    gap between the last reading inside an hour and the first reading after it:
+    each hour window is differenced between its own endpoints, so the interval
+    that straddles a boundary belongs to neither hour and only the month's
+    continuous run carries it. November carries the largest such difference
+    because its continuous run crosses the longest unobserved stretches, and a
+    month of many gaps therefore sums short of its own continuous total.</p>
+
+    <p><strong>19 November agrees with the snapshot's counter difference to the
+    token: 8,604,940,791 prompt tokens and 35,342,357 completion tokens on both
+    sides, 0.0 percent apart, over 23.988 hours covered by two runs.</strong>
+    The earlier reading of 4,234,039,141 was a defect in how the record walked
+    the readings, not a shortage of data. Two hosts reported over the same
+    hours of the day, and the walk took them in plain time order, so every
+    alternation between them opened a new run. Each fragment's first reading
+    then became its own base, dropping the advance between one fragment's last
+    reading and the next fragment's first, and a fragment holding a single
+    reading contributed nothing at all. Grouping the readings by run before
+    walking them leaves each run contiguous, and 1,010,505,020 plus
+    7,594,435,771 on the two hosts is exactly the 8,604,940,791 the day now
+    reports. The other six days of 13-18 November agree with the snapshot
+    exactly, as do all three ledger stretches within 0.03 percent and every
+    day since the first receipt, the largest being 2026-12-02 at 0.031 percent
+    of completion tokens.</p>
+
+    <p><strong>An hour before the cut is answered from the snapshot, whatever a
+    live row for it holds.</strong> The recovered hours are those whose hour
+    begins before <code>2026-11-20T00:00:00Z</code>; every hour from that
+    instant onward is receipt-sourced and is never counted twice. A sparse live
+    row inside the recovered stretch therefore cannot suppress the snapshot's
+    fuller hour, which is the rule that was needed: receipts begin at the cut,
+    so an hour before the cut has no receipts to answer it from. The recovered
+    rows carry their source path and the snapshot's own digest, and an import
+    is keyed on that digest rather than on the path it unpacked to, so
+    importing the same snapshot twice from two different places replaces the
+    earlier copy instead of adding a second one, leaves the row count and the
+    totals unchanged, and a rebuild of the record restores a source row whose
+    digest is absent rather than dropping it.</p>
+
+    <p>The focused gate at revision f969070a4 reads 138 passed in 139.94s (0:02:19). The
+    same tests run against the code before this repair fail its recovered-hour
+    tests, and the record arm run against that code reaches back only to
+    2026-11-30T17:00Z with no hours before the cut and a one-month row covering
+    16.009 days, so the reach is a difference these changes make rather than a
+    property the record already had.</p>
+
+    <figure>
+      <img src="/imas-ambix/figures/serving-record-warehouse/serving-record-warehouse-s38/recovered_hours_reach_back_and_every_source_agrees.svg" alt="Left: prompt tokens per day of 13-19 November 2026, the durable record beside the snapshot's counter difference, with both bars level on every day and the tallest day labelled 8.60 billion on both. Right: the prompt-token difference of every comparison against its independent count, every mark within plus or minus 0.05 percent of zero and all inside the dotted 2 percent bound.">
+      <figcaption>Left: prompt tokens the durable record holds for each day of
+     13-19 November 2026, beside the snapshot's own first-to-last counter
+      difference for that day. Right: every comparison this record arm made,
+      as the difference in percent from its independent count, against the
+      2 percent bound each is judged by. Every mark sits within 0.05 percent of
+      zero at this scale, so no comparison is near its bound.</figcaption>
+    </figure>
+  </main>
+</body>
+</html>
