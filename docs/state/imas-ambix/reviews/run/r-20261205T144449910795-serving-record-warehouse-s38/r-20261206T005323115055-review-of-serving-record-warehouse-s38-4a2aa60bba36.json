@@ -1,0 +1,68 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failures_note": "The reviewed manifest carries no baseline_suite/after_suite keys; the count is derived from its two gate logs: the after arm tests.log at f969070a4 (138 passed, EXIT=0) and the base arm negative_control.log at 8de21d6a3 (4 failed, 104 passed, EXIT=1). reckon.crew.review.added_failures_from_gate_logs over that pair returns (0, []), so the delta added no failing test.",
+  "call_sites": [
+    "imas_ambix/agent/cli.py:4222",
+    "imas_ambix/agent/cli.py:4224",
+    "imas_ambix/agent/cli.py:4227",
+    "imas_ambix/agent/watch.py:1818",
+    "imas_ambix/agent/watch.py:1863",
+    "imas_ambix/agent/telemetry_index.py:2868"
+  ],
+  "completed_at": "2026-12-06T01:24:36.299Z",
+  "dispatched_at": "2026-12-06T00:53:39Z",
+  "findings": [
+    {
+      "file": "imas_ambix/agent/telemetry_index.py",
+      "line": 1062,
+      "severity": "non-blocking",
+      "text": "_counter_runs sorts rows by a key carrying the nullable sample.job_id, so a boot holding both a row with a job id and one without (the legacy/synthetic row row_job_id documents) makes sorted() raise TypeError comparing str with None and aborts partitioned_total for the window; sort on job_id or an empty string instead."
+    },
+    {
+      "file": "imas_ambix/agent/index_placement.py",
+      "line": 484,
+      "severity": "non-blocking",
+      "text": "snapshot_digest hashes a plain snapshot with source.read_bytes(), materialising the whole file in memory; the documented 10.2 GB unpacked index would allocate about 10 GB, while the .zst branch streams in 1 MiB chunks and should be used for both."
+    },
+    {
+      "file": "docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s38.html",
+      "line": 29,
+      "severity": "non-blocking",
+      "text": "the November month row is 5.1838 percent above the sum of its own hourly windows (91,455,420,357 against 86,948,187,039), outside the done_when's month-row bound, and the boundary rule change moved the prior review's 0.162 percent gap to 5.18 percent; both figures and the boundary mechanism are stated, but the bound or the measure must be reconciled."
+    }
+  ],
+  "item_verdicts": {
+    "diff": "VERDICT diff: read the five gained commits (cb24454e6 code and tests; 8d5670244 figure; f969070a4/95c42df00/4a2aa60bb evidence); cb24454e6 groups counter readings by run key, keys the import on the snapshot digest, and routes recovery through index_placement.open_snapshot_index.",
+    "done_when": "VERDICT done_when: the done_when's gate is tests.log plus the evidence arm; tests.log records 138 passed EXIT=0 at f969070a4 and negative_control.log records 4 failed EXIT=1 at 8de21d6a3, but the month-row clause is missed for November at 5.1838 percent against the dispatched 0.1 percent bound (the plan now states 0.5 percent), disclosed in evidence-report.json and the evidence fragment.",
+    "goal": "VERDICT goal: the node's goal is to make the durable record include every hour the recovered snapshot holds before the first receipt file, publishing a record start and one row per calendar month; the delta's boundary rule at imas_ambix/agent/telemetry_index.py:263 selects those hours and imas_ambix/agent/watch.py:1818 publishes the month rows.",
+    "manifest": "VERDICT manifest: read; it reports 138 passed EXIT=0 at f969070a4, the three ledger stretches within 0.01 percent, every 13-19 November day agreeing, and it records November's 5.1838 percent month-row gap in rubric.correctness rather than hiding it.",
+    "write_paths": "VERDICT write_paths: the declared exclusive paths are the evidence fragment and the figure topic directory; the gained diff 57fb841d4..4a2aa60bb changes those plus the three agent modules and three test files, all inside the declared write paths, and the deleted and renamed figure files sit inside the declared figure directory."
+  },
+  "justifications": {
+    "durability": "tests/test_telemetry_index.py:625 (two hosts, total 850.0), :2591 (second import adds no rows) and :2625 (trim keeps recovered hours) redden on the regressions they guard, though the circular digest assertion at :2575 remains beside the new independent hashlib check.",
+    "evidence": "tests.log records 138 passed EXIT=0 and negative_control.log 4 failed EXIT=1, but docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s38.html:29 records the November month row at 5.1838 percent above its own hourly sum, outside the done_when's month-row bound.",
+    "fit": "FIRST_RECEIPT_HOUR, snapshot_digest and open_snapshot_index follow the surrounding naming style and carry no plan or ticket identifiers.",
+    "goal_fidelity": "imas_ambix/agent/telemetry_index.py:263 and :2444 make every hour before the first receipt snapshot-sourced, and imas_ambix/agent/watch.py:1818 emits the month rows and record start the goal names.",
+    "reuse": "imas_ambix/agent/cli.py:4222 and :4224 now extend the index-placement owner at imas_ambix/agent/index_placement.py:479 and :488, which wrap _decompress_and_check and use scratch_parent instead of duplicating them.",
+    "scope_discipline": "every path in 57fb841d4..4a2aa60bb is inside the declared write paths, and the removed and renamed figure files are inside the declared figure topic directory."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node's goal is to make the durable record include every hour the recovered snapshot holds before the first receipt file, publishing a record start and one row per calendar month; the delta's boundary rule at imas_ambix/agent/telemetry_index.py:263 selects those hours and imas_ambix/agent/watch.py:1818 publishes the month rows.\nVERDICT done_when: the done_when's gate is tests.log plus the evidence arm; tests.log records 138 passed EXIT=0 at f969070a4 and negative_control.log records 4 failed EXIT=1 at 8de21d6a3, but the month-row clause is missed for November at 5.1838 percent against the dispatched 0.1 percent bound (the plan now states 0.5 percent), disclosed in evidence-report.json and the evidence fragment.\nVERDICT write_paths: the declared exclusive paths are the evidence fragment and the figure topic directory; the gained diff 57fb841d4..4a2aa60bb changes those plus the three agent modules and three test files, all inside the declared write paths, and the deleted and renamed figure files sit inside the declared figure directory.\nVERDICT manifest: read; it reports 138 passed EXIT=0 at f969070a4, the three ledger stretches within 0.01 percent, every 13-19 November day agreeing, and it records November's 5.1838 percent month-row gap in rubric.correctness rather than hiding it.\nVERDICT diff: read the five gained commits (cb24454e6 code and tests; 8d5670244 figure; f969070a4/95c42df00/4a2aa60bb evidence); cb24454e6 groups counter readings by run key, keys the import on the snapshot digest, and routes recovery through index_placement.open_snapshot_index.\nCALL_SITES: imas_ambix/agent/cli.py:4222 (snapshot_digest), imas_ambix/agent/cli.py:4224 (open_snapshot_index), imas_ambix/agent/cli.py:4227 (import_recovered_hours), imas_ambix/agent/watch.py:1818 (recovered_hours in month_rows), imas_ambix/agent/watch.py:1863 (document), imas_ambix/agent/telemetry_index.py:2868 (_counter_runs in partitioned_total)\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: imas_ambix/agent/telemetry_index.py:263 and :2444 make every hour before the first receipt snapshot-sourced, and imas_ambix/agent/watch.py:1818 emits the month rows and record start the goal names.\nSCORE evidence: 14\nJUSTIFICATION evidence: tests.log records 138 passed EXIT=0 and negative_control.log 4 failed EXIT=1, but docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s38.html:29 records the November month row at 5.1838 percent above its own hourly sum, outside the done_when's month-row bound.\nSCORE scope_discipline: 19\nJUSTIFICATION scope_discipline: every path in 57fb841d4..4a2aa60bb is inside the declared write paths, and the removed and renamed figure files are inside the declared figure topic directory.\nSCORE durability: 18\nJUSTIFICATION durability: tests/test_telemetry_index.py:625 (two hosts, total 850.0), :2591 (second import adds no rows) and :2625 (trim keeps recovered hours) redden on the regressions they guard, though the circular digest assertion at :2575 remains beside the new independent hashlib check.\nSCORE fit: 18\nJUSTIFICATION fit: FIRST_RECEIPT_HOUR, snapshot_digest and open_snapshot_index follow the surrounding naming style and carry no plan or ticket identifiers.\nSCORE reuse: 19\nJUSTIFICATION reuse: imas_ambix/agent/cli.py:4222 and :4224 now extend the index-placement owner at imas_ambix/agent/index_placement.py:479 and :488, which wrap _decompress_and_check and scratch_parent instead of duplicating them.\nFINDING imas_ambix/agent/telemetry_index.py:1062 non-blocking: _counter_runs sorts rows by a key carrying the nullable sample.job_id, so a boot holding both a row with a job id and one without (the legacy/synthetic row row_job_id documents) makes sorted() raise TypeError on comparing str with None and aborts partitioned_total for the window; sort on job_id or an empty string instead.\nFINDING imas_ambix/agent/index_placement.py:484 non-blocking: snapshot_digest hashes a plain snapshot with source.read_bytes(), materialising the whole file in memory; the documented 10.2 GB unpacked index would allocate about 10 GB, while the .zst branch streams in 1 MiB chunks and should be used for both.\nFINDING docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s38.html:29 non-blocking: the November month row is 5.1838 percent above the sum of its own hourly windows (91,455,420,357 against 86,948,187,039), outside the done_when's month-row bound, and the boundary rule change moved the prior review's 0.162 percent gap to 5.18 percent; both figures and the boundary mechanism are stated, but the bound or the measure must be reconciled.",
+  "review_run_id": "r-20261206T005323115055-review-of-serving-record-warehouse-s38-4a2aa60bba36",
+  "reviewed_base_sha": "57fb841d419e3ac7a4a036dca8d20431ac060cf1",
+  "reviewed_head_sha": "4a2aa60bba36d0cf38f369f14caeef72f7fd6356",
+  "reviewed_run_id": "r-20261205T144449910795-serving-record-warehouse-s38",
+  "scores": {
+    "durability": 18,
+    "evidence": 14,
+    "fit": 18,
+    "goal_fidelity": 19,
+    "reuse": 19,
+    "scope_discipline": 19
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-06T01:27:09.574092+00:00",
+  "total": 107
+}
