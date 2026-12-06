@@ -1,0 +1,41 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "2026-12-06T01:05:06.070Z",
+  "dispatched_at": "2026-12-06T00:54:28Z",
+  "figures": [
+    "docs/figures/serving-record-warehouse/serving-record-warehouse-s38/recovered_hours_reach_back_and_every_source_agrees.svg"
+  ],
+  "findings": [
+    {
+      "file": "docs/figures/serving-record-warehouse/serving-record-warehouse-s38/recovered_hours_reach_back_and_every_source_agrees.py",
+      "line": 116,
+      "severity": "non-blocking",
+      "summary": "The right panel plots about 20 comparisons whose marks all sit within 0.05% of zero (inside one marker width of each other) and prints the exact percentage above each marker (f'{value:+.2f}%', repeated '+0.00%'/'-0.01%'). The x-position channel therefore separates no two points and the panel renders a date-to-percentage table as a scatter. Its one genuine visual claim - every comparison lies inside the dotted +/-2% bound - would survive with the per-point exact labels dropped and a single bound annotation kept, which would also turn the redundant ink back into data ink."
+    },
+    {
+      "file": "docs/figures/serving-record-warehouse/serving-record-warehouse-s38/recovered_hours_reach_back_and_every_source_agrees.py",
+      "line": 55,
+      "severity": "non-blocking",
+      "summary": "The right-panel rows are concatenations of separate source groups, not one chronological axis: comparisons() appends report['windows'] (18-30 Sep, Oct, 1-12 Nov), then report['receipt_days'] (11-20 .. 11-30,  ... , 12-02, 12-03), then ev['snapshot_days'] (11-13 .. 11-19). In the rendered PNG the y-axis therefore jumps backward from 12-03 to 11-13 at row 13, and no group label marks the boundary, so a reader understands the axis as one date list that unexpectedly restarts. Sorting the rows chronologically, or labelling the three groups, would remove the jump."
+    }
+  ],
+  "project": "imas-ambix",
+  "review_run_id": "r-20261206T005356683752-review-of-serving-record-warehouse-s38-4a2aa60bba36-figure",
+  "reviewed_base_sha": "8de21d6a3b801bbccd49736aa8d4259ce389f4de",
+  "reviewed_head_sha": "4a2aa60bba36d0cf38f369f14caeef72f7fd6356",
+  "reviewed_run_id": "r-20261205T144449910795-serving-record-warehouse-s38",
+  "rubric": "figure",
+  "rubric_items": {
+    "contrast": "pass: all text is dark blue (#2b6cb0) or near-black on white and clears the surrounding contrast comfortably; the mid-grey snapshot bars are a data series, not text. No text sits on a filled background.",
+    "data_ink": "pass: the measured series carry the weight - solid bars in the left panel, one marker per comparison in the right; no gradient, texture or decorative fill appears anywhere. The only low-value ink is the repeated near-identical exact-value labels in the right panel, recorded under table_form rather than counted twice here.",
+    "decoration": "pass: no gradient, background fill or decorative styling; both panels despine the top and right axes, and the only non-data lines are the two dotted +/-2% reference bounds, which are labelled in the x-axis text. One frameless figure-level legend serves both panels.",
+    "label_collision": "pass: no label is clipped and none overlaps another label, the data or a canvas edge; the stacked percentage annotations in the right panel are spaced one per row and the '8.60 on both' callout on the left is set clear above the 19 November pair.",
+    "legibility": "pass for text and marks: both panels read at a glance, with labelled axes (prompt tokens [10^9], day of November 2026, difference from the independent count [%]) and a restated bound line 'dotted: the +/-2% bound'. One readability caveat outside the text: the right panel's date rows are three concatenated source groups (18-30 Sep / Oct / 1-12 Nov, then receipt days 11-20 .. 12-03, then snapshot days 11-13 .. 11-19), so the y-axis jumps backward from 12-03 to 11-13 at row 13 with no group label - see the legibility finding.",
+    "table_form": "one defect: the right panel is naturally a table rendered as a scatter - about 20 rows each carry a date and an exact percentage, every mark sits within 0.05% of zero so the x-position separates no two points, and each exact value ('+0.00%', '+0.01%') is printed above its marker. The left panel is a genuine two-series chart and is not affected."
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-06T01:07:21.462151+00:00",
+  "total": null
+}
