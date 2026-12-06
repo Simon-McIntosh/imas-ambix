@@ -2703,3 +2703,114 @@ def test_rebuild_keeps_a_recovered_source_that_has_no_digest(tmp_path):
         after = index.partitioned_total("engine.prompt_tokens", start, end)
         assert after.total == before.total == 100.0
         assert index.record_start() == float(first_hour * 3600)
+
+
+def _gap_snapshot(path: Path, *, day: int) -> Path:
+    """One serving job's hourly summaries over a day whose sampling stopped.
+
+    The summaries are the shape the recovered record holds: one job continuing,
+    its recorder moving to a second host partway through the day, and a single
+    late-written summary inside the seven-hour gap while it was away. The gap
+    itself has no hour of its own, which is what makes the resumed hour the only
+    place the counter's advance across it can be read.
+    """
+    # (hour offset, host, opening second, opening value, closing second, closing value)
+    segments = [
+        (-1, "gpu", 0.0, 69_000_000_000.0, 3599.0, 70_000_000_000.0),
+        (0, "gpu", 0.0, 70_000_000_000.0, 3599.0, 70_100_000_000.0),
+        (4, "late", 420.0, 71_000_000_000.0, 1800.0, 72_000_000_000.0),
+        (7, "clu", 857.0, 72_500_000_000.0, 3599.0, 73_000_000_000.0),
+        (8, "clu", 0.0, 73_000_000_000.0, 3599.0, 73_800_000_000.0),
+        (9, "clu", 0.0, 73_800_000_000.0, 3599.0, 74_500_000_000.0),
+        (10, "clu", 120.0, 74_500_000_000.0, 600.0, 74_900_000_000.0),
+        (10, "gpu", 1200.0, 74_900_000_000.0, 3599.0, 75_300_000_000.0),
+    ]
+    cursor = 75_300_000_000.0
+    for hour in range(11, 24):
+        segments.append((hour, "gpu", 0.0, cursor, 3599.0, cursor + 125_000_000.0))
+        cursor += 125_000_000.0
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "CREATE TABLE measurement_name (id INTEGER PRIMARY KEY, name TEXT UNIQUE, "
+        "kind TEXT)"
+    )
+    connection.execute(
+        "CREATE TABLE hourly_rollup (host TEXT, boot_id TEXT, inode INTEGER, "
+        "name_id INTEGER, hour INTEGER, counter_diff REAL, gauge_integral REAL, "
+        "coverage_seconds REAL, segments TEXT)"
+    )
+    connection.executemany(
+        "INSERT INTO measurement_name (id, name, kind) VALUES (?, ?, 'counter')",
+        [(1, "engine.prompt_tokens"), (2, "engine.generation_tokens")],
+    )
+    for name_id, divisor in ((1, 1.0), (2, 250.0)):
+        for offset, host, first_s, first_v, last_s, last_v in segments:
+            hour = day + offset
+            opening = {
+                "ts": hour * 3600.0 + first_s,
+                "host": host,
+                "boot_id": "b",
+                "job_id": "1294597",
+                "value": first_v / divisor,
+                "open_value": None,
+            }
+            closing = dict(
+                opening, ts=hour * 3600.0 + last_s, value=last_v / divisor
+            )
+            connection.execute(
+                "INSERT INTO hourly_rollup VALUES (?, 'b', 7, ?, ?, ?, 0, ?, ?)",
+                (
+                    host,
+                    name_id,
+                    hour,
+                    (last_v - first_v) / divisor,
+                    last_s - first_s,
+                    json.dumps([[opening, closing]]),
+                ),
+            )
+    connection.commit()
+    connection.close()
+    return path
+
+
+def test_a_day_across_a_sampling_gap_carries_its_advance_once(tmp_path):
+    """The gap's advance is counted by the day and by exactly one of its hours.
+
+    Sampling stops for seven hours while one job keeps serving, the recorder
+    moves host twice more, and a single late-written summary lands inside the
+    gap. Read as separate runs, the moved recorder's stretch is counted on top
+    of the stretch the original host already spans, so the day reads above the
+    counter's own advance; read hour by hour, the gap's advance belongs to no
+    hour because the hour that resumed sampling has no predecessor within reach.
+    The day must be the advance and the hours must sum to it, which together say
+    neither that the gap was omitted nor that any hour was added twice.
+    """
+    day = int(_dt.datetime(2026, 11, 19, tzinfo=_dt.UTC).timestamp() // 3600)
+    snapshot = _gap_snapshot(tmp_path / "snapshot.sqlite3", day=day)
+    advance = 76_925_000_000.0 - 70_000_000_000.0
+    start = day * 3600.0
+
+    with TelemetryIndex(tmp_path / "index.db") as index:
+        index.import_recovered_hours(snapshot, identity="unit")
+
+        prompt = index.partitioned_total("engine.prompt_tokens", start, start + 86400)
+        generation = index.partitioned_total(
+            "engine.generation_tokens", start, start + 86400
+        )
+        assert prompt.total == pytest.approx(advance)
+        assert generation.total == pytest.approx(advance / 250.0)
+        # One job, one continuation: the moved recorder's stretch is part of the
+        # same counter, not a second reading of it.
+        assert prompt.runs == 1
+
+        hours = [
+            index.partitioned_total(
+                "engine.prompt_tokens", start + hour * 3600, start + (hour + 1) * 3600
+            ).total
+            for hour in range(24)
+        ]
+        assert sum(value for value in hours if value) == pytest.approx(advance)
+        assert all(value is None or value >= 0 for value in hours)
+        # The resumed hour carries the gap; the days either side of it do not.
+        assert hours[7] != pytest.approx(0.0)
+        assert hours[1] is None and hours[6] is None

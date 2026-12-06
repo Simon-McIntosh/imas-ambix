@@ -1034,8 +1034,9 @@ def _same_run(previous_key: tuple[Any, ...], current_key: tuple[Any, ...]) -> bo
 
 
 def _counter_runs(
-    rows: Iterable[Any],
-) -> list[list[tuple[float, float, float | None]]]:
+    rows: Iterable[Any]) -> list[
+    tuple[tuple[Any, ...], list[tuple[float, float, float | None]]]
+]:
     """Partition counter readings into contiguous runs, each in time order.
 
     Each reading becomes ``(ts_epoch, closing, opening)``, where *opening* is
@@ -1056,8 +1057,21 @@ def _counter_runs(
     the next fragment's first is dropped, and a fragment holding a single
     reading contributes nothing at all. Grouping leaves each run's readings
     contiguous, and a run's fragments telescope into its own difference.
+
+    Each run carries the key it was walked under, so a caller can tell two
+    fragments of one serving job apart from two different jobs.
+
+    One job's fragments are then joined where one hands over to the next: the
+    later fragment starts after the earlier one's last reading and continues
+    the same counter from there. A recorder that moves writes one engine's
+    continued counter under a second host, and read as two runs the hand-over
+    drops the advance between the two readings -- which, across a sampling
+    gap, is the whole of what the engine served in the gap and leaves it
+    credited to no window at all. Fragments that overlap in time are left
+    apart, because two counters reporting simultaneously are two readings and
+    not one hand-over.
     """
-    runs: list[list[tuple[float, float, float | None]]] = []
+    runs: list[tuple[tuple[Any, ...], list[tuple[float, float, float | None]]]] = []
     previous: tuple[tuple[Any, ...], Mapping[str, float]] | None = None
     grouped = sorted(
         rows,
@@ -1073,16 +1087,32 @@ def _counter_runs(
         value = float(row["value"])
         current = (key, {"value": value})
         if not counter_run_continues(previous, current):
-            runs.append([])
+            runs.append((key, []))
         raw_open = row["open_value"]
         opening = (
             float(raw_open)
             if isinstance(raw_open, (int, float)) and not isinstance(raw_open, bool)
             else None
         )
-        runs[-1].append((float(row["ts"]), value, opening))
+        runs[-1][1].append((float(row["ts"]), value, opening))
         previous = current
-    return runs
+    by_job: dict[Any, list[tuple[tuple[Any, ...], list[tuple[float, float, float | None]]]]] = {}
+    for key, readings in runs:
+        by_job.setdefault(key[2], []).append((key, readings))
+    joined: list[tuple[tuple[Any, ...], list[tuple[float, float, float | None]]]] = []
+    for fragments in by_job.values():
+        fragments.sort(key=lambda fragment: fragment[1][0][0])
+        key, readings = fragments[0]
+        for next_key, next_readings in fragments[1:]:
+            last = readings[-1]
+            first = next_readings[0]
+            if last[0] <= first[0] and last[1] <= first[1]:
+                readings = readings + next_readings
+            else:
+                joined.append((key, readings))
+                key, readings = next_key, next_readings
+        joined.append((key, readings))
+    return joined
 
 
 def _run_opening(
@@ -1122,6 +1152,43 @@ def _run_closing(
         else:
             break
     return closing
+
+
+def _counted_once(
+    contributions: Sequence[tuple[str, float, float, tuple[float, float]]],
+) -> list[tuple[str, float, float, tuple[float, float]]]:
+    """Drop a run whose counter interval another run of the same job already holds.
+
+    The host key names the recorder that wrote a row, not the machine whose
+    counter it read. A recorder that moves, or whose job a reader resolves to a
+    different node for part of a sample, writes one engine's continuing counter
+    under a second host; the fragment it writes then sits wholly inside the run
+    the other host's readings span, in both time and counter value. Differencing
+    both counts the fragment's stretch twice, which is how a day holding such a
+    fragment reads above the counter's own advance. Equal intervals are the same
+    readings recorded twice, so the first is kept. A run of another job, or one
+    that merely overlaps, is left alone: only the same serving process's own
+    interval can already have counted another fragment's.
+    """
+    kept: list[tuple[str, float, float, tuple[float, float]]] = []
+    for position, (job, base, closing, span) in enumerate(contributions):
+        nested = False
+        for other_position, (other_job, other_base, other_closing, other_span) in (
+            enumerate(contributions)
+        ):
+            if other_position == position or not job or other_job != job:
+                continue
+            if not (other_base <= base and closing <= other_closing):
+                continue
+            if not (other_span[0] <= span[0] and span[1] <= other_span[1]):
+                continue
+            equal = (other_base, other_closing) == (base, closing)
+            if not equal or other_position < position:
+                nested = True
+                break
+        if not nested:
+            kept.append((job, base, closing, span))
+    return kept
 
 
 def _merge_spans(spans: Iterable[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -2861,11 +2928,14 @@ class TelemetryIndex:
     def _partitioned_rows(
         name: str, start: float, end: float, rows: Iterable[Mapping[str, Any]]
     ) -> PartitionedTotal:
-        """Difference run endpoints and union their observed spans."""
-        total: float | None = None
-        spans: list[tuple[float, float]] = []
-        contributing = 0
-        for run in _counter_runs(rows):
+        """Difference run endpoints, count each interval once, union the spans.
+
+        One stretch of one serving job's counter is counted once however many
+        recorders wrote it down: :func:`_counted_once` drops a fragment whose
+        advance another run of that job already carries.
+        """
+        contributions: list[tuple[str, float, float, tuple[float, float]]] = []
+        for key, run in _counter_runs(rows):
             opening = _run_opening(run, start, end)
             if opening is None:
                 continue
@@ -2884,8 +2954,20 @@ class TelemetryIndex:
             if closing is opening and carried is None:
                 continue
             base = carried if carried is not None else opening[1]
-            total = (0.0 if total is None else total) + (closing[1] - base)
-            spans.append((max(opening[0], start), min(closing[0], end)))
+            contributions.append(
+                (
+                    str(key[2]),
+                    base,
+                    closing[1],
+                    (max(opening[0], start), min(closing[0], end)),
+                )
+            )
+        total: float | None = None
+        spans: list[tuple[float, float]] = []
+        contributing = 0
+        for job, base, closing_value, span in _counted_once(contributions):
+            total = (0.0 if total is None else total) + (closing_value - base)
+            spans.append(span)
             contributing += 1
         merged = _merge_spans(spans)
         return PartitionedTotal(
@@ -2956,11 +3038,43 @@ class TelemetryIndex:
             )
         first_hour = int(math.floor(start / 3600))
         last_hour = int(math.ceil(end / 3600))
+        # The hour before the window is read for its last endpoint alone. A
+        # counter's advance is credited to the interval's later reading, so a
+        # window beginning on a whole hour opens on the reading before it rather
+        # than on the window's own first sample. Without it each window drops
+        # the stretch from the previous hour's last sample to its own first, a
+        # window holding no raw samples answers from a rollup that cannot supply
+        # the missing endpoint, and no sum of hourly figures reaches the month
+        # row built from the same readings.
+        #
+        # The reading before the window lies in the most recent hour that
+        # recorded anything, which is where sampling stopped for a gap and is
+        # not the hour before the window. Reading back that far is what credits
+        # the gap's advance to the hour that resumed sampling: the interval
+        # belongs to the hour of its later reading, and the earlier end of it
+        # cannot be reached from the neighbouring hour because that hour holds
+        # no reading at all.
+        latest_row = self._conn.execute(
+            "SELECT MAX(hour) FROM ("
+            " SELECT hour FROM durable_rollup WHERE name_id = ? AND hour < ?"
+            "  AND segments IS NOT NULL"
+            " UNION ALL SELECT hour FROM hourly_rollup WHERE name_id = ? AND hour < ?"
+            "  AND segments IS NOT NULL"
+            " UNION ALL SELECT hour FROM recovered_rollup WHERE name_id = ? AND hour < ?"
+            "  AND segments IS NOT NULL)",
+            (name_id, first_hour, name_id, first_hour, name_id, first_hour),
+        ).fetchone()
+        latest_hour = None if latest_row is None else latest_row[0]
+        opening_hour = first_hour - 1
+        if latest_hour is not None:
+            opening_hour = min(opening_hour, int(latest_hour))
         # An hour whose samples are still held contributes its summary only
-        # inside the window's whole hours, as it always did; the raw edge reads
-        # answer the partial hours. An hour the bound has shed its samples from
-        # has no raw read to answer it, so its summary covers that hour even at
-        # the edge, and the period keeps the stretch up to its own bound.
+        # inside the window's whole hours, as it always did; the bound above the
+        # raw edge reads answers the predecessor hour only when no raw sample
+        # holds it, in which case the raw predecessor read answers with the same
+        # endpoint. An hour the bound has shed its samples from has no raw read
+        # to answer it, so its summary covers that hour even at the edge, and the
+        # period keeps the stretch up to its own bound.
         if first_hour < last_hour:
             rollups = self._conn.execute(
                 "SELECT segments FROM durable_rollup d WHERE d.name_id = ? "
@@ -2988,13 +3102,13 @@ class TelemetryIndex:
                 "  AND s.ts_epoch < (h.hour + 1) * 3600))",
                 (
                     name_id,
-                    first_hour,
+                    opening_hour,
                     last_hour,
                     FIRST_RECEIPT_HOUR,
                     whole_begin // 3600,
                     whole_end // 3600,
                     name_id,
-                    first_hour,
+                    opening_hour,
                     last_hour,
                     FIRST_RECEIPT_HOUR,
                     whole_begin // 3600,
@@ -3015,7 +3129,7 @@ class TelemetryIndex:
                 "SELECT r.segments FROM recovered_rollup r "
                 "WHERE r.name_id = ? AND r.segments IS NOT NULL "
                 "AND r.hour >= ? AND r.hour < ? AND r.hour < ?",
-                (name_id, first_hour, last_hour, FIRST_RECEIPT_HOUR),
+                (name_id, opening_hour, last_hour, FIRST_RECEIPT_HOUR),
             ).fetchall()
             for rollup in recovered:
                 for first, last in json.loads(rollup["segments"]):
