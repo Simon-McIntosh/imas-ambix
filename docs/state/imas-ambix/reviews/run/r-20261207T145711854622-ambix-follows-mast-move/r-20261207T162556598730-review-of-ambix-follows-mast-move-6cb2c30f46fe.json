@@ -1,0 +1,70 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": [
+    "imas_ambix/gs/machine_selection.py:195",
+    "imas_ambix/gs/artifact_resolution.py:142",
+    "imas_ambix/gs/artifact_resolution.py:119",
+    "imas_ambix/latent/data.py:320",
+    "imas_ambix/spine_bench/channel_gap.py:281",
+    "imas_ambix/spine_bench/runner.py:621",
+    "imas_ambix/worldmodel/label_cartoon_video.py:856"
+  ],
+  "completed_at": "2026-12-07T16:35:32.610Z",
+  "dispatched_at": "2026-12-07T16:26:11Z",
+  "findings": [
+    {
+      "file": "manifest.md",
+      "line": 17,
+      "severity": "non-blocking",
+      "text": "baseline_suite and after_suite (lines 17-18) cite gate-base.log and gate-head.log, which carry only per-file exit codes and zero FAILED/ERROR lines, and their command fields are single-file templates from the earlier tree; the 47 failure ids they carry were actually derived from logs/failures-base.log and logs/failures-head.log in rerun job 1375092, so a reader opening the cited log cannot see the ids it accompanies."
+    },
+    {
+      "file": "manifest.md",
+      "line": 22,
+      "severity": "non-blocking",
+      "text": "the artifacts line states 371 test files in the base arm and 372 in the head arm, while gate-base.log records 'files: 370' and gate-head.log records 'files: 371'; the per-file exit-code tables are 370 and 371, an off-by-one in the report rather than in the measurement."
+    }
+  ],
+  "justifications": {
+    "durability": "tests/spine_bench/test_runner_provenance.py:22 asserts record['table'] against a test-local literal and :29 imports the named module; NC1 reinstates the retired string and the first test reddens, and NC2 shows the rewired test files error against nova at the base.",
+    "evidence": "The gate is the two-arm suite and the two negative controls; the 47 ids in baseline_suite and after_suite are real and identical, but their cited log_path points at gate-base.log/gate-head.log, which carry per-file exit codes only (zero FAILED/ERROR lines) while the ids actually come from logs/failures-base.log and logs/failures-head.log.",
+    "fit": "The import rewires follow the surrounding style (alphabetical ordering at imas_ambix/worldmodel/label_cartoon_video.py:27-28) and the new test module carries no plan label, ticket number or version suffix.",
+    "goal_fidelity": "All ten previously-named sites now use a target the nova rename map exports; imas_ambix/latent/data.py:251 and imas_ambix/gs/machine_identity.py:153 were verified against the map, and only the historical imas_ambix/spine_bench/results/*.yaml|json records still cite the retired name, which is correct provenance rather than a live import.",
+    "reuse": "No capability is added; every change is a rename to an existing nova owner, and the new test extends tests/spine_bench coverage of the existing _measurement_read function rather than duplicating a mechanism.",
+    "scope_discipline": "git diff 48c81aa1c..6cb2c30f4 lists exactly the eleven declared write paths and nothing else."
+  },
+  "owners": {
+    "durability": "worker",
+    "evidence": "worker",
+    "fit": "worker",
+    "goal_fidelity": "worker",
+    "reuse": "worker",
+    "scope_discipline": "worker"
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the brief.md goal is to rewire every imas-ambix site naming a renamed or relocated nova module; commit 6cb2c30f4 rewires ten files and adds tests/spine_bench/test_runner_provenance.py, and git grep at the head finds no retired module name outside the historical results/ records.\nVERDICT done_when: gate-base.log and gate-head.log record both suite arms (47 shared failing/erroring ids, 0 added) and negative-control.log records both declared mutations failing.\nVERDICT write_paths: the manifest declares eleven paths and the diff touches exactly those eleven files, with no undeclared exclusive path.\nVERDICT manifest: manifest.md records the base/head arms, the failure-id sets, both negative controls, and the identity blocks.\nVERDICT diff: the single commit's import targets match nova's rename map and no unrelated change is present.\nCALL_SITES: imas_ambix/gs/machine_selection.py:195, imas_ambix/gs/artifact_resolution.py:142, imas_ambix/gs/artifact_resolution.py:119, imas_ambix/latent/data.py:320, imas_ambix/spine_bench/channel_gap.py:281, imas_ambix/spine_bench/runner.py:621, imas_ambix/worldmodel/label_cartoon_video.py:856\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: imas_ambix/latent/data.py:251 and imas_ambix/gs/machine_identity.py:153 now use targets the nova rename map exports, and only historical results records still cite the retired name.\nOWNER goal_fidelity: worker\nSCORE evidence: 15\nJUSTIFICATION evidence: the 47 ids in baseline_suite and after_suite are real and identical, but their cited log_path points at gate-base.log/gate-head.log, which carry no FAILED/ERROR ids; the ids came from logs/failures-base.log and logs/failures-head.log.\nOWNER evidence: worker\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: git diff lists exactly the eleven declared write paths.\nOWNER scope_discipline: worker\nSCORE durability: 19\nJUSTIFICATION durability: tests/spine_bench/test_runner_provenance.py:22 asserts the table string against a test-local literal and negative-control NC1 reddens it when the retired string is restored.\nOWNER durability: worker\nSCORE fit: 20\nJUSTIFICATION fit: imports follow surrounding style at imas_ambix/worldmodel/label_cartoon_video.py:27-28 and no plan label appears in the new test.\nOWNER fit: worker\nSCORE reuse: 20\nJUSTIFICATION reuse: no capability is added; every change renames to an existing nova owner and the new test extends tests/spine_bench coverage of _measurement_read.\nOWNER reuse: worker\nFINDING manifest.md:17 non-blocking: baseline_suite and after_suite cite gate-base.log and gate-head.log, which carry only per-file exit codes and no FAILED/ERROR ids, so a reader cannot see the 47 ids from the cited log.\nFINDING manifest.md:22 non-blocking: line 22 reports 371/372 files while the logs record 370/371.\n",
+  "review_run_id": "r-20261207T162556598730-review-of-ambix-follows-mast-move-6cb2c30f46fe",
+  "reviewed_base_sha": "48c81aa1c76efe7dffbea1d01ccb6011cf9714fe",
+  "reviewed_head_sha": "6cb2c30f46fe0dc473065e22ab1a43b729a55b54",
+  "reviewed_run_id": "r-20261207T145711854622-ambix-follows-mast-move",
+  "scores": {
+    "durability": 19,
+    "evidence": 15,
+    "fit": 20,
+    "goal_fidelity": 19,
+    "reuse": 20,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-07T16:35:56.597196+00:00",
+  "total": 113,
+  "verdicts": {
+    "diff": "Read the single commit 48c81aa1c..6cb2c30f4; the import targets match the nova rename map (mast_block_scale->block_scale, machine_artifact and mast_geometry->nova_ingest.machine_artifact/mast_description, catalog/mast_geometry->nova_ingest.mast_catalog_geometry, media/sources/mast_thomson->media/sources/thomson) and no other change is present.",
+    "done_when": "The done_when names three measures; gate-base.log and gate-head.log record both suite arms (370 and 371 files, 47 shared failing/erroring ids, 0 added), and negative-control.log records NC1 (retired provenance string restored -> 1 failed of 2) and NC2 (rewired tests against nova base -> ModuleNotFoundError naming nova.imas.block_scale and nova_ingest).",
+    "goal": "The node goal, read from brief.md, is to rewire every imas-ambix site naming a nova module the MAST-authoring move renamed or relocated; one commit (6cb2c30f4) rewires seven source files and three test files and adds tests/spine_bench/test_runner_provenance.py, and git grep at the head finds no retired module name in imas_ambix/, tests/, packages/ or scripts/ outside the historical results/ data records.",
+    "manifest": "Read manifest.md: it records the base/head arms, the failure id sets, both negative controls, the identity blocks, and evidence_inputs explaining the retained historical results records.",
+    "write_paths": "Read the manifest's eleven declared paths; the diff touches exactly those eleven files and no undeclared exclusive path."
+  }
+}
