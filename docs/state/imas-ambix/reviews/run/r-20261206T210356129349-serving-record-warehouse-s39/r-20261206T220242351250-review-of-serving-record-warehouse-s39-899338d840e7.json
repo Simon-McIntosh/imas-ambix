@@ -1,0 +1,62 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "added_failures_note": "The reviewed run records no baseline_suite/after_suite JSON pair, so the count is derived from its own archived arms: work/gate.log names revision daaab2ff9a85, ends '114 passed in 12.74s' then EXIT=0; the base arm work/negative_control.log names revision aa5d1f54b5f2, ends '2 failed, 112 deselected in 0.24s' then EXIT=1, and its two FAILED ids are the node's own new tests, so the head adds no failure.",
+  "call_sites": [
+    "imas_ambix/agent/watch.py:724",
+    "imas_ambix/agent/watch.py:824",
+    "imas_ambix/agent/watch.py:1266",
+    "imas_ambix/agent/watch.py:1274",
+    "imas_ambix/agent/watch.py:1446",
+    "imas_ambix/agent/watch.py:1448",
+    "imas_ambix/agent/watch.py:1816"
+  ],
+  "completed_at": "2026-12-06T22:13:56.422Z",
+  "dispatched_at": "2026-12-06T22:02:58Z",
+  "finding_dispositions": {
+    "0": {
+      "kind": "exempted",
+      "reason": "The contradiction was in the plan, not the delivery: the section was amended after dispatch. The plan now states that the gap's advance is carried by the hour sampling resumes, so the month row equals the sum of its hours, matching the delivered record (plan commit 63b044236).",
+      "recorded_at": "2026-12-06T22:14:21.669533+00:00"
+    }
+  },
+  "findings": [
+    {
+      "file": "docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s39.html",
+      "line": 24,
+      "severity": "blocking",
+      "text": "the landed change makes the November row equal the sum of its own hourly windows (work/read_fixed.log MONTH_PCT 0.0), while plan section 39's done-when as amended in f6ad80912 states that the month row exceeds the sum of its hours by the advance across the gap and that the manifest states that difference; the amendment landed at 21:16Z, thirteen minutes after this node was dispatched at 21:03Z and thirty-four minutes before its code commit at 21:50Z, so the plan's month arm and the landed behaviour now contradict each other and one of them must be reconciled before the section can be marked done."
+    },
+    {
+      "file": "docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s39.html",
+      "line": 39,
+      "severity": "non-blocking",
+      "text": "20 November moves from 2,660,936,680 to 2,663,640,008, +0.1016 percent, against the done-when bound that every day other than 19 November is unchanged to within 0.1 percent (work/read_base.log:20 against work/read_fixed.log:20); the overshoot is honestly reported here rather than rounded away, but the bound is not met and nothing in the plan licenses the excess."
+    },
+    {
+      "file": "/home/ITER/mcintos/.config/reckon/crew/runs/r-20261206T210356129349-serving-record-warehouse-s39/manifest.md",
+      "line": 16,
+      "severity": "non-blocking",
+      "text": "the artifacts line quotes 'gate 114 passed in 12.23s' while work/gate.log's own summary line and the committed fragment both read '114 passed in 12.74s', so the record does not reconcile with the log it cites."
+    }
+  ],
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node's goal is that a day with a sampling gap inside one engine job carries that job's counter advance over the day once; imas_ambix/agent/telemetry_index.py:1058-1118 joins one job's fragments where one hands over to the next, and the recovered record reads 7,595,787,754 prompt and 31,183,281 completion tokens for 19 November (work/read_fixed.log:19), which is the snapshot's own counter advance over that day.\nVERDICT done_when: the tests arm is met, both new tests fail at the base revision (work/negative_control.log ends '2 failed, 112 deselected' then EXIT=1) and pass at head; the recovered-record arms read 19 November within 2 percent (0.0 percent), the November row within 0.5 percent of 90,444,915,337 (0.0 percent) and within 0.1 percent of the sum of its days (0.0 percent), with 714 recovered hours in both arms; the 'every other day within 0.1 percent' arm is missed on 20 November at +0.1016 percent, and plan section 39's amended month arm (the row exceeds the sum of its hours by the gap advance) is contradicted at 0.0.\nVERDICT write_paths: the manifest declares six paths; the diff aa5d1f54..899338d84 touches imas_ambix/agent/telemetry_index.py, tests/test_telemetry_index.py, tests/test_agent_telemetry_watch.py, the s39 evidence fragment and the s39 figure directory, all inside them, and the declared imas_ambix/agent/watch.py was left unmodified because no edit proved necessary.\nVERDICT manifest: read manifest.md (25 lines); it states status complete, names work/gate.log, work/negative_control.log and work/read_fixed.log, and quotes the day, month and per-day figures, but its artifacts line quotes 12.23s where the log it cites reads 12.74s.\nVERDICT diff: read aa5d1f54b5f26a4255cf818a99628d0cd9081691..899338d840e788f7f9fbd39202de70f6470c4355 commit by commit (four commits, five paths); e46cf6494 changes telemetry_index.py to return each run with its key, join one job's fragments, and open an hour window on the last reading before it, and adds _counted_once; daaab2ff9, 070076ee7 and 899338d84 are evidence-only commits to the fragment and figure.\nCALL_SITES: imas_ambix/agent/watch.py:724, imas_ambix/agent/watch.py:824, imas_ambix/agent/watch.py:1266, imas_ambix/agent/watch.py:1274, imas_ambix/agent/watch.py:1446, imas_ambix/agent/watch.py:1448, imas_ambix/agent/watch.py:1816\nSCORE goal_fidelity: 18\nJUSTIFICATION goal_fidelity: the day-level deliverable is met at imas_ambix/agent/telemetry_index.py:1093-1118 and reads 7,595,787,754 in work/read_fixed.log:19, but the same change re-bases every hourly window on its predecessor reading (:1038-1060), moving days the goal does not name.\nOWNER goal_fidelity: worker\nSCORE evidence: 13\nJUSTIFICATION evidence: work/gate.log ends '114 passed in 12.74s' then EXIT=0 and work/negative_control.log ends '2 failed, 112 deselected' then EXIT=1, yet the 0.1 percent per-day bound is missed at work/read_fixed.log:20 and plan section 39's month arm is contradicted by MONTH_PCT 0.0.\nOWNER evidence: coordinator\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: every path in aa5d1f54..899338d84 is one of the six declared in the manifest, and no path outside them is touched.\nOWNER scope_discipline: worker\nSCORE durability: 19\nJUSTIFICATION durability: tests/test_telemetry_index.py:2813 asserts the day total against a literal 76,925,000,000-70,000,000,000 computed in the test rather than from the code under test, and work/read_base.log's arm shows both tests red at the base revision.\nOWNER durability: worker\nSCORE fit: 18\nJUSTIFICATION fit: imas_ambix/agent/telemetry_index.py:1157 names _counted_once for what it does and its docstring states the mechanism, matching the surrounding run-partition helpers at :1017-1034.\nOWNER fit: worker\nSCORE reuse: 19\nJUSTIFICATION reuse: the change extends _counter_runs and _partitioned_rows, the owners of counter-run partitioning, at imas_ambix/agent/telemetry_index.py:1036 and :2866; the sibling _counter_runs at imas_ambix/agent/telemetry_retention.py:612 serves per-tier retention and is not a duplicate of this capability.\nOWNER reuse: worker\nFINDING docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s39.html:24 blocking: the landed change makes the November row equal the sum of its own hourly windows (work/read_fixed.log MONTH_PCT 0.0), while plan section 39's done-when as amended in f6ad80912 states that the month row exceeds the sum of its hours by the advance across the gap and that the manifest states that difference; the amendment landed at 21:16Z, thirteen minutes after this node was dispatched at 21:03Z and thirty-four minutes before its code commit at 21:50Z, so the plan's month arm and the landed behaviour now contradict each other and one of them must be reconciled before the section can be marked done.\nFINDING docs/evidence/fragments/serving-record-warehouse/serving-record-warehouse-s39.html:39 non-blocking: 20 November moves from 2,660,936,680 to 2,663,640,008, +0.1016 percent, against the done-when bound that every day other than 19 November is unchanged to within 0.1 percent (work/read_base.log:20 against work/read_fixed.log:20); the overshoot is honestly reported here rather than rounded away, but the bound is not met and nothing in the plan licenses the excess.\nFINDING /home/ITER/mcintos/.config/reckon/crew/runs/r-20261206T210356129349-serving-record-warehouse-s39/manifest.md:16 non-blocking: the artifacts line quotes 'gate 114 passed in 12.23s' while work/gate.log's own summary line and the committed fragment both read '114 passed in 12.74s', so the record does not reconcile with the log it cites.\n",
+  "review_run_id": "r-20261206T220242351250-review-of-serving-record-warehouse-s39-899338d840e7",
+  "reviewed_base_sha": "aa5d1f54b5f26a4255cf818a99628d0cd9081691",
+  "reviewed_head_sha": "899338d840e788f7f9fbd39202de70f6470c4355",
+  "reviewed_run_id": "r-20261206T210356129349-serving-record-warehouse-s39",
+  "rubric": "landed",
+  "scores": {
+    "durability": 19,
+    "evidence": 13,
+    "fit": 18,
+    "goal_fidelity": 18,
+    "reuse": 19,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-07T03:06:20.451778+00:00",
+  "total": 107
+}
