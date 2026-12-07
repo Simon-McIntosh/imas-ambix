@@ -7,6 +7,7 @@ import tomllib
 from importlib.metadata import distribution
 from pathlib import Path
 
+import pytest
 from nova.biot.coupling import CircuitCoupling as NovaCircuitCoupling
 from nova.circuit import PassiveCircuitSystem as NovaPassiveCircuitSystem
 from nova.equilibrium import ReconstructProfile as NovaReconstructProfile
@@ -35,19 +36,26 @@ from distribution_sources import editable_checkout  # noqa: E402
 ROOT = Path(__file__).parents[2]
 
 
-def test_project_and_lock_declare_editable_nova_checkout():
+@pytest.mark.parametrize(
+    ("distribution", "checkout"),
+    [
+        ("nova-stella", "../nova"),
+        ("nova-ingest", "../nova/packages/nova-ingest"),
+    ],
+)
+def test_project_and_lock_declare_editable_nova_checkout(distribution, checkout):
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
     assert project["project"]["requires-python"] == ">=3.14"
-    assert "nova-stella" in project["project"]["dependencies"]
-    assert project["tool"]["uv"]["sources"]["nova-stella"] == {
-        "path": "../nova",
+    assert distribution in project["project"]["dependencies"]
+    assert project["tool"]["uv"]["sources"][distribution] == {
+        "path": checkout,
         "editable": True,
     }
 
     lock = (ROOT / "uv.lock").read_text()
     assert 'requires-python = ">=3.14"' in lock
-    assert 'name = "nova-stella"' in lock
-    assert 'source = { editable = "../nova" }' in lock
+    assert f'name = "{distribution}"' in lock
+    assert f'source = {{ editable = "{checkout}" }}' in lock
 
 
 def test_facade_types_are_owned_by_nova():
