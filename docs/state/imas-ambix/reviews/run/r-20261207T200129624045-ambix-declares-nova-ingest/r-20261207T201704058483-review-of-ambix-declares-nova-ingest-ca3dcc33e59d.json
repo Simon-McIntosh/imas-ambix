@@ -1,0 +1,89 @@
+{
+  "absent": [],
+  "absent_items": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "after_suite": {
+    "command": "JAX_PLATFORMS=cpu PYTHONPATH=/home/ITER/mcintos/Code/.reckon-worktrees/imas-ambix-0405601943d2/f11e82bb-3e5e-411f-9c3b-47cad61282e3/ambix-declares-nova-ingest /home/ITER/mcintos/Code/imas-ambix/.venv/bin/python -m pytest -p no:cacheprovider tests/test_nova_ingest_dependency.py -q",
+    "completed": true,
+    "exit_status": 0,
+    "failure_count": 0,
+    "failure_ids": [],
+    "log_path": "/home/ITER/mcintos/.config/reckon/crew/runs/r-20261207T200129624045-ambix-declares-nova-ingest/logs/gate-head.log",
+    "revision": "ca3dcc33e59d25b1fb49758cef20d63317050253"
+  },
+  "baseline_suite": {
+    "command": "AMBX_PYPROJECT=/tmp/reckon-crew-scratch/r-20261207T200129624045-ambix-declares-nova-ingest/negcontrol/pyproject.base.toml /home/ITER/mcintos/Code/imas-ambix/.venv/bin/python -m pytest -p no:cacheprovider tests/test_nova_ingest_dependency.py -q",
+    "completed": true,
+    "exit_status": 1,
+    "failure_count": 2,
+    "failure_ids": [
+      "tests/test_nova_ingest_dependency.py::test_nova_ingest_is_a_declared_dependency",
+      "tests/test_nova_ingest_dependency.py::test_nova_ingest_is_sourced_from_the_nova_workspace_member"
+    ],
+    "log_path": "/home/ITER/mcintos/.config/reckon/crew/runs/r-20261207T200129624045-ambix-declares-nova-ingest/logs/base-declaration.log",
+    "revision": "7bc137c5b717fb3a1409f4ff7f82fc96b7b6afe3"
+  },
+  "completed_at": "2026-12-07T20:22:44.660Z",
+  "control_check": "remove the nova-ingest dependency line and its source entry from pyproject.toml: reddened \u2014 both test_nova_ingest_is_a_declared_dependency and test_nova_ingest_is_sourced_from_the_nova_workspace_member failed (2 failed in 0.07s, EXIT=1), matching negative-control.log's two ids.",
+  "dimension_owners": {
+    "durability": "worker",
+    "evidence": "coordinator",
+    "fit": "worker",
+    "goal_fidelity": "worker",
+    "reuse": "worker",
+    "scope_discipline": "worker"
+  },
+  "dispatched_at": "2026-12-07T20:17:24Z",
+  "findings": [
+    {
+      "file": "tests/test_nova_ingest_dependency.py",
+      "line": "1",
+      "severity": "non-blocking",
+      "text": "non-blocking: re-implements the declaration-and-source assertion already owned by tests/physics/test_dependency_contract.py:38-50 for nova-stella; the new capability should extend that contract test (or be parametrised beside it) rather than start a second module that repeats the same tomllib-and-[tool.uv.sources] mechanism."
+    },
+    {
+      "file": "tests/test_nova_ingest_dependency.py",
+      "line": "42",
+      "severity": "non-blocking",
+      "text": "non-blocking: no assertion covers uv.lock, so a re-lock that drops the nova-ingest stanza reddens no test; the owner it duplicates checks the lock for nova-stella at tests/physics/test_dependency_contract.py:47-50, and the same check is missing here."
+    }
+  ],
+  "gate_rerun": "AMBX_PYPROJECT=<ca3dcc33e pyproject.toml> /home/ITER/mcintos/Code/imas-ambix/.venv/bin/python -m pytest -p no:cacheprovider tests/test_nova_ingest_dependency.py -q at ca3dcc33e59d25b1fb49758cef20d63317050253: passed \u2014 2 passed in 0.01s, EXIT=0 (the change is not an ancestor of this review worktree's HEAD 3d1a475d4, so the reviewed revision's pyproject.toml and test file were extracted from the commit into the run scratch).",
+  "item_aggregate": 6,
+  "item_verdicts": {
+    "call_sites": "Verified the four production modules that import nova_ingest inside functions: imas_ambix/gs/artifact_resolution.py, artifact_geometry.py, description_artifact.py and machine_identity.py.",
+    "diff": "Read in one commit (ca3dcc33e) against base 7bc137c5b: pyproject.toml adds the dependency and source entry, uv.lock adds the nova-ingest package stanza plus its two edges, and tests/test_nova_ingest_dependency.py adds two metadata assertions.",
+    "done_when": "node.json done_when has three clauses; the declaration is landed, the test reading pyproject with tomllib is gate-head.log (2 passed, EXIT=0) and fails at the base pyproject (base-declaration.log, EXIT=1), and `uv lock --check` is exit 0 only in a byte-identical scratch clone (uv-lock-check-scratch.log) while the landed worktree exits 2 on the pre-existing nova-cocos path (uv-lock-check-worktree.log).",
+    "goal": "The node goal is to declare nova-ingest sourced from the nova workspace member; pyproject.toml:69 and :187 land that declaration and ../nova/packages/nova-ingest/pyproject.toml:2 confirms the distribution name matches.",
+    "manifest": "Read; status complete, and it records gate-head.log EXIT=0, base-declaration.log and negative-control.log each EXIT=1 with the same two failure ids, a 24-line lock delta, and the scratch-clone substitution for `uv lock --check`.",
+    "write_paths": "Declared paths are pyproject.toml, uv.lock and tests/test_nova_ingest_dependency.py; git diff --numstat shows exactly those three files and nothing else."
+  },
+  "justifications": {
+    "durability": "tests/test_nova_ingest_dependency.py:36 and :42 compare the parsed metadata against the independent constant NOVA_INGEST_SOURCE and fail when the declaration is removed, which I reproduced; the uv.lock half of the deliverable has no assertion (owner tests/physics/test_dependency_contract.py:47-50 asserts the lock for nova-stella but nothing asserts the nova-ingest stanza).",
+    "evidence": "The gate is gate-head.log (2 passed, EXIT=0) with base-declaration.log (2 failed, EXIT=1) and negative-control.log (2 failed, EXIT=1); the done_when's `uv lock --check` clause is shown exit 0 only in a byte-identical scratch clone (uv-lock-check-scratch.log) because the landed worktree exits 2 on a pre-existing nova-cocos path (uv-lock-check-worktree.log), a limitation the manifest records.",
+    "fit": "The test module follows the tomllib-plus-Path idiom of tests/physics/test_dependency_contract.py:38-50 and tests/test_declared_dependencies.py:38-44, and the pyproject comment at pyproject.toml:67-68 explains the mechanism rather than a plan label.",
+    "goal_fidelity": "pyproject.toml:69 adds \"nova-ingest\" beside nova-stella and pyproject.toml:187 adds `nova-ingest = { path = \"../nova/packages/nova-ingest\", editable = true }`, and ../nova/packages/nova-ingest/pyproject.toml:2 names the distribution nova-ingest, so the declared distribution matches what imas_ambix.gs imports.",
+    "reuse": "tests/physics/test_dependency_contract.py:38 already owns the capability of asserting that a nova workspace distribution is declared in pyproject and [tool.uv.sources]; the new module re-implements it for a sibling distribution instead of extending that owner.",
+    "scope_discipline": "git diff --numstat 7bc137c5b..ca3dcc33e reports only pyproject.toml (4/0), uv.lock (24/0) and tests/test_nova_ingest_dependency.py (42/0), exactly the three declared write paths, with no deletions."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: the node goal is to declare nova-ingest from the nova workspace member; pyproject.toml:69 adds \"nova-ingest\" and pyproject.toml:187 adds the editable path source at ../nova/packages/nova-ingest, whose pyproject.toml:2 names the distribution nova-ingest.\nVERDICT done_when: the declaration is landed and tests/test_nova_ingest_dependency.py passes at head (gate-head.log, 2 passed, EXIT=0) and fails against the base pyproject (base-declaration.log, EXIT=1); the `uv lock --check` clause is exit 0 only in a byte-identical scratch clone (uv-lock-check-scratch.log) because the landed worktree exits 2 on the pre-existing nova-cocos path (uv-lock-check-worktree.log), which the manifest records.\nVERDICT write_paths: declared paths are pyproject.toml, uv.lock and tests/test_nova_ingest_dependency.py; git diff --numstat shows exactly those three files (4/0, 24/0, 42/0) and nothing else.\nVERDICT manifest: read; status complete, records gate-head.log EXIT=0, base-declaration.log and negative-control.log each EXIT=1 with the same two ids, the 24-line lock delta, and the fence-forced scratch-clone substitution for uv lock --check.\nVERDICT diff: read commit ca3dcc33e against base 7bc137c5b; it adds the pyproject declaration and source entry, the nova-ingest uv.lock stanza with its two edges, and a 42-line test module, with no deletions.\nCALL_SITES: imas_ambix/gs/artifact_resolution.py, imas_ambix/gs/artifact_geometry.py, imas_ambix/gs/description_artifact.py, imas_ambix/gs/machine_identity.py\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: pyproject.toml:69 and pyproject.toml:187 declare nova-ingest exactly as ../nova/packages/nova-ingest/pyproject.toml:2 names it, matching the four imas_ambix.gs imports.\nOWNER goal_fidelity: worker\nSCORE evidence: 16\nJUSTIFICATION evidence: gate-head.log:7-8 records 2 passed and EXIT=0 with base and negative arms red, but the done_when's uv lock --check clause is only shown exit 0 in a scratch clone because uv-lock-check-worktree.log:4-5 fails on a pre-existing nova-cocos path.\nOWNER evidence: coordinator\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: git diff --numstat 7bc137c5b..ca3dcc33e names only pyproject.toml, uv.lock and tests/test_nova_ingest_dependency.py, the three declared write paths.\nOWNER scope_discipline: worker\nSCORE durability: 16\nJUSTIFICATION durability: tests/test_nova_ingest_dependency.py:36 and :42 redden when the declaration is removed (reproduced), but nothing asserts the uv.lock nova-ingest stanza that tests/physics/test_dependency_contract.py:47-50 asserts for nova-stella.\nOWNER durability: worker\nSCORE fit: 18\nJUSTIFICATION fit: tests/test_nova_ingest_dependency.py follows the tomllib-and-Path idiom of tests/physics/test_dependency_contract.py:38-50, and the pyproject comment at pyproject.toml:67-68 states the mechanism.\nOWNER fit: worker\nSCORE reuse: 5\nJUSTIFICATION reuse: tests/physics/test_dependency_contract.py:38 already owns the assertion that a nova workspace distribution is declared in pyproject and [tool.uv.sources], and the new module repeats that mechanism rather than extending the owner.\nOWNER reuse: worker\nFINDING tests/test_nova_ingest_dependency.py:1 non-blocking: re-implements the declaration-and-source assertion owned by tests/physics/test_dependency_contract.py:38-50 for nova-stella instead of extending or parametrising that contract test.\nFINDING tests/test_nova_ingest_dependency.py:42 non-blocking: no assertion covers uv.lock, so a re-lock dropping the nova-ingest stanza reddens no test, while the owner it duplicates checks the lock at tests/physics/test_dependency_contract.py:47-50.\nREDERIVED: the manifest claims a 24-added-line, 0-removed uv.lock diff; git diff --numstat 7bc137c5b..ca3dcc33e -- uv.lock reads 24 0 uv.lock, and gate-head.log:7-8 reads 2 passed / EXIT=0.\nGATE_RERUN: AMBX_PYPROJECT=<ca3dcc33e pyproject.toml> /home/ITER/mcintos/Code/imas-ambix/.venv/bin/python -m pytest -p no:cacheprovider tests/test_nova_ingest_dependency.py -q at ca3dcc33e59d25b1fb49758cef20d63317050253: passed \u2014 2 passed in 0.01s, EXIT=0.\nCONTROL_CHECK: remove the nova-ingest dependency line and its source entry from pyproject.toml: reddened \u2014 test_nova_ingest_is_a_declared_dependency and test_nova_ingest_is_sourced_from_the_nova_workspace_member both failed (2 failed, EXIT=1).",
+  "rederived_number": "manifest claims a 24-added-line, 0-removed uv.lock diff; git diff --numstat 7bc137c5b..ca3dcc33e -- uv.lock reads 24 0 uv.lock, and gate-head.log:7-8 reads 2 passed / EXIT=0, matching the manifest.",
+  "review_run_id": "r-20261207T201704058483-review-of-ambix-declares-nova-ingest-ca3dcc33e59d",
+  "reviewed_base_sha": "7bc137c5b717fb3a1409f4ff7f82fc96b7b6afe3",
+  "reviewed_head_sha": "ca3dcc33e59d25b1fb49758cef20d63317050253",
+  "reviewed_run_id": "r-20261207T200129624045-ambix-declares-nova-ingest",
+  "scores": {
+    "durability": 16,
+    "evidence": 16,
+    "fit": 18,
+    "goal_fidelity": 19,
+    "reuse": 5,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-07T20:25:26.859082+00:00",
+  "total": 94
+}
