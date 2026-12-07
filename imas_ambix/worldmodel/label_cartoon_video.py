@@ -24,8 +24,8 @@ from nova.media.ink import DEFAULT_INK
 from nova.media.layout import poloidal_view
 from nova.media.sources.frame import MachineGeometry as MediaMachineGeometry
 from nova.media.sources.frame import Pulse
-from nova.media.sources.mast_thomson import ThomsonString, read_thomson
 from nova.media.sources.nova_labels import read_labels
+from nova.media.sources.thomson import ThomsonString, read_thomson
 from numpy.typing import NDArray
 
 from imas_ambix.camdyn.dataset import level1_shot_path
@@ -640,7 +640,7 @@ def render_label_cartoon_pair(
             "groups_present": thomson_groups,
             "chord": "omitted",
             "reason": (
-                "pending nova.media.sources.mast_thomson accepting atm as a "
+                "pending nova.media.sources.thomson accepting atm as a "
                 "core Thomson system"
             ),
             "reader_error": str(error),

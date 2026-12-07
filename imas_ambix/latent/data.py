@@ -235,7 +235,7 @@ def divide_out_acquisition_scale(
     residual over a mixed set of shots a statement about the machine.
 
     ``table`` supplies the settings; the promoted table nova carries is the
-    default, and an empty :class:`~nova.imas.mast_block_scale.BlockScaleTable`
+    default, and an empty :class:`~nova.imas.block_scale.BlockScaleTable`
     reads the archive exactly as published.  A channel is divided only where a
     measurement warrants it: a block whose step is not a ladder rung is refused
     rather than rounded onto one, and a shot falling in the gap between two
@@ -248,7 +248,7 @@ def divide_out_acquisition_scale(
     fitted on, so moving those is a retraining decision rather than a read one.
     """
     if table is None:
-        from nova.imas.mast_block_scale import (  # noqa: PLC0415
+        from nova.imas.block_scale import (  # noqa: PLC0415
             promoted_block_scales,
         )
 

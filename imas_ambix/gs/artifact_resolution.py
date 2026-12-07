@@ -47,7 +47,7 @@ there is no state a caller must set up before the geometry is available.
 
 Publishing where no-clobber rename exists
 -----------------------------------------
-:func:`nova.imas.machine_artifact.materialize_machine_artifact` publishes a
+:func:`nova_ingest.machine_artifact.materialize_machine_artifact` publishes a
 freshly-authored bundle with ``renameat2(RENAME_NOREPLACE)``, which makes the
 publish atomic and refuses to overwrite a colliding object.  That call is not
 available everywhere: on the GPFS filesystems holding ``/home`` and ``/work`` it
@@ -99,7 +99,7 @@ class PinRow:
 
 def author_mast_machine_artifact(cache_directory: Path) -> Any:
     """Author and materialize MAST's machine artifact through Nova's producer."""
-    from nova.imas.mast_geometry import publish_refined_artifact  # noqa: PLC0415
+    from nova_ingest.mast_description import publish_refined_artifact  # noqa: PLC0415
 
     return publish_refined_artifact(cache_directory)
 
@@ -290,7 +290,7 @@ def _semantic_identity_of(manifest_path: Path) -> str | None:
     re-hashes every dictionary container.  The winner is then resolved through
     nova's own reader, which does verify.
     """
-    from nova.imas.machine_artifact import MachineArtifactManifest  # noqa: PLC0415
+    from nova_ingest.machine_artifact import MachineArtifactManifest  # noqa: PLC0415
 
     try:
         manifest = MachineArtifactManifest.from_bytes(manifest_path.read_bytes())
@@ -388,7 +388,7 @@ def _resolve_stored(
     *,
     require_pin: bool,
 ) -> ResolvedArtifact:
-    from nova.imas.machine_artifact import (  # noqa: PLC0415
+    from nova_ingest.machine_artifact import (  # noqa: PLC0415
         MachineArtifactError,
         resolve_machine_artifact,
     )
@@ -439,7 +439,7 @@ def author_pinned_description(
     caller was just handed is already verified and complete.
     """
     row = pinned_row(machine, physical_digest)
-    from nova.imas.machine_artifact import MachineArtifactError  # noqa: PLC0415
+    from nova_ingest.machine_artifact import MachineArtifactError  # noqa: PLC0415
 
     staging = staging_cache_root()
     try:

@@ -94,7 +94,7 @@ def test_moving_one_pf_coil_changes_only_that_phase_physical_digest(
 
 def test_each_artifact_resolves_with_its_own_expected_digests(baseline) -> None:
     """Resolution enforces each phase's own physical and shared registry digest."""
-    from nova.imas.machine_artifact import resolve_machine_artifact
+    from nova_ingest.machine_artifact import resolve_machine_artifact
 
     for phase in PHASES:
         manifest = baseline[phase].manifest
