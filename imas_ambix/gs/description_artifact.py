@@ -777,10 +777,10 @@ def author_jt60sa_machine_artifacts(
     """Author, verify and cache one JT-60SA artifact for each operating phase.
 
     Returns a mapping of phase name to the resolved
-    :class:`~nova.imas.machine_artifact.VerifiedMachineArtifact`, each verified
+    :class:`~nova_ingest.machine_artifact.VerifiedMachineArtifact`, each verified
     against its own expected physical and registry digest.
     """
-    from nova.imas.machine_artifact import (  # noqa: PLC0415
+    from nova_ingest.machine_artifact import (  # noqa: PLC0415
         ArtifactShotRange,
         create_machine_artifact_manifest,
         materialize_machine_artifact,

@@ -29,13 +29,13 @@ def resolved():
 
 def test_machine_artifact_api_comes_from_the_machine_generic_module():
     """The consumer follows Nova's machine-parameterized artifact API."""
-    from nova.imas.machine_artifact import (
+    from nova_ingest.machine_artifact import (
         MachineArtifactError,
         MachineArtifactManifest,
         resolve_machine_artifact,
     )
 
-    module = "nova.imas.machine_artifact"
+    module = "nova_ingest.machine_artifact"
     assert MachineArtifactError.__module__ == module
     assert MachineArtifactManifest.__module__ == module
     assert resolve_machine_artifact.__module__ == module
@@ -113,7 +113,7 @@ def test_re_authoring_reproduces_the_identity_the_package_pins(tmp_path, resolve
     is reproduced exactly, which is what makes the default resolution able to fall
     back on authoring instead of failing.
     """
-    from nova.imas.mast_geometry import publish_refined_artifact
+    from nova_ingest.mast_description import publish_refined_artifact
 
     republished = publish_refined_artifact(resolution.staging_cache_root())
 

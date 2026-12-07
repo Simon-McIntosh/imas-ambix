@@ -11,7 +11,7 @@ touches the ``/work`` mirror.
 from __future__ import annotations
 
 import numpy as np
-from nova.imas.mast_block_scale import BlockScale, BlockScaleTable
+from nova.imas.block_scale import BlockScale, BlockScaleTable
 
 from imas_ambix.latent.data import divide_out_acquisition_scale
 
@@ -134,7 +134,7 @@ def test_an_empty_table_reads_the_archive_exactly_as_published():
 
 def test_the_promoted_table_is_what_a_read_applies_by_default():
     """A default of no correction would make the read silently campaign-dependent."""
-    from nova.imas.mast_block_scale import promoted_block_scales
+    from nova.imas.block_scale import promoted_block_scales
 
     table = promoted_block_scales()
     assert len(table.stepping) == 19

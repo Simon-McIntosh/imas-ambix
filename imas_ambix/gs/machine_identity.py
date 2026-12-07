@@ -150,7 +150,7 @@ def default_registry(machine: str) -> Any:
     work on the many code paths that never ask about identity.
     """
     if machine == "mast":
-        from nova.catalog.mast_geometry import (  # noqa: PLC0415
+        from nova_ingest.mast_catalog_geometry import (  # noqa: PLC0415
             MachineGeometryRegistry,
         )
 

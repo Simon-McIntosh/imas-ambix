@@ -216,7 +216,7 @@ def _measurement_read(warrants_by_shot: dict[int, tuple]) -> dict[str, Any]:
                     warrant.scale
                 )
     return {
-        "table": "nova.imas.mast_block_scale.promoted_block_scales",
+        "table": "nova.imas.block_scale.promoted_block_scales",
         "channels_divided": sorted(divided),
         "settings_divided_out": divided,
         "warrant_counts": dict(sorted(counts.items())),
