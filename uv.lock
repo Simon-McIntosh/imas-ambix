@@ -1148,6 +1148,7 @@ dependencies = [
     { name = "lightning" },
     { name = "matplotlib" },
     { name = "mpmath" },
+    { name = "nova-ingest" },
     { name = "nova-stella" },
     { name = "numpy" },
     { name = "omegaconf" },
@@ -1248,6 +1249,7 @@ requires-dist = [
     { name = "mkdocs-material", marker = "extra == 'docs'", specifier = ">=9.5" },
     { name = "mkdocstrings", extras = ["python"], marker = "extra == 'docs'", specifier = ">=0.27" },
     { name = "mpmath" },
+    { name = "nova-ingest", editable = "../nova/packages/nova-ingest" },
     { name = "nova-stella", editable = "../nova" },
     { name = "numpy", specifier = ">=2.2" },
     { name = "omegaconf", specifier = ">=2.3" },
@@ -2195,6 +2197,28 @@ wheels = [
 [[package]]
 name = "nova-cocos"
 source = { editable = "../nova/packages/nova-cocos" }
+
+[[package]]
+name = "nova-ingest"
+source = { editable = "../nova/packages/nova-ingest" }
+dependencies = [
+    { name = "imas-data-dictionaries" },
+    { name = "imas-python" },
+    { name = "nova-stella" },
+    { name = "numpy" },
+    { name = "scipy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "imas-data-dictionaries" },
+    { name = "imas-python", specifier = ">=2.2" },
+    { name = "nova-stella", editable = "../nova" },
+    { name = "numpy", specifier = ">=2" },
+    { name = "pytest", marker = "extra == 'test'", specifier = ">=8" },
+    { name = "scipy", specifier = ">=1.14" },
+]
+provides-extras = ["test"]
 
 [[package]]
 name = "nova-stella"
