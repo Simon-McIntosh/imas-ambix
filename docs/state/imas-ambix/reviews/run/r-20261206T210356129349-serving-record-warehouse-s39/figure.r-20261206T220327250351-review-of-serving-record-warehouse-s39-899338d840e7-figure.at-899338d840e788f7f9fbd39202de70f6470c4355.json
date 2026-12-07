@@ -1,0 +1,38 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "completed_at": "2026-12-06T22:09:11.813Z",
+  "dispatched_at": "2026-12-06T22:03:44Z",
+  "findings": [
+    {
+      "file": "docs/figures/serving-record-warehouse/serving-record-warehouse-s39/day-across-a-sampling-gap.svg",
+      "line": null,
+      "severity": "non-blocking",
+      "summary": "Right panel's y-axis starts at 80, not 0, so the bar heights encode distance from 80 rather than value: the base month row (91.46) reads visually about 1.6x its hours (86.94) when it is 5.19 percent above them. The exact values (91.46, 86.94, 90.44, 90.44) are labelled on every bar and the caption states the 5.19 percent, so a reader who reads the numbers is not misled. Disposition: exempted \u2014 the labelled values and the caption carry the true magnitude, and a zero baseline would flatten the ~5 percent difference the panel exists to show."
+    },
+    {
+      "file": "docs/figures/serving-record-warehouse/serving-record-warehouse-s39/day-across-a-sampling-gap.svg",
+      "line": null,
+      "severity": "non-blocking",
+      "summary": "Blue and grey carry two different meanings within one figure: on the left, blue marks the one hour holding the gap advance and grey the other hours (highlight vs population); on the right, blue is the 'month row' series and grey 'sum of its hours'. The per-panel legend and caption disambiguate, but a reader carrying 'blue = the gap hour' from the left panel could misread the right panel's blue. Disposition: exempted \u2014 each panel states its own mapping in its legend and annotation, and no colour mark is left unidentified."
+    }
+  ],
+  "project": "imas-ambix",
+  "review_run_id": "r-20261206T220327250351-review-of-serving-record-warehouse-s39-899338d840e7-figure",
+  "reviewed_base_sha": "aa5d1f54b5f26a4255cf818a99628d0cd9081691",
+  "reviewed_head_sha": "899338d840e788f7f9fbd39202de70f6470c4355",
+  "reviewed_run_id": "r-20261206T210356129349-serving-record-warehouse-s39",
+  "rubric": "figure",
+  "rubric_items": {
+    "contrast": "Dark near-black axis text and blue/grey bar labels all clear the white background with comfortable margin. Passed.",
+    "data_ink": "Data carry the visual weight. Solid bars, no gradients, no decorative fills; the blue gap-hour bar and the four right-panel bars are the only coloured marks. Passed.",
+    "decoration": "No gridlines, background fills, shading or drop shadows. Spines reduced to the axes that carry a scale; legend frameless. Passed.",
+    "label_collision": "No clipping or overlap: 'day total 7.596 G' and the 'gap of 7 h' leader sit in clear space, the two '90.44' labels over the repaired bars are separated, and no label touches a bar or axis. Passed.",
+    "legibility": "CRITICAL: Reviewed 1400x720 rendered PNG, cropped and zoomed per panel. Both panels read at a glance: axis labels carry quantity and SI unit (prompt tokens credited [G] / prompt tokens [G]), ticks and direct value labels are crisp at body size, and the tall bar's annotation is legible. Passed.",
+    "table_form": "Neither panel depicts information that is naturally a table; the left panel is an hourly distribution and the right a two-condition comparison. Passed."
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-07T03:06:39.429159+00:00",
+  "total": null
+}
