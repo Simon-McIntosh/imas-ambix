@@ -27,14 +27,12 @@ produce, not a chosen constant.
 from __future__ import annotations
 
 import collections
-import gzip
-import json
 import random
 from dataclasses import dataclass
-from datetime import datetime
 from typing import TYPE_CHECKING
 
 from imas_ambix.agent.lane_utilisation import DEFAULT_MARGIN, percentile_or_none
+from imas_ambix.agent.request_receipts import read_receipt_rows, receipt_interval
 from imas_ambix.agent.router import (
     ADMISSION_WINDOW_SECONDS,
     DEFAULT_WAIT_BOUND_SECONDS,
@@ -125,39 +123,32 @@ class Calibration:
         )
 
 
-def parse_timestamp(value: str) -> float:
-    """Seconds since the epoch for a receipt's ISO-8601 timestamp."""
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
-
-
 def read_receipts(path: str | Path) -> list[ReceiptRow]:
-    """The lane's rows from one receipt file, plain or gzipped.
+    """Project the receipt owner's rows and intervals onto simulation requests.
 
-    Rows for another model, or without a duration, describe a request this
-    simulation cannot place in time and are skipped; a request that declared no
-    run id is grouped under one shared name, because the receipts record the
-    caller's silence rather than inventing an identity.
+    The owner handles files, compression and malformed lines. Its interval
+    supplies arrival, admission and completion, including nonnegative wait and
+    duration clamps. Rows for another model or without a readable interval
+    cannot describe this lane and are skipped; missing run ids share one name.
     """
-    opener = gzip.open if str(path).endswith(".gz") else open
     rows: list[ReceiptRow] = []
-    with opener(path, "rt") as handle:
-        for line in handle:
-            try:
-                row = json.loads(line)
-            except ValueError:
-                continue
-            if row.get("model") != LANE_MODEL or row.get("duration_s") is None:
-                continue
-            rows.append(
-                ReceiptRow(
-                    run=row.get("run_id") or "unkeyed",
-                    at=parse_timestamp(row["timestamp"]),
-                    duration=float(row["duration_s"]),
-                    wait=float(row.get("gate_wait_s") or 0.0),
-                    ttft=float(row.get("time_to_first_token_s") or 0.0),
-                    tokens=int(row.get("completion_tokens") or 0),
-                )
+    for row in read_receipt_rows(path):
+        if row.get("model") != LANE_MODEL:
+            continue
+        interval = receipt_interval(row)
+        if interval is None:
+            continue
+        arrived, admitted, ended = interval
+        rows.append(
+            ReceiptRow(
+                run=row.get("run_id") or "unkeyed",
+                at=admitted,
+                duration=ended - admitted,
+                wait=admitted - arrived,
+                ttft=float(row.get("time_to_first_token_s") or 0.0),
+                tokens=int(row.get("completion_tokens") or 0),
             )
+        )
     return sorted(rows, key=lambda row: row.at)
 
 
