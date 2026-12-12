@@ -395,15 +395,18 @@ def _admitted_at():
 
 
 def test_arrival_comes_from_the_receipts_owner(tmp_path):
-    """The interval places admission, arrival and completion independently."""
+    """Arrival follows the owner's numeric-wait rule; a boolean is not a wait."""
     path = tmp_path / "requests.jsonl"
-    path.write_text(json.dumps(_receipt_row()) + "\n", encoding="utf-8")
-    rows = read_receipts(path)
-    assert len(rows) == 1
-    row = rows[0]
-    assert row.at == _admitted_at()
-    assert row.at - row.wait == _admitted_at() - 2.0
-    assert row.at + row.duration == _admitted_at() + 10.0
+    for wait, expected_wait in ((2.0, 2.0), (True, 0.0)):
+        path.write_text(
+            json.dumps(_receipt_row(gate_wait_s=wait)) + "\n", encoding="utf-8"
+        )
+        rows = read_receipts(path)
+        assert len(rows) == 1
+        row = rows[0]
+        assert row.at == _admitted_at()
+        assert row.at - row.wait == _admitted_at() - expected_wait
+        assert row.at + row.duration == _admitted_at() + 10.0
 
 
 def test_a_negative_gate_wait_is_clamped_by_the_owner(tmp_path):
