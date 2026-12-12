@@ -19,3 +19,9 @@
 #   symbol = "LaneCapacity.OCCUPANCY_TARGET"
 #   shape = "wiring"
 #   reason = "asserts the published field is fed by the constant, not its value"
+
+[[entry]]
+file = "tests/agent/test_lane.py"
+symbol = "LaneCapacity.OCCUPANCY_TARGET"
+shape = "wiring"
+reason = "the published derived_from.occupancy_target is fed by this constant, so the claim is the constant drives the field rather than a value, and a pinned number here would churn on every retune"
