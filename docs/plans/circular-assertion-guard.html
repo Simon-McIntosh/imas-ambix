@@ -21,12 +21,11 @@
   <title>Circular Assertion Guard | imas-ambix</title>
   <link rel="stylesheet" href="/_shared/foundation.css">
   <link rel="stylesheet" href="/_shared/dashboard.css">
-<meta name="plan-modified" content="2026-09-24">
-<meta name="plan-version" content="7">
+<meta name="plan-version" content="8">
+<meta name="plan-modified" content="2026-12-12">
 <meta name="plan-section-declarations" content="{&quot;s1&quot;:&quot;done&quot;,&quot;s2&quot;:&quot;implementable&quot;,&quot;s3&quot;:&quot;implementable&quot;,&quot;s4&quot;:&quot;implementable&quot;}">
 <meta name="plan-commits" content="0574f371,fda5e4bf,52c5543e">
 <meta name="plan-artifacts" content="scripts/circular_assertion_audit.py,scripts/circular_assertion_audit.toml,tests/test_circular_assertion_audit.py,docs/evidence/archive/circular-assertion-guard-landed.html">
-<meta name="plan-impl" content="0.25">
 </head>
 <body>
   <main class="plan-doc">
@@ -185,14 +184,6 @@
 
     <section data-reckon="decisions" id="decisions" class="r-decisions">
 <h2><span class="sec">§</span> Decisions</h2>
-<div class="r-dec" data-key="guard-blocking" data-choice="" data-by="" data-when="">
-    <p class="r-dec-q">Once the tree is clean, does the guard become a blocking CI check or stay an advisory report?</p>
-    <p class="r-dec-opts">
-      <button class="r-opt" data-value="blocking">Blocking — a new circular assertion fails the build</button>
-      <button class="r-opt" data-value="advisory">Advisory — reported, not enforced</button>
-      </p>
-    <p class="r-dec-rat">Deferred to §4 on purpose. Answering it now would be answering from intent; after the disposal the false-positive rate on real code is measured and the question has an evidenced answer.</p>
-    </div>
 <div class="r-dec" data-key="allowlist-location" data-choice="central" data-by="reckon-ship" data-when="2026-09-23T13:14:17+00:00">
     <p class="r-dec-q">Where does the allowlist live — beside the guard, or as a marker at each site?</p>
     <p class="r-dec-opts">
@@ -200,6 +191,14 @@
       <button class="r-opt" data-value="inline">An inline marker comment at each site</button>
       </p>
     <p class="r-dec-rat">§2 already specifies the shape: an allowlist keyed on file and symbol, where every entry needs a one-line reason, and a test proving the guard refuses an entry that has none. A structured file beside the guard makes that refusal one parse and one schema check. An inline marker would force the guard to recover comments, which the Python AST discards, so it would need a second tokenize pass. §4 verifies coverage by count against the guard&#x27;s own output, and that arithmetic is readable only when the whole exemption set sits in one place. A central file is also harder to add to casually, which is the reflex this plan exists to prevent. The cost is distance from the site; each entry pays that back by naming the file and the symbol, and giving its reason beside them. The file is TOML, one [[entry]] table per site with fields file, symbol, shape and reason, and shape is one of the three sound shapes in §1: wiring, pinned-once, written-out-literal.</p>
+    </div>
+<div class="r-dec" data-key="guard-blocking" data-choice="" data-by="" data-when="">
+    <p class="r-dec-q">Once the tree is clean, does the guard become a blocking CI check or stay an advisory report?</p>
+    <p class="r-dec-opts">
+      <button class="r-opt" data-value="blocking">Blocking — a new circular assertion fails the build</button>
+      <button class="r-opt" data-value="advisory">Advisory — reported, not enforced</button>
+      </p>
+    <p class="r-dec-rat">Deferred to §4 on purpose. Answering it now would be answering from intent; after the disposal the false-positive rate on real code is measured and the question has an evidenced answer.</p>
     </div>
 </section>
 
@@ -241,6 +240,9 @@
 </div>
 <div class="r-comment" data-section="s2" data-id="c-cag-s2-landed-with-open-defects" data-who="reckon-ship" data-when="2026-09-24T12:40:00Z">
     <div class="r-comment-body"><p><strong>The §2 guard landed with three confirmed defects still open. §2 stays implementable until they are fixed.</strong> It merged to main as <code>52c5543e</code> (worker commits <code>0574f371</code> and <code>fda5e4bf</code>), with 12 tests green. The declared negative control was observed red. The audit reports 135 unallowlisted sites across 54 files, and that count is expected to change once the fixes land. An independent review scored it 90 and confirmed these defects, each reproduced in its record at <code>~/.config/reckon/crew/reviews/imas-ambix/r-20260923T142352849916-circular-assertion-audit.json</code>:</p><ol><li><code>scripts/circular_assertion_audit.py:263</code>: a package constant aliased through a local name (<code>expected = router.LaneCapacity.OCCUPANCY_TARGET</code> then <code>assert produced == expected</code>) yields no finding. That is exactly the circular shape §1 describes.</li><li><code>:188</code>: <code>_bound_literals</code> pools literal bindings across every scope in the file, so a literal bound in one test function silences a same-named chain in another.</li><li><code>:118</code>: <code>_is_literal</code> does not see written-out data inside a constructor, so three sound sites are still reported: <code>tests/camdyn/test_conditioning.py:57</code>, <code>tests/camdyn/test_field_leakage_guard.py:30</code> and <code>tests/spine_bench/test_parity.py:371</code>.</li></ol><p>The fourth review finding, that the audit aborts on an unparsable module, is by design and stays. A repair was started by resuming the worker. That session hit its context limit (<code>terminal_reason: blocking_limit</code>) after writing the failing tests, and before applying any fix. Its uncommitted work is preserved as <code>~/.config/reckon/crew/reports/imas-ambix/s26-20260923/circular-assertion-audit-repair-wip.patch</code> (98 lines, against <code>fda5e4bf</code>). The same work is also in the worktree <code>~/Code/.reckon-worktrees/imas-ambix-0405601943d2/s26-20260923/circular-assertion-audit</code>. The red logs for each new test are under <code>~/.config/reckon/crew/runs/r-20260923T142352849916-circular-assertion-audit/logs/</code>: <code>red-aliased-reference.log</code>, <code>red-cross-scope-anchor.log</code> and <code>red-constructed-literal.log</code>. The patch also carries a placeholder line, <code>_CONSTRUCTOR_PLACEHOLDER = None</code>, which must be replaced rather than kept.</p></div>
+</div>
+<div class="r-comment" data-section="s3" data-id="c-run-r-20261212T002439818781-review-of-circular-assertion-guard-s3-90754a64fba3" data-who="reckon-build" data-when="2026-12-12T00:35:15.121Z">
+    <div class="r-comment-body"><p>Reviewed run r-20261123T152503331298-circular-assertion-guard-s3 at 90754a64 (base 0ba72761): goal_fidelity 19, evidence 19, scope_discipline 20, durability 15, fit 18, reuse 20, total 111, one non-blocking finding on durability (no test fails if the pinned literals are reverted; the guard is advisory and unwired from CI). The guard scan reproduced at 0 findings under the four files and 148 tree-wide, the base arm reproduced 4 and 152, the focused suite passed 177 at both arms, and the declared FAMILY_SGLANG mutation reddened the named test.</p></div>
 </div>
 </section>
 </main>

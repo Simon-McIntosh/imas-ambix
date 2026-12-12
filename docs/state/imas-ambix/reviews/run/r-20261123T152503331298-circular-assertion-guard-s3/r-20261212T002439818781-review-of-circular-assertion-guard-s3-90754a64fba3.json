@@ -1,0 +1,67 @@
+{
+  "absent": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_site_count": 3,
+  "call_sites": [
+    "scripts/circular_assertion_audit.py:load_allowlist",
+    "scripts/circular_assertion_audit.py:scan",
+    "scripts/circular_assertion_audit.py:main"
+  ],
+  "completed_at": "2026-12-12T00:35:15.121Z",
+  "control_check": "FAMILY_SGLANG \"sglang\"->\"sglang-otel\" in imas_ambix/agent/engine_metrics.py: reddened \u2014 tests/test_engine_metrics.py::test_sglang_scrape_resolves_through_the_shared_reader FAILED with AssertionError: assert None == 'sglang', 1 failed, EXIT=1 (logs/control-mutation-sglang.log), exactly as logs/mutation-receipts.md declares.",
+  "dimension_owners": {
+    "durability": "coordinator",
+    "evidence": "coordinator",
+    "fit": "worker",
+    "goal_fidelity": "worker",
+    "reuse": "worker",
+    "scope_discipline": "worker"
+  },
+  "dispatched_at": "2026-12-12T00:26:42Z",
+  "findings": [
+    {
+      "file": "tests/test_engine_metrics.py",
+      "line": "295",
+      "severity": "non-blocking",
+      "text": "the pinned literal is unguarded against reversion \u2014 putting engine_metrics.FAMILY_SGLANG back in place of \"sglang\" fails no test, because the guard that would report it is an advisory script not wired into CI; the same holds at :508 and tests/test_request_receipts.py:1166."
+    }
+  ],
+  "gate_rerun": "/home/ITER/mcintos/Code/imas-ambix/.venv/bin/python -m pytest -p no:cacheprovider -q tests/agent/test_lane.py tests/test_engine_metrics.py tests/test_node_probe.py tests/test_request_receipts.py tests/test_circular_assertion_audit.py at 90754a64fba364ba68236159c3aa7d61be5e0bdd: passed \u2014 177 passed in 1.66s, EXIT=0 (logs/gate-head-90754a64.log).",
+  "item_verdicts": {
+    "call_sites": "scripts/circular_assertion_audit.py:load_allowlist, scripts/circular_assertion_audit.py:scan, scripts/circular_assertion_audit.py:main",
+    "diff": "read the single landed commit 90754a64 against base 0ba72761; three files, +10/-4, three assertions repointed from module constants to written-out literals and one allowlist entry added; no production source touched.",
+    "done_when": "the five done-when measures are each asserted by a gate \u2014 guard scan reports 0 under the four files with TOTAL 148 (logs/gate-guard-scan.log; reproduced in logs/guard-head.log), the added allowlist entry carries a reason and the loader refuses one that does not (scripts/circular_assertion_audit.py:319-321), four mutation receipts quote the changed line and failing id (logs/mutation-receipts.md), the focused suites report 177 passed EXIT=0, and ruff reports All checks passed! EXIT=0.",
+    "goal": "read the source goal \"\u00a73 \u2014 Dispose of the spine modules' ten sites\" (prompt.txt:38); the landed change disposes of the four sites that actually reproduce at the base \u2014 three pinned (tests/test_engine_metrics.py:295,508; tests/test_request_receipts.py:1166) and one allowlisted with a reason (tests/agent/test_lane.py:182).",
+    "manifest": "read; it reports 0 guard findings under the four files, tree total 148 from 152, 177 focused tests passed, lint green, and names its logs \u2014 every figure re-derived here reconciles with the committed receipt.",
+    "write_paths": "read the source manifest's declared paths; the diff touches only scripts/circular_assertion_audit.toml, tests/test_engine_metrics.py and tests/test_request_receipts.py, all declared, and no exclusive path (plan, evidence archive, figure, lock, receipt) is changed."
+  },
+  "justifications": {
+    "durability": "the repointed assertions are non-circular and each reddens under a constant mutation (logs/mutation-receipts.md, re-applied for FAMILY_SGLANG in logs/control-mutation-sglang.log), but no test fails if the literals at tests/test_engine_metrics.py:295 are reverted to the constant \u2014 only the advisory guard scan would, and plan \u00a72 leaves it unwired from CI.",
+    "evidence": "the done-when's five measures are each backed by a log, and I re-derived the guard figures by counting logs/gate-guard-scan.log (148 test-path lines, TOTAL 148, 0 matching the four files) and by my own scan at 90754a64 (logs/guard-head.log) and 0ba72761 (logs/guard-base.log, TOTAL 152, four findings).",
+    "fit": "the allowlist entry at scripts/circular_assertion_audit.toml:22 follows the existing [[entry]] schema and comment idiom and introduces no plan, ticket or version label; the file already ended without a trailing newline and still does.",
+    "goal_fidelity": "tests/test_engine_metrics.py:295 and :508 and tests/test_request_receipts.py:1166 now assert against literals, and scripts/circular_assertion_audit.toml:22 records the lane wiring site with its reason, disposing of every site the guard reproduces at the base.",
+    "reuse": "the diff adds no function, class or module; it reuses the existing allowlist loader and schema in scripts/circular_assertion_audit.py:283-321, and a capability search found no second allowlist mechanism to fork.",
+    "scope_discipline": "the diff's three paths (scripts/circular_assertion_audit.toml, tests/test_engine_metrics.py, tests/test_request_receipts.py) are all declared and nothing the goal does not imply is carried."
+  },
+  "project": "imas-ambix",
+  "raw_text": "VERDICT goal: read the source goal \"\u00a73 \u2014 Dispose of the spine modules' ten sites\" (prompt.txt:38); the landed change disposes of the four sites that actually reproduce at the base \u2014 three pinned (tests/test_engine_metrics.py:295,508; tests/test_request_receipts.py:1166) and one allowlisted with a reason (tests/agent/test_lane.py:182).\nVERDICT done_when: the five done-when measures are each asserted by a gate \u2014 guard scan reports 0 under the four files with TOTAL 148 (logs/gate-guard-scan.log; reproduced in logs/guard-head.log), the added allowlist entry carries a reason and the loader refuses one that does not (scripts/circular_assertion_audit.py:319-321), four mutation receipts quote the changed line and failing id (logs/mutation-receipts.md), the focused suites report 177 passed EXIT=0, and ruff reports All checks passed! EXIT=0.\nVERDICT write_paths: read the source manifest's declared paths; the diff touches only scripts/circular_assertion_audit.toml, tests/test_engine_metrics.py and tests/test_request_receipts.py, all declared, and no exclusive path (plan, evidence archive, figure, lock, receipt) is changed.\nVERDICT manifest: read; it reports 0 guard findings under the four files, tree total 148 from 152, 177 focused tests passed, lint green, and names its logs \u2014 every figure re-derived here reconciles with the committed receipt.\nVERDICT diff: read the single landed commit 90754a64 against base 0ba72761; three files, +10/-4, three assertions repointed from module constants to written-out literals and one allowlist entry added; no production source touched.\nCALL_SITES: scripts/circular_assertion_audit.py:load_allowlist, scripts/circular_assertion_audit.py:scan, scripts/circular_assertion_audit.py:main\nSCORE goal_fidelity: 19\nJUSTIFICATION goal_fidelity: tests/test_engine_metrics.py:295 and :508 and tests/test_request_receipts.py:1166 now assert against literals, and scripts/circular_assertion_audit.toml:22 records the lane wiring site with its reason, disposing of every site the guard reproduces at the base.\nOWNER goal_fidelity: worker\nSCORE evidence: 19\nJUSTIFICATION evidence: the done-when's five measures are each backed by a log, and I re-derived the guard figures by counting logs/gate-guard-scan.log (148 test-path lines, TOTAL 148, 0 matching the four files) and by my own scan at 90754a64 (logs/guard-head.log) and 0ba72761 (logs/guard-base.log, TOTAL 152, four findings).\nOWNER evidence: coordinator\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: the diff's three paths (scripts/circular_assertion_audit.toml, tests/test_engine_metrics.py, tests/test_request_receipts.py) are all declared and nothing the goal does not imply is carried.\nOWNER scope_discipline: worker\nSCORE durability: 15\nJUSTIFICATION durability: the repointed assertions are non-circular and each reddens under a constant mutation (logs/mutation-receipts.md, re-applied for FAMILY_SGLANG in logs/control-mutation-sglang.log), but no test fails if the literals at tests/test_engine_metrics.py:295 are reverted to the constant \u2014 only the advisory guard scan would, and plan \u00a72 leaves it unwired from CI.\nOWNER durability: coordinator\nSCORE fit: 18\nJUSTIFICATION fit: the allowlist entry at scripts/circular_assertion_audit.toml:22 follows the existing [[entry]] schema and comment idiom and introduces no plan, ticket or version label; the file already ended without a trailing newline and still does.\nOWNER fit: worker\nSCORE reuse: 20\nJUSTIFICATION reuse: the diff adds no function, class or module; it reuses the existing allowlist loader and schema in scripts/circular_assertion_audit.py:283-321, and a capability search found no second allowlist mechanism to fork.\nOWNER reuse: worker\nFINDING tests/test_engine_metrics.py:295 non-blocking: the pinned literal is unguarded against reversion \u2014 putting engine_metrics.FAMILY_SGLANG back in place of \"sglang\" fails no test, because the guard that would report it is an advisory script not wired into CI; the same holds at :508 and tests/test_request_receipts.py:1166.\nREDERIVED: guard findings under the four reviewed files = 0 and tree total = 148, re-derived by counting the committed receipt logs/gate-guard-scan.log (148 lines beginning with a tests/ path, final line TOTAL 148, 0 matching the four paths) and reproduced by my own scan at 90754a64 (logs/guard-head.log, TOTAL 148) and at the base 0ba72761 (logs/guard-base.log, TOTAL 152, four findings at test_lane.py:182, test_engine_metrics.py:295 and :508, test_request_receipts.py:1166).\nGATE_RERUN: /home/ITER/mcintos/Code/imas-ambix/.venv/bin/python -m pytest -p no:cacheprovider -q tests/agent/test_lane.py tests/test_engine_metrics.py tests/test_node_probe.py tests/test_request_receipts.py tests/test_circular_assertion_audit.py at 90754a64fba364ba68236159c3aa7d61be5e0bdd: passed \u2014 177 passed in 1.66s, EXIT=0 (logs/gate-head-90754a64.log).\nCONTROL_CHECK: FAMILY_SGLANG \"sglang\"->\"sglang-otel\" in imas_ambix/agent/engine_metrics.py: reddened \u2014 tests/test_engine_metrics.py::test_sglang_scrape_resolves_through_the_shared_reader FAILED with AssertionError: assert None == 'sglang', 1 failed, EXIT=1 (logs/control-mutation-sglang.log), exactly as logs/mutation-receipts.md declares.\n",
+  "rederived_number": "guard findings under the four reviewed files = 0 and tree total = 148, re-derived by counting the committed receipt logs/gate-guard-scan.log (148 lines beginning with a tests/ path, final line TOTAL 148, 0 matching the four paths) and reproduced by my own scan at 90754a64 (logs/guard-head.log, TOTAL 148) and at the base 0ba72761 (logs/guard-base.log, TOTAL 152, four findings at test_lane.py:182, test_engine_metrics.py:295 and :508, test_request_receipts.py:1166).",
+  "review_run_id": "r-20261212T002439818781-review-of-circular-assertion-guard-s3-90754a64fba3",
+  "reviewed_base_sha": "0ba727617d1074e6575f753d1001c693283ebd65",
+  "reviewed_head_sha": "90754a64fba364ba68236159c3aa7d61be5e0bdd",
+  "reviewed_run_id": "r-20261123T152503331298-circular-assertion-guard-s3",
+  "rubric": "landed",
+  "scores": {
+    "durability": 15,
+    "evidence": 19,
+    "fit": 18,
+    "goal_fidelity": 19,
+    "reuse": 20,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-12T00:37:11.844521+00:00",
+  "total": 111
+}
