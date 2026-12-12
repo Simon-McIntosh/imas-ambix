@@ -16,6 +16,8 @@ reproduction's wait criterion fails on it.
 from __future__ import annotations
 
 import collections
+import json
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 
@@ -35,7 +37,7 @@ from imas_ambix.agent.lane_utilisation import DEFAULT_MARGIN
 
 RECEIPTS = Path(__file__).parent / "data" / "lane_receipts"
 
-#: The window the plan's excerpt measures, and the two beside it that the same
+#: The measured window, and the two beside it that the same
 #: extraction committed: the underfed hours before it.
 WINDOWS = {
     "fed": (
@@ -55,7 +57,7 @@ WINDOWS = {
     ),
 }
 
-#: What the plan's excerpt records for the fed window.
+#: The measured figures for the fed window.
 MEASURED_TOK_S = 434.0
 MEASURED_WAIT_P50_S = 2.5
 #: What the done-when allows: the two figures are reported to these tolerances.
@@ -159,7 +161,7 @@ def test_the_slot_count_is_the_router_ledgers_own():
 # --- The offered-load rule across four hours and both workloads -----------
 #
 # The rule is the router's own, called through the ledger the simulation feeds,
-# so these runs move the lane with the code the lane runs. The plan's measure:
+# so these runs move the lane with the code the lane runs. The measured criteria:
 #
 #   * at margins 1.0, 1.25 and 1.5, the pool's ten-minute means after the first
 #     hour stay within 15% of its mean over the last hour, on both committed
@@ -372,3 +374,50 @@ def test_a_session_with_nothing_queued_is_never_launched():
     for index in range(4):
         assert held[f"quiet-{index}"] == 1
     assert held["lead"] > LANE_WIDTH
+
+
+def _receipt_row(**overrides):
+    row = {
+        "timestamp": "2026-11-18T05:00:00Z",
+        "model": "deepseek-v4.1-flash",
+        "run_id": "r-test",
+        "duration_s": 10.0,
+        "gate_wait_s": 2.0,
+        "time_to_first_token_s": 0.5,
+        "completion_tokens": 300,
+    }
+    row.update(overrides)
+    return row
+
+
+def _admitted_at():
+    return datetime(2026, 11, 18, 5, 0, tzinfo=UTC).timestamp()
+
+
+def test_arrival_comes_from_the_receipts_owner(tmp_path):
+    """The interval places admission, arrival and completion independently."""
+    path = tmp_path / "requests.jsonl"
+    path.write_text(json.dumps(_receipt_row()) + "\n", encoding="utf-8")
+    rows = read_receipts(path)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.at == _admitted_at()
+    assert row.at - row.wait == _admitted_at() - 2.0
+    assert row.at + row.duration == _admitted_at() + 10.0
+
+
+def test_a_negative_gate_wait_is_clamped_by_the_owner(tmp_path):
+    """A negative wait cannot put arrival after admission."""
+    path = tmp_path / "clamped.jsonl"
+    path.write_text(json.dumps(_receipt_row(gate_wait_s=-5.0)) + "\n", encoding="utf-8")
+    row = read_receipts(path)[0]
+    assert row.wait == 0.0
+    assert row.at - row.wait == _admitted_at()
+
+
+def test_a_malformed_line_raises_rather_than_being_dropped(tmp_path):
+    """Malformed input propagates the receipt reader's diagnostic."""
+    path = tmp_path / "broken.jsonl"
+    path.write_text(json.dumps(_receipt_row()) + "\n{not json}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid receipt JSON"):
+        read_receipts(path)
