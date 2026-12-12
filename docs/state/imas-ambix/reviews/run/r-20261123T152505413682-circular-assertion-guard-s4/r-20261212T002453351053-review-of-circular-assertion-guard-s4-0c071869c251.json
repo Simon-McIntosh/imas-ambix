@@ -1,0 +1,81 @@
+{
+  "absent": [],
+  "absent_items": [],
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "base_log_revision": "0ba727617d1074e6575f753d1001c693283ebd65",
+  "call_site_count": 1,
+  "call_sites": [
+    "scripts/circular_assertion_audit.py:283 load_allowlist"
+  ],
+  "completed_at": "2026-12-12T00:35:33.054Z",
+  "control_check": "raising N_GEOMETRY_FEATURES by one reddened tests/test_geometry_export.py::test_feature_schema_is_stable with \"assert 11 == 10\", and adding 0.0001 to SOLVE_FEEDBACK_ALLOWANCE reddened tests/spine_bench/test_parity.py::test_the_cutover_budget_is_the_sum_of_its_three_measured_terms with \"0.0794 == 0.0793\" \u2014 both reddened exactly as declared.",
+  "dimension_owners": {
+    "durability": "worker",
+    "evidence": "worker",
+    "fit": "worker",
+    "goal_fidelity": "worker",
+    "reuse": "worker",
+    "scope_discipline": "worker"
+  },
+  "dispatched_at": "2026-12-12T00:25:21Z",
+  "findings": [
+    {
+      "file": "tests/camdyn/test_cond_ablation.py",
+      "line": "68",
+      "severity": "non-blocking",
+      "text": "non-blocking: the \"full\" repair compares REGIME_KEEP[\"full\"] to tuple(c.key for c in CONDITIONING_CHANNELS), and KEEP_FULL at imas_ambix/camdyn/cond_ablation.py:63 is defined as that same expression, so the two sides share one source and a change to the channel catalog leaves the assertion green; it does redden on a KEEP_FULL rebinding (verified), so it is a real guard, but it is not the independent literal pin the fragment claims for all eleven."
+    },
+    {
+      "file": "tests/gs/test_machine_identity.py",
+      "line": "205",
+      "severity": "non-blocking",
+      "text": "non-blocking: the seven-file gate cannot be re-run in full on this workstation because the external nova.catalog.mast_geometry source has been deleted from /home/ITER/mcintos/Code/nova, so its 21 tests fail identically at the base revision; the single repaired pin there was verified by reading IDENTITY_MODES directly, and this is an environment defect rather than a defect in the change."
+    }
+  ],
+  "gate_rerun": "at 0c071869c25148be28b34b70d9882e32e31ad370 (extracted tree under $TMPDIR) the audit gate `python -m scripts.circular_assertion_audit` passed with \"TOTAL 0\" EXIT=0, and the seven-file pytest gate reproduced 142 passed across the six non-gs files while tests/gs/test_machine_identity.py failed 21 tests solely on ModuleNotFoundError for nova.catalog.mast_geometry, which fails identically at base 0ba7276, so the recorded 168 was not fully reproducible but added 0 failures.",
+  "head_log_revision": "0c071869c25148be28b34b70d9882e32e31ad370",
+  "item_aggregate": 6,
+  "item_verdicts": {
+    "call_sites": "verified 1 production call site(s)",
+    "diff": "read 0ba7276..0c07186 commit by commit \u2014 13abe76 repairs 11 assertions across six test files, adds the 95-entry allowlist and the evidence fragment; 0c07186 quotes the gate revisions and result lines into the fragment; 9 paths, +703/-27.",
+    "done_when": "the done_when is zero unallowlisted findings across tests/, the tiling verified by count, and a CI decision recorded; the manifest records logs/gate_audit.log \"TOTAL 0\" EXIT=0, the tiling 152 = 141 + 11 in the fragment, and the advisory CI decision at the fragment's cag-s4-ci-decision paragraph, so the gate asserts that measure.",
+    "goal": "the node's goal is \"\u00a74 \u2014 Dispose of the remaining tree\"; the landed change disposes all 152 baseline findings \u2014 11 repaired across six test files and 141 recorded as 95 reasoned allowlist entries in scripts/circular_assertion_audit.toml, with the guard printing TOTAL 0, as stated at docs/evidence/fragments/circular-assertion-guard/circular-assertion-guard-s4.html:1-73.",
+    "manifest": "read at the reviewed run's manifest.md; status complete, commits 13abe76 and 0c07186, changed_paths nine files, tests the seven-file pytest gate, test_logs gate_pytest.log and baseline_arm.log, baseline_suite and after_suite each 0 failures, and negative_control_log receipt_geometry_pin_reddens.log.",
+    "write_paths": "the declared exclusive paths were the evidence fragment and the figures directory; the diff touches the declared fragment plus scripts/circular_assertion_audit.toml and eight test files, which are mergeable source/test paths that a declaration never covers, and it commits no figure, plan, state or lock."
+  },
+  "justifications": {
+    "durability": "tests/test_geometry_export.py:167 and tests/spine_bench/test_parity.py:427 both redden on the declared mutations, but tests/camdyn/test_cond_ablation.py:68 compares two expressions that share CONDITIONING_CHANNELS as their source, so a catalog change leaves it green.",
+    "evidence": "logs/gate_audit.log (rev 13abe76) records \"TOTAL 0\" EXIT=0 and logs/gate_pytest.log records \"168 passed\" EXIT=0, and both re-derive against the manifest's stated figures.",
+    "fit": "the repairs use the literal-pin idiom already present in these files and add mechanism comments at tests/test_geometry_export.py:166-168, with no plan, ticket or version label in any added line.",
+    "goal_fidelity": "scripts/circular_assertion_audit.toml:24 opens the 95-entry allowlist and the guard prints TOTAL 0, so the remaining tree is disposed and the CI question is answered at the fragment's cag-s4-ci-decision paragraph.",
+    "reuse": "no new mechanism is added; the allowlist extends scripts/circular_assertion_audit.py:283 load_allowlist, the existing exemption surface the plan already owns.",
+    "scope_discipline": "the diff at 0ba7276..0c07186 touches only the declared fragment, the guard's toml and eight test files, with no plan, state, lock or figure edit."
+  },
+  "project": "imas-ambix",
+  "raw_text": "REVIEWED_BASE_SHA: 0ba727617d1074e6575f753d1001c693283ebd65\nREVIEWED_HEAD_SHA: 0c071869c25148be28b34b70d9882e32e31ad370\nVERDICT goal: the node's goal is \"\u00a74 \u2014 Dispose of the remaining tree\"; the landed change disposes all 152 baseline findings \u2014 11 repaired across six test files and 141 recorded as 95 reasoned allowlist entries in scripts/circular_assertion_audit.toml, with the guard printing TOTAL 0, as stated at docs/evidence/fragments/circular-assertion-guard/circular-assertion-guard-s4.html:1-73.\nVERDICT done_when: the done_when is zero unallowlisted findings across tests/, the tiling verified by count, and a CI decision recorded; the manifest records logs/gate_audit.log \"TOTAL 0\" EXIT=0, the tiling 152 = 141 + 11 in the fragment, and the advisory CI decision at the fragment's cag-s4-ci-decision paragraph, so the gate asserts that measure.\nVERDICT write_paths: the declared exclusive paths were the evidence fragment and the figures directory; the diff touches the declared fragment plus scripts/circular_assertion_audit.toml and eight test files, which are mergeable source/test paths that a declaration never covers, and it commits no figure, plan, state or lock.\nVERDICT manifest: read at the reviewed run's manifest.md; status complete, commits 13abe76 and 0c07186, changed_paths nine files, tests the seven-file pytest gate, test_logs gate_pytest.log and baseline_arm.log, baseline_suite and after_suite each 0 failures, and negative_control_log receipt_geometry_pin_reddens.log.\nVERDICT diff: read 0ba7276..0c07186 commit by commit \u2014 13abe76 repairs 11 assertions across six test files, adds the 95-entry allowlist and the evidence fragment; 0c07186 quotes the gate revisions and result lines into the fragment; 9 paths, +703/-27.\nCALL_SITES: scripts/circular_assertion_audit.py:283 load_allowlist\nSCORE goal_fidelity: 20\nJUSTIFICATION goal_fidelity: scripts/circular_assertion_audit.toml:24 opens the 95-entry allowlist and the guard prints TOTAL 0, so the remaining tree is disposed and the CI question is answered at the fragment's cag-s4-ci-decision paragraph.\nOWNER goal_fidelity: worker\nSCORE evidence: 19\nJUSTIFICATION evidence: logs/gate_audit.log (rev 13abe76) records \"TOTAL 0\" EXIT=0 and logs/gate_pytest.log records \"168 passed\" EXIT=0, and both re-derive against the manifest's stated figures.\nOWNER evidence: worker\nSCORE scope_discipline: 20\nJUSTIFICATION scope_discipline: the diff at 0ba7276..0c07186 touches only the declared fragment, the guard's toml and eight test files, with no plan, state, lock or figure edit.\nOWNER scope_discipline: worker\nSCORE durability: 18\nJUSTIFICATION durability: tests/test_geometry_export.py:167 and tests/spine_bench/test_parity.py:427 both redden on the declared mutations, but tests/camdyn/test_cond_ablation.py:68 compares two expressions that share CONDITIONING_CHANNELS as their source, so a catalog change leaves it green.\nOWNER durability: worker\nSCORE fit: 20\nJUSTIFICATION fit: the repairs use the literal-pin idiom already present in these files and add mechanism comments at tests/test_geometry_export.py:166-168, with no plan, ticket or version label in any added line.\nOWNER fit: worker\nSCORE reuse: 20\nJUSTIFICATION reuse: no new mechanism is added; the allowlist extends scripts/circular_assertion_audit.py:283 load_allowlist, the existing exemption surface the plan already owns.\nOWNER reuse: worker\nFINDING tests/camdyn/test_cond_ablation.py:68 non-blocking: the \"full\" repair compares REGIME_KEEP[\"full\"] to tuple(c.key for c in CONDITIONING_CHANNELS), and KEEP_FULL at imas_ambix/camdyn/cond_ablation.py:63 is defined as that same expression, so the two sides share one source and a change to the channel catalog leaves the assertion green; it does redden on a KEEP_FULL rebinding (verified), so it is a real guard, but it is not the independent literal pin the fragment claims for all eleven.\nFINDING tests/gs/test_machine_identity.py:205 non-blocking: the seven-file gate cannot be re-run in full on this workstation because the external nova.catalog.mast_geometry source has been deleted from /home/ITER/mcintos/Code/nova, so its 21 tests fail identically at the base revision; the single repaired pin there was verified by reading IDENTITY_MODES directly, and this is an environment defect rather than a defect in the change.\nREDERIVED: the manifest claims 168 passed in the after arm and the guard TOTAL 0; re-read from the committed logs \u2014 gate_pytest.log's last result line reads \"168 passed, 1 warning in 30.05s\" (EXIT=0) and gate_audit.log reads \"TOTAL 0\" (EXIT=0), and the audit logs audit_baseline.txt/audit_after_repairs.txt read \"TOTAL 152\" then \"TOTAL 141\", matching the claimed 11 repairs.\nGATE_RERUN: at 0c071869c25148be28b34b70d9882e32e31ad370 (extracted tree under $TMPDIR) the audit gate `python -m scripts.circular_assertion_audit` passed with \"TOTAL 0\" EXIT=0, and the seven-file pytest gate reproduced 142 passed across the six non-gs files while tests/gs/test_machine_identity.py failed 21 tests solely on ModuleNotFoundError for nova.catalog.mast_geometry, which fails identically at base 0ba7276, so the recorded 168 was not fully reproducible but added 0 failures.\nCONTROL_CHECK: raising N_GEOMETRY_FEATURES by one reddened tests/test_geometry_export.py::test_feature_schema_is_stable with \"assert 11 == 10\", and adding 0.0001 to SOLVE_FEEDBACK_ALLOWANCE reddened tests/spine_bench/test_parity.py::test_the_cutover_budget_is_the_sum_of_its_three_measured_terms with \"0.0794 == 0.0793\" \u2014 both reddened exactly as declared.",
+  "rederived_number": "the manifest claims 168 passed in the after arm and the guard TOTAL 0; re-read from the committed logs \u2014 gate_pytest.log's last result line reads \"168 passed, 1 warning in 30.05s\" (EXIT=0) and gate_audit.log reads \"TOTAL 0\" (EXIT=0), and the audit logs audit_baseline.txt/audit_after_repairs.txt read \"TOTAL 152\" then \"TOTAL 141\", matching the claimed 11 repairs.",
+  "review_run_id": "r-20261212T002453351053-review-of-circular-assertion-guard-s4-0c071869c251",
+  "reviewed_base_sha": "0ba727617d1074e6575f753d1001c693283ebd65",
+  "reviewed_head_sha": "0c071869c25148be28b34b70d9882e32e31ad370",
+  "reviewed_run_id": "r-20261123T152505413682-circular-assertion-guard-s4",
+  "reviewer": {
+    "backend": "clive",
+    "effort": "high",
+    "model": "deepseek-v4.1-flash",
+    "reviewer_run_id": "r-20261212T002453351053-review-of-circular-assertion-guard-s4-0c071869c251"
+  },
+  "reviewer_run_id": "r-20261212T002453351053-review-of-circular-assertion-guard-s4-0c071869c251",
+  "scores": {
+    "durability": 18,
+    "evidence": 19,
+    "fit": 20,
+    "goal_fidelity": 20,
+    "reuse": 20,
+    "scope_discipline": 20
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-12T00:37:14.492587+00:00",
+  "total": 117
+}
