@@ -29,7 +29,6 @@ from __future__ import annotations
 import collections
 import random
 from dataclasses import dataclass
-from datetime import datetime
 from typing import TYPE_CHECKING
 
 from imas_ambix.agent.lane_utilisation import DEFAULT_MARGIN, percentile_or_none
@@ -122,11 +121,6 @@ class Calibration:
             rate=self.rate,
             window=self.window,
         )
-
-
-def parse_timestamp(value: str) -> float:
-    """Seconds since the epoch for a receipt's ISO-8601 timestamp."""
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
 
 
 def read_receipts(path: str | Path) -> list[ReceiptRow]:
