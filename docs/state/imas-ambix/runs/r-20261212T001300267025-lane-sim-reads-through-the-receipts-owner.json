@@ -142,6 +142,25 @@
     "reason": "brief-names-no-plan",
     "verdict": "exempt"
   },
+  "integrated_gate_check": {
+    "base_verdict": "passed",
+    "exit_status": 0,
+    "failure_ids": [],
+    "finding": null,
+    "gate_command": "/home/ITER/mcintos/Code/imas-ambix/.venv/bin/python -m pytest -p no:cacheprovider -n 4 --basetemp .pytest-tmp tests/test_agent_lane_wait_bound.py tests/test_lane_callers.py tests/test_agent_router_worker_slots.py tests/test_request_receipts.py tests/test_llm_watch.py tests/test_agent_router_telemetry.py tests/test_agent_router.py tests/test_agent_router_session_affinity.py tests/test_agent_lane_sim.py tests/test_agent_watch_credited_gap.py tests/test_agent_receipt_bins.py",
+    "integrated_revision": "fa906ff1013843cf2a1801a9f635af264aa2ab48",
+    "integrated_verdict": "passed",
+    "log_path": "/home/ITER/mcintos/.config/reckon/crew/archive/runs/r-20261212T001300267025-lane-sim-reads-through-the-receipts-owner/review-landing/gate-fa906ff1013843cf2a1801a9f635af264aa2ab48.log",
+    "measure_partition": "all_debug",
+    "ok": true,
+    "ran": true,
+    "reason": "",
+    "replayed_command": "sh -c './.venv/bin/python -m pytest -p no:cacheprovider -n 4 --basetemp .pytest-tmp tests/test_agent_lane_wait_bound.py tests/test_lane_callers.py tests/test_agent_router_worker_slots.py tests/test_request_receipts.py tests/test_llm_watch.py tests/test_agent_router_telemetry.py tests/test_agent_router.py tests/test_agent_router_session_affinity.py tests/test_agent_lane_sim.py tests/test_agent_watch_credited_gap.py tests/test_agent_receipt_bins.py'",
+    "timed_out": false,
+    "worktree_roots_rewritten": [
+      "/home/ITER/mcintos/Code/imas-ambix"
+    ]
+  },
   "lane": "codex",
   "lane_advisory": {
     "backend": "codex",
