@@ -1,0 +1,56 @@
+{
+  "added_failure_count": 0,
+  "added_failure_ids": [],
+  "call_sites": "none",
+  "completed_at": "2026-12-12T00:31:25.056Z",
+  "control_check": "Declared negative control (three added checks against the base reader af8ac8a9): reddened \u2014 2 failed (test_a_negative_gate_wait_is_clamped_by_the_owner, test_a_malformed_line_raises_rather_than_being_dropped) and 1 passed, matching negative.log's '2 failed, 1 passed, 19 deselected' and EXIT=1.",
+  "dispatched_at": "2026-12-12T00:24:27Z",
+  "findings": [
+    {
+      "file": "tests/test_agent_lane_sim.py",
+      "line": 404,
+      "severity": "non-blocking",
+      "text": "test_arrival_comes_from_the_receipts_owner passes unchanged against the base reader (verified: base control run 1 passed), because base also sets at=timestamp; it guards row retention but not the delegation it is named for, so it cannot redden on the regression it claims to catch. Done-when item 3 requires only the clamp and malformed checks to fail on base."
+    },
+    {
+      "file": "imas_ambix/agent/lane_sim.py",
+      "line": 127,
+      "severity": "non-blocking",
+      "text": "parse_timestamp is now unused at the head (no caller in imas_ambix or scripts) and duplicates the ISO-8601 parsing request_receipts.receipt_interval now owns; dead parallel helper left after the delegation."
+    }
+  ],
+  "gate_rerun": "/home/ITER/mcintos/Code/imas-ambix/.venv/bin/python -m pytest -p no:cacheprovider -n 4 --basetemp <scratch> tests/test_agent_lane_wait_bound.py tests/test_lane_callers.py tests/test_agent_router_worker_slots.py tests/test_request_receipts.py tests/test_llm_watch.py tests/test_agent_router_telemetry.py tests/test_agent_router.py tests/test_agent_router_session_affinity.py tests/test_agent_lane_sim.py tests/test_agent_watch_credited_gap.py tests/test_agent_receipt_bins.py at 86efa838cde3e007abe0edd4bce720cf12c0d085: passed \u2014 274 passed in 87.05s, EXIT=0",
+  "project": "imas-ambix",
+  "rederived_number": "Head suite claimed 269 passed / 5 failed; re-derived from manifest.md after_suite and the summary line '5 failed, 269 passed in 89.01s' at head-replayable.log:~140; an independent re-run at 86efa838 gave 274 passed, 0 failed.",
+  "review_run_id": "r-20261212T002257296829-review-of-lane-sim-reads-through-the-receipts-owner-86efa838cde3",
+  "reviewed_base_sha": "af8ac8a9d26309ba1068c76d083e031581c9d40e",
+  "reviewed_head_sha": "86efa838cde3e007abe0edd4bce720cf12c0d085",
+  "reviewed_run_id": "r-20261212T001300267025-lane-sim-reads-through-the-receipts-owner",
+  "rubric": {
+    "durability": "answered",
+    "evidence": "answered",
+    "fit": "answered",
+    "goal_fidelity": "answered",
+    "reuse": "answered",
+    "scope_discipline": "answered"
+  },
+  "scores": {
+    "durability": 15,
+    "evidence": 19,
+    "fit": 17,
+    "goal_fidelity": 18,
+    "reuse": 19,
+    "scope_discipline": 18
+  },
+  "status": "parsed",
+  "times_source": "run-record",
+  "timestamp": "2026-12-12T00:31:28.274916+00:00",
+  "total": 106,
+  "verdicts": {
+    "diff": "VERDICT diff: read commit by commit against af8ac8a9; 7bdce264 adds three tests, 86efa838 replaces the local gzip/json reader with read_receipt_rows and receipt_interval.",
+    "done_when": "VERDICT done_when: the done_when names the 11 importer gate files at base and head with zero added failures; manifest.md records both arms and head-replayable.log carries the head result.",
+    "goal": "VERDICT goal: the node goal is to have lane_sim read receipts only through request_receipts and take intervals from its rule; imas_ambix/agent/lane_sim.py:141-152 does exactly that.",
+    "manifest": "VERDICT manifest: read; it records commits 7bdce264 and 86efa838, the 11-file gate on all_debug, negative.log, and five pre-existing test_llm_watch failures attributed outside scope.",
+    "write_paths": "VERDICT write_paths: declared paths are imas_ambix/agent/lane_sim.py and tests/test_agent_lane_sim.py; the two-commit diff touches only those two paths."
+  }
+}
