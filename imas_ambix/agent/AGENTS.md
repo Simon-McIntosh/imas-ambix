@@ -1673,14 +1673,22 @@ last ran the deploy.
 **The site module (`ml Clive`) is an EasyBuild install of a static copy, so it
 changes only when its maintainer rebuilds it.** Its build source must be
 readable by the maintainer's account, which rules out anything under the
-operator's home (mode 700). Write the source as a fixed, read-only file named
-by the commit it was generated from, and hand the maintainer its path and
-checksum for the recipe's `sources` and `checksums`:
+operator's home (mode 700). Write the source as a file named by the commit it
+was generated from, and hand the maintainer its path and checksum for the
+recipe's `sources` and `checksums`:
 
 ```bash
 R=/work/projects/imas_gpu/agents/release/clive-$(git rev-parse --short HEAD)
-uv run imas-ambix agent clive --destination "$R" && chmod a-w "$R" && sha256sum "$R"
+uv run imas-ambix agent clive --destination "$R" && chmod 755 "$R" && sha256sum "$R"
 ```
+
+**Keep the file at mode 755, never read-only.** The recipe names the source
+by absolute path, so EasyBuild's `Binary` installer copies it onto itself and
+then adds owner read, write and execute to it. EasyBuild calls `chmod` only
+when the mode would change, so a 755 file passes. A file without owner write
+fails the maintainer's build with `Operation not permitted`, because only the
+owner may change a file's mode. Do not regenerate over a name the maintainer
+has built from: its checksum would no longer match.
 
 That directory is not on anyone's `PATH`; nothing executes a release file in
 place. Never put a launcher back at `/work/projects/imas_gpu/agents/clive`.
