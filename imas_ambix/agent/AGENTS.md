@@ -1670,6 +1670,21 @@ generated header names its regenerating command (`imas-ambix agent clive
 --deploy`), because a deployed copy's provenance is otherwise only in whoever
 last ran the deploy.
 
+**The site module (`ml Clive`) is an EasyBuild install of a static copy, so it
+changes only when its maintainer rebuilds it.** Its build source must be
+readable by the maintainer's account, which rules out anything under the
+operator's home (mode 700). Write the source as a fixed, read-only file named
+by the commit it was generated from, and hand the maintainer its path and
+checksum for the recipe's `sources` and `checksums`:
+
+```bash
+R=/work/projects/imas_gpu/agents/release/clive-$(git rev-parse --short HEAD)
+uv run imas-ambix agent clive --destination "$R" && chmod a-w "$R" && sha256sum "$R"
+```
+
+That directory is not on anyone's `PATH`; nothing executes a release file in
+place. Never put a launcher back at `/work/projects/imas_gpu/agents/clive`.
+
 - **Direct route, no tunnel.** Login and standard compute nodes route directly
   to `<gpu-node>:PORT` (verified 2026-06-25: login → `98dci4-gpu-0003:18800` =
   200). SSH `-L` port-forwarding to the compute node is **administratively
