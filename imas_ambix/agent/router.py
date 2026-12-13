@@ -2236,6 +2236,12 @@ class Upstream:
     # an engine with no way to echo our own metadata back is still rankable.
     # ``None`` where the upstream was discovered without a registration.
     accelerator_count: int | None = None
+    # The rest of the topology the same registration states. With the width,
+    # these are what the router's catalog card carries as its ``ambix`` block
+    # when the engine echoes none, so a consumer learns a release's topology
+    # from the router it already talks to and reads no file.
+    accelerator_family: str | None = None
+    checkpoint_precision: str | None = None
 
 
 def engine_id_for_origin(origin: str) -> str:
@@ -2317,6 +2323,35 @@ def _routing_rank(
             accelerators = declared if type(declared) is int else None
     created = card.get("created")
     return accelerators, created if type(created) is int else None
+
+
+def _annotated_card(upstream: Upstream, card: dict[str, Any]) -> dict[str, Any]:
+    """Return the card with the registration's topology when it carries none.
+
+    An engine that can echo site metadata states its own ``ambix`` block, and
+    that block is served unchanged. An engine that cannot (SGLang takes no
+    middleware) is annotated from the registration its serving allocation
+    wrote. An upstream discovered without a complete registration is served
+    as the engine reported it, so the router never states a topology it was
+    not given.
+    """
+    if card.get("ambix") is not None:
+        return card
+    family = upstream.accelerator_family
+    count = upstream.accelerator_count
+    precision = upstream.checkpoint_precision
+    if family is None or count is None or precision is None:
+        return card
+    metadata = {
+        "accelerator_family": family,
+        "accelerator_count": count,
+        "checkpoint_precision": precision,
+    }
+    try:
+        validate_catalog_metadata({card["id"]: metadata})
+    except ValueError:
+        return card
+    return {**card, "ambix": metadata}
 
 
 def _reported_width(upstream: Upstream, card: Mapping[str, Any]) -> int | None:
@@ -3646,7 +3681,7 @@ class RouterApp:
         duplicates: list[str] = []
         for model_id, peers in _by_model_id(owners).items():
             if len(peers) == 1:
-                cards.append(peers[0][1])
+                cards.append(_annotated_card(*peers[0]))
                 continue
             preferred = _preferred_owner(peers)
             if preferred is None:
@@ -3660,7 +3695,7 @@ class RouterApp:
                 upstream.base_url,
                 _reported_width(upstream, card),
             )
-            cards.append(card)
+            cards.append(_annotated_card(upstream, card))
         if duplicates:
             await self._json_error(
                 scope,

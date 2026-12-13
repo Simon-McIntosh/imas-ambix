@@ -10,7 +10,6 @@ failure never enters the hosted proxy path.
 
 from __future__ import annotations
 
-import json
 import shlex
 from typing import TYPE_CHECKING
 
@@ -31,15 +30,6 @@ if TYPE_CHECKING:
 # budget is smaller than the ceiling compacts at its own budget.
 AUTO_COMPACT_WINDOW_CEILING = 400_000
 
-# The hook-carrying expansion's flag choice is a measurement, not a reading of
-# the help text: Claude Code's help says --bare skips settings hooks, and
-# whether a hook in the explicit --settings file survives is decided by
-# launching a stub hook and watching for its marker. The receipt points at that
-# measurement so a later reader can re-derive the route rather than trust it.
-HOOK_ROUTE_EVIDENCE = (
-    "/home/ITER/mcintos/.config/reckon/crew/reports/cwp-settings-hook-check.md"
-)
-
 
 def generate_clive_script(
     site: SiteConfig,
@@ -59,7 +49,10 @@ def generate_clive_script(
 
     default_origin = site.__class__.model_fields["global_origin"].default
     legacy_origin = site.global_origin if site.global_origin != default_origin else ""
-    endpoint_document = str(site.endpoint_document)
+    # A router-mode launcher consults only the router, so it embeds no document
+    # path: the published document lives under the operator's home, which no
+    # other account can traverse.
+    endpoint_document = "" if legacy_origin else str(site.endpoint_document)
     preferred_release_id = site.preferred_release_id or ""
     proxy_native_release = openrouter_native_release or ""
     template = r"""#!/usr/bin/env bash
@@ -419,33 +412,20 @@ if legacy_origin:
         fail("global catalog must contain a model data list")
     if not payload["data"]:
         fail("global catalog contains no models")
-    # Topology comes from the site-owned endpoint document, and the catalog is
-    # read for liveness. An engine that cannot echo the site metadata back
-    # through its own card -- SGLang takes no middleware -- would otherwise be
-    # rejected here even while serving, which is the same refusal the router
-    # and the publisher stopped making. Best effort: if the document cannot be
-    # read, a card carrying its own block still validates on its own.
-    document_topology = {}
-    try:
-        with open(document_path, encoding="utf-8") as _doc:
-            _payload = json.load(_doc)
-        for _entry in _payload.get("endpoints") or []:
-            if isinstance(_entry, dict) and valid_text(_entry.get("model_id")):
-                document_topology[_entry["model_id"]] = _entry
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        document_topology = {}
-
+    # The router is the one authority a router-mode launch consults: its card
+    # carries each release's topology in the ``ambix`` block, annotated from the
+    # serve's own registration when the engine cannot echo it. The launch reads
+    # no file, so it works the same from every account and never depends on a
+    # path under the operator's home.
     for catalog_item in payload["data"]:
-        _expected = None
         if isinstance(catalog_item, dict) and catalog_item.get("ambix") is None:
-            _expected = document_topology.get(catalog_item.get("id"))
-            if _expected is None:
-                fail(
-                    f"release {catalog_item.get('id')!r} states no topology and the "
-                    "endpoint document carries none for it"
-                )
+            fail(
+                f"release {catalog_item.get('id')!r} at {legacy_origin} states no "
+                "topology; the router must annotate its catalog (restart it on a "
+                "build that does)"
+            )
         release_id, family, count, precision, max_context = validate_catalog_item(
-            catalog_item, expected=_expected
+            catalog_item
         )
         if release_id in release_ids:
             fail(f"global catalog repeats release id {release_id!r}")
@@ -882,8 +862,8 @@ prompt = "\n\n".join(prompt_parts)
 # from the user or project config while still firing the hooks carried in the
 # explicit --settings file, which is why it is preferred over
 # --setting-sources user: user is the source that restores the global guidance
-# the profile exists to omit. Decided by measurement; see the record's
-# evidence pointer.
+# the profile exists to omit. Decided by launching a stub hook through the
+# explicit --settings file and watching for its marker, not by the help text.
 route = "settings" if hook_commands else "bare"
 added_args = []
 if route == "bare":
@@ -898,11 +878,6 @@ added_args.extend(("--tools", tools_value))
 receipt = {
     "profile": str(profile_path),
     "route": route,
-    "evidence": {"hook_route_measurement": __HOOK_ROUTE_EVIDENCE__},
-    "evidence_note": (
-        "hook_route_measurement is the live launch that decided the settings "
-        "route's --setting-sources value"
-    ),
     "files": {
         "profile": digest(profile_path),
         "digest": digest(digest_path),
@@ -1091,10 +1066,7 @@ exit 2
         .replace("__PREFERRED_RELEASE_ID__", shlex.quote(preferred_release_id))
         .replace("__OPENROUTER_NATIVE_RELEASE__", shlex.quote(proxy_native_release))
         .replace("__LITELLM_PORT__", str(LITELLM_PORT))
-        .replace(
-            "__AUTO_COMPACT_WINDOW_CEILING__", str(AUTO_COMPACT_WINDOW_CEILING)
-        )
-        .replace("__HOOK_ROUTE_EVIDENCE__", json.dumps(HOOK_ROUTE_EVIDENCE))
+        .replace("__AUTO_COMPACT_WINDOW_CEILING__", str(AUTO_COMPACT_WINDOW_CEILING))
         .replace(
             "__HYBRID_BRANCH__",
             hybrid_branch if mode == "hybrid" else local_branch,

@@ -2794,13 +2794,11 @@ def test_clive_codex_receives_selected_model_and_same_origin(tmp_path, selector)
             {"data": [_catalog_item("same"), _catalog_item("same")]},
             "repeats release id",
         ),
-        # Still rejected, but for the sharper reason: the card states no
-        # topology AND the endpoint document has none for it either. A card
-        # without the block is no longer fatal on its own, because the document
-        # is the site-owned source the launcher now prefers.
+        # The router states every release's topology; a router-mode launch
+        # reads no file to fill one in.
         (
             {"data": [{"id": "missing-metadata"}]},
-            "endpoint document carries none for it",
+            "the router must annotate its catalog",
         ),
         ({"data": [_catalog_item(count=3)]}, "accelerator count"),
         ({"data": [_catalog_item(count=True)]}, "accelerator count"),

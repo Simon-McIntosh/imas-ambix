@@ -85,6 +85,8 @@ def test_registration_becomes_probe_qualified_upstream(tmp_path, monkeypatch):
             ("Authorization", "Bearer secret"),
             "glm-5.3",
             4,
+            "H200",
+            "int4",
         )
     ]
     assert probe_keys == [None]
@@ -141,7 +143,9 @@ def test_probe_qualified_record_survives_scheduler_fallback_outage(
     upstreams = cli_mod._resolve_router_upstreams(site, None)
 
     assert upstreams == [
-        router_mod.Upstream("http://98dci4-gpu-0003:18801", None, "glm-5.3", 4)
+        router_mod.Upstream(
+            "http://98dci4-gpu-0003:18801", None, "glm-5.3", 4, "H200", "int4"
+        )
     ]
 
 
@@ -161,7 +165,9 @@ def test_registration_wins_deduplication_and_restart_uses_new_port(
     upstreams = cli_mod._resolve_router_upstreams(site, None)
 
     assert upstreams == [
-        router_mod.Upstream("http://98dci4-gpu-0003:19444", None, "glm-5.3", 4)
+        router_mod.Upstream(
+            "http://98dci4-gpu-0003:19444", None, "glm-5.3", 4, "H200", "int4"
+        )
     ]
 
 

@@ -326,11 +326,10 @@ def test_hooks_are_carried_and_force_the_settings_route(tmp_path):
     prompt = args[args.index("--append-system-prompt") + 1]
     assert "role digest" in prompt
     assert "repository guidance" in prompt
-    # The evidence pointer is the full report path, not a basename a reader
-    # cannot open.
-    assert record["evidence"]["hook_route_measurement"] == (
-        "/home/ITER/mcintos/.config/reckon/crew/reports/cwp-settings-hook-check.md"
-    )
+    # The receipt is written in the launching user's session, so it carries no
+    # pointer into the operator's private state.
+    assert "evidence" not in record
+    assert ".config/reckon" not in json.dumps(record)
 
 
 def test_expansion_never_makes_the_global_agents_file_reachable(tmp_path):

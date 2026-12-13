@@ -1613,7 +1613,13 @@ clive --codex --model glm-5.3 "write a test"      # same origin through Codex
   substitutes a profile slug, local alias, filename-derived name, or URL from
   the response.
 - The server-owned `ambix` metadata supplies checkpoint precision and runtime
-  topology. `accelerator_family` is displayed with an explicit
+  topology. The router states it on every card it serves, annotating a card
+  from the serve's own registration when the engine cannot echo it (SGLang
+  takes no middleware). A router-mode launcher therefore embeds no document
+  path and reads no file: it runs under every user's account, and the endpoint
+  document under the operator's home is unreadable to them, because homes are
+  mode 700. A card that still arrives without the block is refused, naming the
+  router. `accelerator_family` is displayed with an explicit
   `accelerator_count` of 2, 4, 6, or 8, yielding `2×H200`, `4×H200`,
   `6×H200`, or `8×H200`. Clive validates those fields and does not infer
   them from scheduler state or client-side profiles.
