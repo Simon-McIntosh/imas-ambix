@@ -15,7 +15,7 @@ holds, so a pause is the right instrument when a drain would hold other dispatch
 while every in-flight worker node finishes.
 
 **Run every command in this runbook from the main checkout**
-(`/home/ITER/mcintos/Code/imas-ambix`), never from a worktree. A serve
+(`$ROOT`, defined in the repo-root `AGENTS.md`), never from a worktree. A serve
 submitted from a detached worktree resolves the SGLang kernel patch and
 `scripts/slurm/drain_sidecar.sh` by absolute path from the tree it was
 generated in, so it holds that worktree open for the serve's whole life;
@@ -34,10 +34,11 @@ assuming it worked.
 
 ### 1. Announce the pause to the live coordinators
 
-Run the directory command to list the live reckon coordinators:
+Where the lane's consumers are coordinated with reckon, run the directory
+command to list the live coordinators:
 
 ```bash
-/home/ITER/mcintos/Code/reckon/.venv/bin/reckon crew directory --project imas-ambix
+reckon crew directory --project imas-ambix
 ```
 
 Add the
@@ -91,10 +92,10 @@ the figures sit beside the settings they were measured under. A cycle that ran
 as an inline exception also leaves a one-line note in the run's own directory.
 Set `RECKON_RUN_ID` to that inline exception's run id and set the four value
 variables from the readings above, then append the machine-readable record to
-`/home/ITER/mcintos/.config/reckon/crew/runs/$RECKON_RUN_ID/lane-cycle.jsonl`:
+`$HOME/.config/reckon/crew/runs/$RECKON_RUN_ID/lane-cycle.jsonl`:
 
 ```bash
-CYCLE_RECORD="/home/ITER/mcintos/.config/reckon/crew/runs/${RECKON_RUN_ID:?set RECKON_RUN_ID to this inline cycle's run id}/lane-cycle.jsonl"
+CYCLE_RECORD="$HOME/.config/reckon/crew/runs/${RECKON_RUN_ID:?set RECKON_RUN_ID to this inline cycle's run id}/lane-cycle.jsonl"
 printf '{"pause_start":"%s","pause_end":"%s","peak_held":%s,"final_failures":%s}\n' \
   "${PAUSE_START:?set PAUSE_START from pause confirmation}" \
   "${PAUSE_END:?set PAUSE_END from resume output}" \

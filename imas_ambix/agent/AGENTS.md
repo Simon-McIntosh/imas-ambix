@@ -3,8 +3,9 @@
 Scoped to the `imas_ambix/agent/` sub-tree: the GPU server, SLURM access, the
 `imas-ambix agent` CLI, model profiles, and serving. This file is read
 automatically by agentic tools when working anywhere under `imas_ambix/agent/`.
-Repo-wide rules (git workflow, plans) live in the repo-root `AGENTS.md`; the
-user-global rules in `~/.agents/AGENTS.md` apply in full.
+Repo-wide rules (git workflow, plans, shared-cluster safety, and the `$ROOT`
+main-checkout variable) live in the repo-root `AGENTS.md`. An operator's own
+`~/.agents/AGENTS.md` applies in full where that file exists.
 
 ## 1. GPU Server Hardware
 
@@ -1854,7 +1855,7 @@ tuning carries DSpark speculative decoding (`speculative_algorithm = "DSPARK"`,
 
 #### Launch from the main checkout, never from a generated worktree
 
-Submit a serve from `/home/ITER/mcintos/Code/imas-ambix`. The generated script
+Submit a serve from the main checkout (`$ROOT`). The generated script
 binds the SGLang kernel patch
 (`imas_ambix/agent/kernel_patches/…/main_norm_rope.cuh`) into the container and
 resolves `scripts/slurm/drain_sidecar.sh`, both by absolute path from the

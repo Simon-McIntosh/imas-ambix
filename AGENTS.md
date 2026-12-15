@@ -1,15 +1,48 @@
 # Agent Guidelines — IMAS Ambix
 
-Repo-specific guardrails for this workstation.  The user-global rules in
-[`~/.agents/AGENTS.md`](~/.agents/AGENTS.md) apply in full — git safety,
+Repo-specific guardrails. An operator's own user-global rules in
+`~/.agents/AGENTS.md` apply in full where that file exists — git safety,
 parallel-agent safety, model selection, compute infrastructure, IMAS data
-access, shell hygiene, test execution.  Only the **repo-specific**
-overrides and additions live here.
+access, shell hygiene, test execution. That file is per account and is not
+part of this repository, so the rules every account needs on the shared
+cluster are stated here, in "Shared-cluster safety" below.
+
+**`$ROOT` in this repository's guides is the main checkout**, the first entry
+of `git worktree list`, whichever account holds it:
+
+```bash
+export ROOT=$(git worktree list --porcelain | awk 'NR==1{print $2}')
+```
+
+## Shared-cluster safety (binding, every account)
+
+One account's SLURM jobs and processes include services other people depend
+on: the model serve, its router, and other projects' databases. A command that
+selects its own targets will one day select one of them.
+
+- **Cancel jobs by id, never by selector.** `scancel -u`, a bare `scancel`,
+  and `scancel --name/--state/--partition` without ids are banned. List first
+  (`squeue -u "$USER" -h -o '%i %j %M %R'`), read the names and ages, then
+  `scancel <id> <id>`.
+- **A long-lived job is a service until proved otherwise.** Before cancelling
+  a job, name what it serves. The serve and the router are stopped only
+  through the procedure in `ops/lane-cycle/AGENTS.md`.
+- **You can cancel only your own jobs.** A serve or router submitted by
+  another account is that account's to stop; ask its owner.
+- **Never kill by pattern.** No `pkill -f`, `killall`, or `pgrep | xargs kill`.
+  Resolve to pids, print them with their command lines, then signal that list.
+- **A destructive command prints what it did.** Never send the output of
+  `scancel`, `rm`, `kill` or `find -delete` to `/dev/null`, and never cap it
+  with `head`.
+- **A recursive removal names one absolute path**, listed with `ls -la` and
+  `du -sh` first. Never a variable that could be empty, a glob, or a project
+  root. `/work/projects/imas_gpu` holds every model's weights.
+- **Stage named paths only.** Never `git add -A`, `git add .`, `git stash`,
+  `git reset --hard` or `git clean`.
 
 ## Git Workflow
 
-**Primary branch: `main`** (per [`~/.agents/AGENTS.md`](~/.agents/AGENTS.md)
-"Branch Hygiene").  Trunk-based — all agent commits land directly on `main`.
+**Primary branch: `main`.**  Trunk-based — all agent commits land directly on `main`.
 Feature branches are only created by the user when preparing a PR.
 
 Remotes:
@@ -40,13 +73,11 @@ gh pr create --repo iterorganization/imas-ambix --base main
 
 ## Python environment (binding, repo-wide)
 
-Policy lives in [`~/.agents/AGENTS.md`](~/.agents/AGENTS.md) "Development
-Environment": one virtualenv per repository, at its root; agents keep it
+Policy: one virtualenv per repository, at its root; agents keep it
 current; every dependency change is durable and `pyproject.toml`-backed. The
 repo-specific parts:
 
-**Main checkout** — the project environment is
-`/home/ITER/mcintos/Code/imas-ambix/.venv`. Run plain `uv run <cmd>`, which
+**Main checkout** — the project environment is `$ROOT/.venv`. Run plain `uv run <cmd>`, which
 syncs that environment first; sync it directly with `uv sync` when it is stale,
 incomplete, or absent. Bringing it up to date is agent work, not a blocker to
 hand back — report only if the sync itself fails, with its output. Change
@@ -61,7 +92,7 @@ alert. An inherited `VIRTUAL_ENV` does not achieve the reuse (uv warns the path
 does not match the project and creates `.venv` anyway):
 
 ```bash
-UV_PROJECT_ENVIRONMENT=/home/ITER/mcintos/Code/imas-ambix/.venv PYTHONPATH="$PWD" \
+UV_PROJECT_ENVIRONMENT="$ROOT/.venv" PYTHONPATH="$PWD" \
   uv run --no-sync pytest <targets>
 ```
 
@@ -163,8 +194,7 @@ failure reads as a credential fault — which is exactly the symptom a missing
 
 ## Compute placement (binding): nothing heavy on the login node
 
-The user-global rule (`~/.agents/AGENTS.md`, "Compute Infrastructure") binds
-here in full and is restated because workers read this file first. **The login
+**The login
 node (`98dci4-srv-1006`) runs editors, git, reckon, file reads and unit tests
 that finish in seconds. Every other run goes to SLURM.** Heavy means: any pytest
 that opens real corpus data under `/work/projects/imas_gpu/`, a statistics or
@@ -182,7 +212,7 @@ pends forever on `PartitionTimeLimit`), `export TMPDIR=/tmp` on the node, never
 ```bash
 srun --partition=all_debug --time=00:59:00 --cpus-per-task=4 --mem=32G \
   bash -lc 'export TMPDIR=/tmp; unset -f uv; cd "$PWD"; \
-    UV_PROJECT_ENVIRONMENT=/home/ITER/mcintos/Code/imas-ambix/.venv PYTHONPATH=$PWD \
+    UV_PROJECT_ENVIRONMENT=$ROOT/.venv PYTHONPATH=$PWD \
     command uv run --no-sync pytest -p no:cacheprovider <targets>' > <log> 2>&1; echo EXIT=$?
 ```
 
@@ -228,7 +258,7 @@ with `imas-ambix maps release <machine>`, fetched with `imas-ambix maps pull
   costs no push. A stable release is promoted with `--final`, and a release
   line's `v1.0.0` is kept for a validated map.
 - **Declare any write into a machine directory as an absolute main-checkout
-  path** (`/home/ITER/mcintos/Code/imas-ambix/maps/jt-60sa/<file>`), never a
+  path** (`$ROOT/maps/jt-60sa/<file>`), never a
   relative `maps/...` path. The `maps/` directory reaches the real tree through
   a symlink, so a relative write path resolves inside the worker's worktree and
   leaves the real tree read-only under the write fence.
